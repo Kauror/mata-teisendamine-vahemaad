@@ -26,7 +26,7 @@ export default function SchoolAgenda({ learner }: { learner: 'kiur' | 'kirsi' })
 
   return (
     <section className='school-agenda' aria-label='Koolis tulemas'>
-      <details open={tests > 0}>
+      <details open>
         <summary className='school-agenda-title'>
           🏫 Koolis tulemas{tests > 0 ? ` · ${tests === 1 ? '1 kontrolltöö' : `${tests} kontrolltööd`}` : ''}
         </summary>
