@@ -17,6 +17,7 @@ import {
   listVariants,
   reviewUnitTest,
   saveUnitTestAnswers,
+  setUnitTestUnlocked,
   setVariantActive,
   startOrResumeUnitTest,
   UnitTestConflictError,
@@ -59,7 +60,7 @@ const RIGHT = {
 beforeEach(() => {
   db.pragma('foreign_keys = OFF');
   db.exec(`
-    DELETE FROM english_unit_test_attempts; DELETE FROM english_unit_test_variants;
+    DELETE FROM english_unit_test_attempts; DELETE FROM english_unit_test_unlocks; DELETE FROM english_unit_test_variants;
     DELETE FROM english_vocab_events; DELETE FROM english_vocab_test_rounds; DELETE FROM english_vocab_word_stats;
     DELETE FROM english_vocab_sessions; DELETE FROM english_vocab_progress; DELETE FROM english_vocab_word_revisions;
     DELETE FROM english_vocab_words; DELETE FROM english_vocab_units; DELETE FROM english_vocab_imports;
@@ -89,6 +90,32 @@ describe('unit test flow', () => {
     expect(getChildVocabularyHome(LEARNER).units[0].unitTest).toBeNull();
     passWordsTest(u.id);
     expect(getChildVocabularyHome(LEARNER).units[0].unitTest).toMatchObject({ state: 'available' });
+  });
+
+  it('opens at once when the parent unlocks it, without a reachable unit or a passed words test', () => {
+    const first = unit(1);
+    const second = unit(2);
+    importUnitTests([{ name: 'b.json', data: sampleUnitTest(2, 'A') }]);
+    expect(() => startOrResumeUnitTest(LEARNER, second.id)).toThrow(UnitTestForbiddenError);
+    setUnitTestUnlocked(LEARNER, 2, true);
+    expect(listVariants()[0].unlocked).toBe(true);
+    const units = getChildVocabularyHome(LEARNER).units;
+    expect(units.find((item) => item.id === second.id)?.status).toBe('locked');
+    expect(units.find((item) => item.id === second.id)?.unitTest).toMatchObject({ state: 'available' });
+    expect(units.find((item) => item.id === first.id)?.unitTest).toBeNull();
+    expect(startOrResumeUnitTest(LEARNER, second.id).status).toBe('in_progress');
+    setUnitTestUnlocked(LEARNER, 2, false);
+    expect(startOrResumeUnitTest(LEARNER, second.id).status).toBe('in_progress');
+  });
+
+  it('refuses to unlock a unit without an active test, and locks again on request', () => {
+    const u = unit(5);
+    expect(() => setUnitTestUnlocked(LEARNER, 5, true)).toThrow(UnitTestForbiddenError);
+    expect(() => setUnitTestUnlocked(LEARNER, 99, true)).toThrow();
+    importUnitTests([{ name: 'a.json', data: sampleUnitTest(5, 'A') }]);
+    setUnitTestUnlocked(LEARNER, 5, true);
+    setUnitTestUnlocked(LEARNER, 5, false);
+    expect(() => startOrResumeUnitTest(LEARNER, u.id)).toThrow(UnitTestForbiddenError);
   });
 
   it('is closed when every variant is switched off', () => {
