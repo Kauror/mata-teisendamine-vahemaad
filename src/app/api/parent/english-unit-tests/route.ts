@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { IMPORT_JSON_BODY_BYTES, readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
+import { VOCAB_LEARNER } from '@/lib/vocabulary/constants';
 import { hasParentSession } from '@/lib/parentAuth';
 import { unitTestErrorResponse } from '@/lib/server/unitTests/http';
 import {
@@ -8,6 +9,7 @@ import {
   listPendingReviews,
   listRecentApproved,
   listVariants,
+  setUnitTestUnlocked,
   setVariantActive,
   variantPreview
 } from '@/lib/server/unitTests/store';
@@ -62,7 +64,17 @@ export async function PATCH(req: NextRequest) {
   if (!await hasParentSession()) return denied();
   const jsonBody = await readJsonObjectRequest(req, IMPORT_JSON_BODY_BYTES);
   if (jsonBody instanceof NextResponse) return jsonBody;
-  const body = jsonBody as { unitNumber?: unknown; variant?: unknown; active?: unknown };
+  const body = jsonBody as { unitNumber?: unknown; variant?: unknown; active?: unknown; unlocked?: unknown };
+  if (typeof body.unlocked === 'boolean') {
+    const unitNumber = Number(body.unitNumber);
+    if (!Number.isInteger(unitNumber) || unitNumber < 1 || unitNumber > 999) return NextResponse.json({ message: 'Vale test.' }, { status: 400 });
+    try {
+      setUnitTestUnlocked(VOCAB_LEARNER, unitNumber, body.unlocked);
+      return NextResponse.json({ variants: listVariants() });
+    } catch (error) {
+      return unitTestErrorResponse(error);
+    }
+  }
   const target = variantParams(body.unitNumber, body.variant);
   if (!target || typeof body.active !== 'boolean') return NextResponse.json({ message: 'Vale test.' }, { status: 400 });
   try {

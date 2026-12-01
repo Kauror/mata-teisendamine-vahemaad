@@ -7,7 +7,7 @@ import { nowIso, type Learner } from '@/lib/tasks';
 import { ensureCurrentRewardPolicy, REWARD_ENGINE_VERSION } from '@/lib/server/rewards/policy';
 import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import { getUnit, listUnits, progressRows, unitAccessFor, type UnitRow } from '@/lib/server/vocabulary/units';
-import { vocabUnitLabel, VOCAB_EXERCISE_ID, VOCAB_SUBJECT } from '@/lib/vocabulary/constants';
+import { vocabUnitLabel, VOCAB_EXERCISE_ID, VOCAB_LEARNER, VOCAB_SUBJECT } from '@/lib/vocabulary/constants';
 import { toClientUnitTest, type ClientUnitTest } from '@/lib/unitTests/clientView';
 import { cellKey, entryCells, entryKey, layoutCrossword } from '@/lib/unitTests/crossword';
 import { autoMarks, buildSlots, crosswordCellAnswerKey, isMark, MAX_SLOT_ANSWER_LENGTH, scoreMarks, slotAnswer, type Score } from '@/lib/unitTests/grading';
@@ -156,6 +156,8 @@ export type ParentVariantSummary = {
   importedAt: string;
   vocabUnitLabel: string | null;
   attempts: number;
+  // The parent opened this unit's test for Kiur ahead of the words test.
+  unlocked: boolean;
 };
 
 export function listVariants(): ParentVariantSummary[] {
@@ -177,7 +179,8 @@ export function listVariants(): ParentVariantSummary[] {
       parentChecked: slots.filter((slot) => slot.check === 'parent').length,
       importedAt: row.importedAt,
       vocabUnitLabel: unit ? vocabUnitLabel(unit) : null,
-      attempts: counts.get(`${row.unitNumber}${row.variant}`) ?? 0
+      attempts: counts.get(`${row.unitNumber}${row.variant}`) ?? 0,
+      unlocked: unit ? isUnlockedByParent(VOCAB_LEARNER, unit.id) : false
     };
   });
 }
@@ -228,6 +231,24 @@ function latestAttempt(learner: Learner, unitId: string) {
   `).get(learner, unitId) as AttemptRow | undefined;
 }
 
+function isUnlockedByParent(learner: Learner, unitId: string) {
+  return Boolean(db.prepare('SELECT 1 FROM english_unit_test_unlocks WHERE learner = ? AND unitId = ?').get(learner, unitId));
+}
+
+// The parent opens (or closes again) a unit's textbook test for the child,
+// whatever the unit's lock or the words test says. An attempt already under
+// way is never touched.
+export function setUnitTestUnlocked(learner: Learner, unitNumber: number, unlocked: boolean) {
+  const unit = listUnits().find((item) => item.unitNumber === unitNumber);
+  if (!unit) throw new UnitTestNotFoundError('Õppetükki ei leitud.');
+  if (!unlocked) {
+    db.prepare('DELETE FROM english_unit_test_unlocks WHERE learner = ? AND unitId = ?').run(learner, unit.id);
+    return;
+  }
+  if (activeVariants(unitNumber).length === 0) throw new UnitTestForbiddenError('Sellel õppetükil ei ole sees olevat kontrolltööd.');
+  db.prepare('INSERT OR IGNORE INTO english_unit_test_unlocks (learner, unitId, unlockedAt) VALUES (?, ?, ?)').run(learner, unit.id, nowIso());
+}
+
 function hasPassed(learner: Learner, unitId: string) {
   return Boolean(db.prepare("SELECT 1 FROM english_unit_test_attempts WHERE learner = ? AND unitId = ? AND status = 'approved' AND passed = 1").get(learner, unitId));
 }
@@ -243,7 +264,8 @@ export function childUnitTestStatuses(learner: Learner, units: UnitRow[] = listU
   for (const unit of units) {
     const latest = latestAttempt(learner, unit.id);
     const open = latest && latest.status !== 'approved';
-    const eligible = access.get(unit.id)?.accessible && progress.get(unit.id)?.testPassedAt && withVariants.has(unit.unitNumber);
+    const eligible = withVariants.has(unit.unitNumber)
+      && (isUnlockedByParent(learner, unit.id) || (access.get(unit.id)?.accessible && progress.get(unit.id)?.testPassedAt));
     if (!open && !latest && !eligible) continue;
     if (open) {
       result.set(unit.id, { state: latest.status as ChildUnitTestState, attemptId: latest.id, grade: null });
@@ -358,9 +380,12 @@ export function startOrResumeUnitTest(learner: Learner, unitId: string): ChildAt
     const open = db.prepare("SELECT * FROM english_unit_test_attempts WHERE learner = ? AND unitId = ? AND status <> 'approved'").get(learner, unitId) as AttemptRow | undefined;
     if (open) return childView(open);
     if (!hasActiveLearningExercise(learner, VOCAB_EXERCISE_ID)) throw new UnitTestForbiddenError('Sõnavara ei ole praegu avatud.');
-    const access = unitAccessFor(learner).get(unitId);
-    if (!access?.accessible) throw new UnitTestForbiddenError('See õppetükk ei ole veel avatud.');
-    if (!progressRows(learner).get(unitId)?.testPassedAt) throw new UnitTestForbiddenError('Kontrolltöö avaneb, kui sõnade test on läbitud.');
+    // The parent may open the test ahead of the unit and its words test.
+    if (!isUnlockedByParent(learner, unitId)) {
+      const access = unitAccessFor(learner).get(unitId);
+      if (!access?.accessible) throw new UnitTestForbiddenError('See õppetükk ei ole veel avatud.');
+      if (!progressRows(learner).get(unitId)?.testPassedAt) throw new UnitTestForbiddenError('Kontrolltöö avaneb, kui sõnade test on läbitud.');
+    }
     if (hasPassed(learner, unitId)) throw new UnitTestConflictError('Selle õppetüki kontrolltöö on juba sooritatud.');
     const variants = activeVariants(unit.unitNumber);
     if (variants.length === 0) throw new UnitTestForbiddenError('Sellel õppetükil ei ole kontrolltööd.');

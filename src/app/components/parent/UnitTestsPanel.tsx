@@ -67,6 +67,13 @@ export function UnitTestsPanel() {
     api.bus.after('unitTests');
   });
 
+  const unlock = (item: ParentVariantSummary) => api.guarded(async () => {
+    const res = await api.request('/api/parent/english-unit-tests', jsonInit('PATCH', { unitNumber: item.unitNumber, unlocked: !item.unlocked }));
+    if (!res.ok) api.setError(await failureMessage(res, 'Muutmine ebaõnnestus.'));
+    else api.setNotice(item.unlocked ? 'Kontrolltöö on jälle lukus.' : `Unit ${item.unitNumber} kontrolltöö on Kiurile avatud.`);
+    api.bus.after('unitTests');
+  });
+
   const remove = (item: ParentVariantSummary) => api.guarded(async () => {
     if (!window.confirm(`Kas kustutan kontrolltöö Unit ${item.unitNumber}${item.variant}? Alustatud kontrolltööd jäävad alles.`)) return;
     const res = await api.request(`/api/parent/english-unit-tests?unit=${item.unitNumber}&variant=${item.variant}`, { method: 'DELETE' });
@@ -78,6 +85,7 @@ export function UnitTestsPanel() {
     <div className='ut-panel'>
       <p className='pv-hint'>
         Õpiku kontrolltööd, mis avanevad Kiurile pärast õppetüki sõnade testi. Iga õppetüki jaoks juhuslikult variant A või B.
+        „Ava kohe” avab õppetüki kontrolltöö Kiurile kohe, ilma et ta peaks eelnevaid samme (eelmise õppetüki testi, õppimist ja sõnade testi) läbima.
         Faile ei ole koodis (õpik on autoriõigusega kaitstud), need imporditakse siit.
       </p>
       <div className='ut-import'>
@@ -101,6 +109,7 @@ export function UnitTestsPanel() {
               </span>
               <span className='ut-variant-actions'>
                 <Link className='pv-btn' data-k='no' href={`/vanem/lisatest/eelvaade?unit=${item.unitNumber}&variant=${item.variant}`}>Eelvaade</Link>
+                <button type='button' className='pv-btn' data-k='no' aria-pressed={item.unlocked} onClick={() => unlock(item)}>{item.unlocked ? 'Avatud Kiurile' : 'Ava kohe'}</button>
                 <button type='button' className='pv-btn' data-k='no' aria-pressed={item.active} onClick={() => toggle(item)}>{item.active ? 'Sees' : 'Väljas'}</button>
                 <button type='button' className='pv-btn' data-k='no' onClick={() => remove(item)}>Kustuta</button>
               </span>

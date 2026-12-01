@@ -80,3 +80,7 @@ Peek mode: `/api/english/unit-tests*` is a child write path, so a peeking parent
   - `src/lib/unitTests/unitTests.test.ts`;
   - `src/lib/server/unitTests/store.test.ts`;
   - `e2e/unit-tests.spec.ts`. Set `UT_CONTENT_FILE` to run it on a real content file and `UT_SCREENSHOT_DIR` to save screenshots.
+
+## Parent unlock ("Ava kohe")
+
+Halda → Inglise keele kontrolltööd → "Ava kohe" on a unit opens its test for Kiur at once: the unit need not be reachable and the words test need not be passed (table `english_unit_test_unlocks`, migration 21). It only needs an active variant. Switching it off again never touches an attempt already started; a passed test stays passed.
