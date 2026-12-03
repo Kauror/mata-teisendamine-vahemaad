@@ -62,8 +62,10 @@ below uses `--no-deps` and names the `app` service.
 
 `init: true` is enabled for both services. Verified startup checks, backs up,
 migrates and validates the database before Next.js starts; SIGTERM/SIGINT are
-forwarded to Next.js for bounded shutdown. The app container stops restarting
-after five failed starts (`restart: on-failure:5`); see "Recovery" below.
+forwarded to Next.js for bounded shutdown. The app container is
+`restart: unless-stopped`, so it comes back after an Unraid reboot; a failing
+start is retried at most about once a minute and cannot fill the disk (see
+"Recovery" below).
 
 The runtime is the digest-pinned `node:22.23.1-alpine3.23` image from the
 `Dockerfile`, and cloudflared is pinned to `2026.7.0` by digest. The production
@@ -126,14 +128,16 @@ without the restore. Keep `data.failed-<sha>` until the cause is understood.
 
 ## Recovery
 
-- **The app keeps failing to start:** after five failed starts Docker stops
-  restarting it. Read `docker compose logs --tail=300 app`. A corrupt database
-  fails the startup integrity check before any copy is made, and at most three
-  startup backups are written per hour. Restore the last good copy (nightly
+- **The app keeps failing to start:** Docker keeps retrying it, backing off
+  to about once a minute. Stop the loop with `docker compose stop app`, then
+  read `docker compose logs --tail=300 app`. A corrupt database
+  fails the startup integrity check before any copy is made, at most three
+  startup backups are written per hour, and logs are capped at 3 x 10 MB.
+  Restore the last good copy (nightly
   backup or `backups/data-pre-<sha>.tgz`) with the app stopped, then start it
   with the release command above.
-- **After an Unraid reboot**, check that the app container is running
-  (`docker compose ps`); start it with
-  `docker compose up -d --no-deps app` if not.
+- **After an Unraid reboot** the app comes back by itself
+  (`restart: unless-stopped`). A container stopped by hand stays stopped
+  until `docker compose up -d --no-deps app`.
 - Replace the live SQLite files only with the application stopped, and never
   delete the host data folder.
