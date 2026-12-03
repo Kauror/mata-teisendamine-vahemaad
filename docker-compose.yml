@@ -33,13 +33,14 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    # A failing start (corrupt database, failed migration) must not loop
-    # forever: stop after five failed starts and wait for a person (C2). The
-    # startup backup also skips itself after three copies in an hour.
-    # Check after an Unraid reboot that the container comes back up; if the
-    # host does not restart on-failure containers, start it from the deploy
-    # folder with `docker compose up -d --no-deps app`.
-    restart: on-failure:5
+    # Come back by itself after an Unraid reboot: Docker does not restart an
+    # on-failure container that was stopped cleanly at shutdown, so the
+    # 2026-12-03 reboot left the app down until someone noticed.
+    # A failing start (corrupt database, failed migration) still cannot fill
+    # the disk (C2): Docker backs a restart loop off to one try a minute, the
+    # startup backup skips itself after three copies in an hour, and the logs
+    # below are capped at 3 x 10 MB.
+    restart: unless-stopped
     mem_limit: 1g
     memswap_limit: 1g
     pids_limit: 256

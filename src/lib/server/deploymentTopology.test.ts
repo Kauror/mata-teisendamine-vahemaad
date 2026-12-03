@@ -48,10 +48,13 @@ describe('Unraid and Cloudflare deployment topology', () => {
     expect(startup).toContain("child.kill(signal)");
   });
 
-  it('stops a crash loop and bounds memory, processes and logs (C2)', () => {
+  it('survives a host reboot and bounds a crash loop, memory, processes and logs (C2)', () => {
     const app = read('docker-compose.yml').split(/\r?\n  cloudflared:/)[0];
-    expect(app).toMatch(/restart: on-failure:\d+/);
-    expect(app).not.toContain('restart: unless-stopped');
+    // on-failure left the app down after a clean host shutdown (2026-12-03).
+    expect(app).toContain('restart: unless-stopped');
+    expect(app).not.toMatch(/restart: on-failure/);
+    // What keeps a crash loop from filling the disk instead.
+    expect(read('src/lib/server/database/verification.ts')).toMatch(/MAX_STARTUP_BACKUPS_PER_HOUR = [1-5];/);
     expect(app).toMatch(/mem_limit: \S+/);
     expect(app).toMatch(/pids_limit: \d+/);
     expect(app).toMatch(/driver: json-file[\s\S]*?max-size: "\d+m"[\s\S]*?max-file: "\d+"/);
