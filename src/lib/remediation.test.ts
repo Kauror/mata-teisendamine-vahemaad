@@ -317,6 +317,17 @@ describe('text problems', () => {
       expect(isRemediationAnswerCorrect(question, answer)).toBe(false);
     }
   });
+
+  it('revises a bank task with the runner\'s current rules, whatever version it was made with', () => {
+    // tekst-024 from an old generator: no rules were saved with it.
+    captureMath([...Array.from({ length: 11 }, (_, index) => numericMistake(index + 1)), {
+      ...textProblem, id: 'tekst-024-2', question: 'Kes korjas kõige rohkem?', correctAnswerText: 'Eve', acceptedAnswers: undefined, userAnswer: 'Anu'
+    }]);
+    const question = startRemediationSession('kiur').questions.find((item) => item.rendererType === 'math_text_answer')!;
+    expect(question.textAnswerRules).toMatchObject({ keyword: 'Eve' });
+    expect(isRemediationAnswerCorrect(question, 'Eve korjas kõige rohkem')).toBe(true);
+    expect(isRemediationAnswerCorrect(question, 'Anu')).toBe(false);
+  });
 });
 
 describe('ordering questions', () => {
@@ -593,10 +604,19 @@ describe('Kordamine with new numbers', () => {
 
 describe('remediationAnswerMatches', () => {
   it('is the same forgiving comparison on both sides of the wire', () => {
-    expect(remediationAnswerMatches(' Õige ', 'oige')).toBe(true);
+    expect(remediationAnswerMatches(' Õige ', 'õige')).toBe(true);
     expect(remediationAnswerMatches('1,5', '1.5')).toBe(true);
-    expect(remediationAnswerMatches('KÄSI', 'kasi')).toBe(true);
+    expect(remediationAnswerMatches('KÄSI', 'käsi')).toBe(true);
+    // Composed and decomposed Ä are the same letter.
+    expect(remediationAnswerMatches('Ä', 'Ä')).toBe(true);
     expect(remediationAnswerMatches('5', '6')).toBe(false);
     expect(remediationAnswerMatches('', '3')).toBe(false);
+  });
+
+  it('keeps õ, ä, ö and ü apart from o, a and u', () => {
+    // A first-sound task for ÄMBER offers Ä and A; tapping A is wrong.
+    expect(remediationAnswerMatches('A', 'Ä')).toBe(false);
+    expect(remediationAnswerMatches('Õ', 'Ö')).toBe(false);
+    expect(remediationAnswerMatches('uks', 'üks')).toBe(false);
   });
 });

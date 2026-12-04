@@ -4,16 +4,17 @@
 // diacritics, the browser did not — so an answer like "õ" could show as wrong on
 // screen and still be counted correct in the saved result.
 //
-// Deliberately forgiving: case, surrounding whitespace, decimal comma vs point
-// and Estonian diacritics are all ignored. Changing that would silently turn
-// previously accepted answers into wrong ones.
+// Forgiving about case, surrounding whitespace and a decimal comma vs point.
+// Not about \u00f5, \u00e4, \u00f6 and \u00fc: they are letters of their own, not decorated o, a
+// and u. Folding them made Kordamine accept "A" for "\u00c4" and "uks" for "\u00fcks", so
+// it could not practise exactly the letters a first-sound task is about.
+// Composed and decomposed forms of the same letter are still one (NFC).
 
 export function normalizeRemediationAnswer(value: unknown) {
   return String(value ?? '')
+    .normalize('NFC')
     .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('et')
     .replace(/\s+/g, ' ')
     .replace(',', '.');
 }
