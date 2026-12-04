@@ -6,6 +6,7 @@ import { rebuildDailyLeaderboard, recordDailyLeaderboard } from '@/lib/leaderboa
 import { isoToAppDate, nowIso } from '@/lib/tasks';
 import { validateAgainstCatalogue } from '@/lib/offline/server/catalogVersions';
 import { recomputeScore, AttemptContractError } from '@/lib/server/attempts/scoreVerifier';
+import { insertAttemptRow } from '@/lib/server/attempts/attemptRow';
 import { catalogueGrantForAttempt, rewardPolicyByVersion, runnerContractForGrant } from '@/lib/server/rewards/policy';
 import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import { recomputeSprintQualifications } from '@/lib/sprintQualification';
@@ -299,60 +300,46 @@ export function insertAttempt(input: InsertAttemptInput): InsertAttemptResult {
   // keeps a NULL reason.
   const persistedReviewReasonCode = !eligible ? reasonCode ?? null : null;
 
-  const insertRow = stmt(`
-    INSERT INTO attempts (
-      createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions,
-      learner, subject, topic, exerciseId,
-      clientAttemptId, deviceId, startedAt, completedAt, rawDeviceCompletedAt, syncedAt,
-      catalogueVersion, clientTimeZone, clientUtcOffsetMinutes,
-      clientCorrectedCompletedAt, effectiveCompletedAt, completionDate, clockStatus, clockSkewMs,
-      rewardPolicyVersion, rewardEngineVersion, generatorVersion, runnerId, runnerVersion,
-      rotationVersion, runnerSeed, questionIdsJson, protocolVersion, rewardSettlementStatus, reviewReasonCode, attemptFingerprint
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
   // Every side effect is authoritative and rolls back with the attempt.
   const run = db.transaction((): InsertAttemptResult => {
-    const result = insertRow.run(
-      effectiveCompleted,
+    const attemptId = insertAttemptRow({
+      createdAt: effectiveCompleted,
       category,
       difficulty,
       questionCount,
       score,
       elapsedSeconds,
-      JSON.stringify(questions),
+      questionsJson: JSON.stringify(questions),
       learner,
-      subject ?? rawSubject ?? null,
-      topic || null,
+      subject: subject ?? rawSubject ?? null,
+      topic: topic || null,
       exerciseId,
-      input.clientAttemptId ?? null,
-      input.deviceId ?? null,
-      input.startedAt ?? null,
-      effectiveCompleted,
-      v2.rawDeviceCompletedAt,
-      input.syncedAt ?? serverNow,
-      input.catalogueVersion ?? null,
-      input.clientTimeZone ?? null,
-      typeof input.clientUtcOffsetMinutes === 'number' ? input.clientUtcOffsetMinutes : null,
-      v2.clientCorrectedCompletedAt,
-      v2.effectiveCompletedAt,
+      clientAttemptId: input.clientAttemptId ?? null,
+      deviceId: input.deviceId ?? null,
+      startedAt: input.startedAt ?? null,
+      completedAt: effectiveCompleted,
+      rawDeviceCompletedAt: v2.rawDeviceCompletedAt,
+      syncedAt: input.syncedAt ?? serverNow,
+      catalogueVersion: input.catalogueVersion ?? null,
+      clientTimeZone: input.clientTimeZone ?? null,
+      clientUtcOffsetMinutes: typeof input.clientUtcOffsetMinutes === 'number' ? input.clientUtcOffsetMinutes : null,
+      clientCorrectedCompletedAt: v2.clientCorrectedCompletedAt,
+      effectiveCompletedAt: v2.effectiveCompletedAt,
       completionDate,
-      v2.clockStatus,
-      v2.clockSkewMs,
-      input.rewardPolicyVersion ?? null,
-      2,
-      input.generatorVersion ?? null,
-      input.runnerId ?? null,
-      input.runnerVersion ?? null,
-      input.rotationVersion ?? null,
-      input.seed == null ? null : String(input.seed),
-      input.questionIds ? JSON.stringify(input.questionIds) : null,
-      2,
-      settlementStatus,
-      persistedReviewReasonCode,
-      attemptFingerprint(input, v2)
-    );
-    const attemptId = Number(result.lastInsertRowid);
+      clockStatus: v2.clockStatus,
+      clockSkewMs: v2.clockSkewMs,
+      rewardPolicyVersion: input.rewardPolicyVersion ?? null,
+      rewardEngineVersion: 2,
+      generatorVersion: input.generatorVersion ?? null,
+      runnerId: input.runnerId ?? null,
+      runnerVersion: input.runnerVersion ?? null,
+      rotationVersion: input.rotationVersion ?? null,
+      runnerSeed: input.seed == null ? null : String(input.seed),
+      questionIdsJson: input.questionIds ? JSON.stringify(input.questionIds) : null,
+      rewardSettlementStatus: settlementStatus,
+      reviewReasonCode: persistedReviewReasonCode,
+      attemptFingerprint: attemptFingerprint(input, v2)
+    });
     const isKiurSprint = learner === 'kiur' && (subject ?? rawSubject) === 'inglise-keel' && topic === 'sprint';
     if (isKiurSprint) {
       recomputeSprintQualifications();

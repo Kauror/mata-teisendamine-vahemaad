@@ -2,10 +2,9 @@ import { randomUUID } from 'node:crypto';
 import db from '@/lib/db';
 import { isoToAppDate } from '@/lib/appDate';
 import { hasActiveLearningExercise } from '@/lib/learningExercises';
-import { recordDailyLeaderboard } from '@/lib/leaderboard';
 import { nowIso, type Learner } from '@/lib/tasks';
-import { ensureCurrentRewardPolicy, REWARD_ENGINE_VERSION } from '@/lib/server/rewards/policy';
-import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewards/projection';
+import { insertServerSettledAttempt } from '@/lib/server/attempts/attemptRow';
+import { getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import {
   applyPracticeAction,
   applyStudyAction,
@@ -503,32 +502,28 @@ function insertPassedTestAttempt(row: SessionRow, state: TestState, now: string)
   // The parent can hide the exercise while a test is under way. The attempt
   // is still recorded truthfully, but held for the parent's review instead of
   // awarding stars, exactly like any other not-permitted attempt.
-  const permitted = hasActiveLearningExercise(row.learner, VOCAB_EXERCISE_ID);
-  const policy = ensureCurrentRewardPolicy();
-  const result = db.prepare(`
-    INSERT INTO attempts (
-      createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions,
-      learner, subject, topic, exerciseId,
-      clientAttemptId, deviceId, startedAt, completedAt, rawDeviceCompletedAt, syncedAt,
-      catalogueVersion, clientCorrectedCompletedAt, effectiveCompletedAt, completionDate, clockStatus, clockSkewMs,
-      rewardPolicyVersion, rewardEngineVersion, generatorVersion, runnerId, runnerVersion,
-      rotationVersion, runnerSeed, questionIdsJson, protocolVersion, rewardSettlementStatus, reviewReasonCode
-    ) VALUES (?, ?, 'Tavaline', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, 'ok', 0, ?, ?, ?, ?, ?, 1, ?, ?, 2, ?, ?)
-  `).run(
-    now, VOCAB_CATEGORY, passing.total, passing.correct, activeSeconds(row.id, row.startedAt, now), JSON.stringify(questions),
-    row.learner, VOCAB_SUBJECT, VOCAB_TOPIC, VOCAB_EXERCISE_ID,
-    clientAttemptId, row.startedAt, now, now, now,
-    now, now, completionDate,
-    policy.version, REWARD_ENGINE_VERSION, VOCAB_GENERATOR_VERSION, VOCAB_RUNNER_ID, VOCAB_RUNNER_VERSION,
-    String(state.seed), JSON.stringify(state.words.map((word) => word.id)),
-    permitted ? 'eligible' : 'withheld', permitted ? null : 'not_permitted'
-  );
-  const attemptId = Number(result.lastInsertRowid);
-  if (permitted) {
-    applyRewardProjectionV2(row.learner, attemptId);
-    recordDailyLeaderboard(completionDate);
-  }
-  return attemptId;
+  return insertServerSettledAttempt({
+    learner: row.learner,
+    createdAt: now,
+    completionDate,
+    category: VOCAB_CATEGORY,
+    subject: VOCAB_SUBJECT,
+    topic: VOCAB_TOPIC,
+    exerciseId: VOCAB_EXERCISE_ID,
+    clientAttemptId,
+    questionCount: passing.total,
+    score: passing.correct,
+    elapsedSeconds: activeSeconds(row.id, row.startedAt, now),
+    questionsJson: JSON.stringify(questions),
+    startedAt: row.startedAt,
+    generatorVersion: VOCAB_GENERATOR_VERSION,
+    runnerId: VOCAB_RUNNER_ID,
+    runnerVersion: VOCAB_RUNNER_VERSION,
+    rotationVersion: 1,
+    runnerSeed: String(state.seed),
+    questionIdsJson: JSON.stringify(state.words.map((word) => word.id)),
+    permitted: hasActiveLearningExercise(row.learner, VOCAB_EXERCISE_ID)
+  });
 }
 
 function completeStudy(row: SessionRow, state: StudyState, now: string) {

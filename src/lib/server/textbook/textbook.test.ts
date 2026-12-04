@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import db, { getDatabase } from '@/lib/db';
+import { attemptRowShape } from '@/lib/server/attempts/attemptRowShape.testutil';
 import { getBalance } from '@/lib/tasks';
 import { updateLearningPointSettings } from '@/lib/learningPoints';
 import { isChildWritePath } from '@/lib/peekMode';
@@ -290,6 +291,12 @@ describe('textbook test', () => {
     expect(count('SELECT COUNT(*) AS count FROM attempts')).toBe(1);
     expect(getBalance('kiur')).toBe(balanceAfter);
     expect(db.prepare('SELECT passedSessionId, passCount FROM textbook_unit_progress WHERE learner = ? AND unitId = ?').get('kiur', WATER)).toEqual({ passedSessionId: view.sessionId, passCount: 2 });
+  });
+
+  it('stores the passed-test attempt row exactly as pinned', () => {
+    const view = answerTest(kiur(), startTest(kiur(), COURSE_ID, WATER), 0);
+    submit(kiur(), view.sessionId, { actionId: aid(), revision: view.revision });
+    expect(attemptRowShape({ clientAttemptId: `textbook-test:${view.sessionId}` }, { randomQuestions: true })).toMatchSnapshot();
   });
 
   it('opens the next published unit on the first pass only (B12 12)', () => {

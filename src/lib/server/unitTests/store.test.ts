@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import db from '@/lib/db';
+import { attemptRowShape } from '@/lib/server/attempts/attemptRowShape.testutil';
 import { updateChildLearningExerciseStatus } from '@/lib/learningExercises';
 import { updateLearningPointSettings } from '@/lib/learningPoints';
 import { getBalance } from '@/lib/tasks';
@@ -179,6 +180,20 @@ describe('unit test flow', () => {
     expect(attempt).toEqual({ topic: 'lisatest', exerciseId: VOCAB_EXERCISE_ID, runnerId: 'kiur-english-unit-test', score: 8, questionCount: 8 });
     expect(getChildVocabularyHome(LEARNER).units[0].unitTest).toMatchObject({ state: 'passed', grade: 5 });
     expect(() => startOrResumeUnitTest(LEARNER, u.id)).toThrow(UnitTestConflictError);
+  });
+
+  it('stores the approved attempt row exactly as pinned (eligible and withheld)', () => {
+    for (const [unitNumber, hide] of [[5, false], [6, true]] as const) {
+      const u = unit(unitNumber);
+      importUnitTests([{ name: `${unitNumber}.json`, data: sampleUnitTest(unitNumber, 'A') }]);
+      passWordsTest(u.id);
+      let view = startOrResumeUnitTest(LEARNER, u.id);
+      view = saveUnitTestAnswers(LEARNER, view.id, { revision: view.revision, answers: RIGHT, submit: true });
+      const review = getParentReview(view.id);
+      if (hide) updateChildLearningExerciseStatus(VOCAB_EXERCISE_ID, LEARNER, 'hidden');
+      reviewUnitTest(view.id, { revision: review.revision, marks: Object.fromEntries(review.slots.map((slot) => [slot.key, 1])), comment: '', decision: 'approve' });
+      expect(attemptRowShape({ clientAttemptId: `unit-test:${view.id}` })).toMatchSnapshot();
+    }
   });
 
   it('a failed test pays nothing and opens a retake on a fresh attempt', () => {

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import db from '@/lib/db';
+import { attemptRowShape } from '@/lib/server/attempts/attemptRowShape.testutil';
 import { getLearningPointSettings, updateLearningPointSettings } from '@/lib/learningPoints';
 import { captureMistakesForAttempt, startRemediationSession, submitRemediationSession } from '@/lib/remediation';
 import { ensureCurrentRewardPolicy, REWARD_ENGINE_VERSION } from '@/lib/server/rewards/policy';
@@ -92,6 +93,11 @@ describe('Kordamine on the v2 reward engine', () => {
     expect(result.reward).toEqual({ awardedAmount: 1, balanceAfter: 1, capReached: false });
     expect(ledgerSum('kiur', "source IN ('study_exercise', 'streak_bonus', 'reward_streak')")).toBe(0);
     expect(ledgerSum('kiur', "source = 'reward_v2'")).toBe(1);
+  });
+
+  it('stores the Kordamine attempt row exactly as pinned', () => {
+    const result = completeRemediation('kiur');
+    expect(attemptRowShape({ id: result.historyAttemptId }, { randomQuestions: true })).toMatchSnapshot();
   });
 
   it('shares the one daily cap with the other exercises: 9 + Kordamine stops at 10', () => {
