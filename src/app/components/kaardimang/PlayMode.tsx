@@ -155,8 +155,9 @@ export default function PlayMode({ client, map, initialRound, title, onPlayAgain
     return (
       <section className='km-play' aria-label={`${title}: mäng`}>
         <div className='km-card km-question'>
+          {/* Not .km-prompt: that is the question itself, which is not here yet. */}
           <div className='km-question-head'>
-            <p className='km-prompt' role='status'>{over ? 'See mänguvoor on juba lõppenud.' : fetchError ? fetchError : 'Küsimus tuleb…'}</p>
+            <p className='km-wait' role='status'>{over ? 'See mänguvoor on juba lõppenud.' : fetchError ? fetchError : 'Küsimus tuleb…'}</p>
             <p className='km-progress' aria-label={`Küsimus ${Math.min(shown + 1, total)} / ${total}`}>{Math.min(shown + 1, total)} / {total}</p>
           </div>
           {over || fetchError ? (
