@@ -1,7 +1,7 @@
 'use client';
 
 import { DiagramNotes, DiagramRegion, DiagramSvg, type DiagramProps } from '@/app/components/textbook/diagrams/DiagramFrame';
-import WORLD from '@/app/components/textbook/diagrams/data/world_continent_paths.json';
+import { CONTINENT_PATHS, OCEANIA_ISLANDS_PATH } from '@/app/components/textbook/diagrams/worldOutline';
 
 const ID = 'u21-world-locations';
 
@@ -39,8 +39,8 @@ export default function WorldLocationsDiagram(props: DiagramProps) {
       <rect className='tb-u21-frame' x='0' y='0' width='360' height='196' rx='12' />
       <rect className='tb-u21-ocean' x='0' y={MAP_TOP} width='360' height='180' />
       <g transform={`translate(0 ${MAP_TOP}) scale(0.5)`}>
-        {Object.entries(WORLD.paths).map(([name, d]) => <path key={name} className='tb-u21-continent' d={d} />)}
-        <path className='tb-u21-continent' d={WORLD.supplementaryPaths['oceania-islands']} />
+        {Object.entries(CONTINENT_PATHS).map(([name, d]) => <path key={name} className='tb-u21-continent' d={d} />)}
+        <path className='tb-u21-continent' d={OCEANIA_ISLANDS_PATH} />
       </g>
 
       <DiagramRegion diagramId={ID} regionId='japan' props={props} hit={{ x: 290, y: 32, width: 60, height: 58 }}>

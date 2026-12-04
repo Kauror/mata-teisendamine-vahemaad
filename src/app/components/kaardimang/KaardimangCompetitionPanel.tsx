@@ -6,6 +6,7 @@ import { ESTONIA, LEVELS, MAP_VIEWS, WORLD_PARTS, type LevelId } from '@/content
 import { KAARDIMANG_PAGES, type CompetitionSummary, type ParentCompetitionResponse } from '@/lib/kaardimang/api';
 import { DEFAULT_REWARDS, MEDALS, PLAYER_NAMES, PLAYERS, type KaardimangPlayer } from '@/lib/kaardimang/competition';
 import { parentKaardimangClient } from './kaardimangClient';
+import { PARENT_PROFILES } from '@/lib/profiles';
 
 // The parent's side of the family competition (backlog KM-02): each player's
 // level, opening a competition on chosen maps for a number of days with the
@@ -82,7 +83,7 @@ export default function KaardimangCompetitionPanel() {
 
       <div className='tb-actions'>
         {(['kairi', 'kaur'] as const).map((player) => (
-          <Link key={player} className='tb-button tb-button-primary' href={KAARDIMANG_PAGES.parent(player)}>▶ Mängi {player === 'kairi' ? 'Kairina' : 'Kaurina'}</Link>
+          <Link key={player} className='tb-button tb-button-primary' href={KAARDIMANG_PAGES.parent(player)}>▶ Mängi {PARENT_PROFILES[player].essive}</Link>
         ))}
       </div>
 

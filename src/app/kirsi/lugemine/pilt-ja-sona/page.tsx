@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import PictureWordSprintBoard, { type PictureWordSprintBoardState } from '@/app/components/PictureWordSprintBoard';
 import Celebration from '@/app/components/Celebration';
-import { useRevealStopConfirm } from '@/app/components/useRevealStopConfirm';
+import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 import { fetchBestKirsiReadingSprintScore } from '@/lib/kirsiReadingHistory';
 import { buildKirsiPictureWordBoard, buildKirsiPictureWordQuestion, KIRSI_READING_PAIRS, KirsiReadingPair } from '@/lib/kirsiReadingPairs';
 import { formatStars } from '@/lib/formatStars';
@@ -89,7 +89,6 @@ export default function KirsiPictureWordSprintPage() {
   const [reward, setReward] = useState<SprintReward>(null);
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const stopConfirmRef = useRevealStopConfirm(showStopConfirm);
   const [sessionReady, setSessionReady] = useState(false);
   const [storageError, setStorageError] = useState('');
   const [boardState, setBoardState] = useState<PictureWordSprintBoardState>({ boardKey: '', selectedPictureId: null, selectedWordId: null, completedIds: [] });
@@ -413,13 +412,7 @@ export default function KirsiPictureWordSprintPage() {
         />
         <footer className='test-actions-panel'>
           {showStopConfirm ? (
-            <div ref={stopConfirmRef} className='stop-confirm-panel' role='alertdialog' aria-labelledby='picture-word-stop-title'>
-              <p id='picture-word-stop-title'>Kas soovid harjutuse lõpetada?</p>
-              <div className='stop-confirm-actions'>
-                <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka harjutust</button>
-                <Link className='stop-confirm-button' href='/kirsi'>Jah, lõpeta</Link>
-              </div>
-            </div>
+            <StopConfirmPanel titleId='picture-word-stop-title' question='Kas soovid harjutuse lõpetada?' continueLabel='Jätka harjutust' confirmLabel='Jah, lõpeta' href='/kirsi' onContinue={() => setShowStopConfirm(false)} reveal />
           ) : (
             <button type='button' className='stop-button' onClick={() => setShowStopConfirm(true)}>Lõpeta harjutus</button>
           )}

@@ -10,6 +10,7 @@ import { FORMER_SCIENCE_MATCHES, LOODUSOPETUS_TASKS } from '@/lib/loodusopetus/t
 import { isChoiceTask, type ScienceTask } from '@/lib/loodusopetus/types';
 import type { Difficulty, GeneratedQuestion } from '@/lib/types';
 import { verifyGeneratedMathAnswer } from '@/lib/shared/answerVerification';
+import { plainTextKey } from '@/lib/shared/answerNormalize';
 
 type ResultRow = Record<string, unknown>;
 
@@ -44,7 +45,7 @@ function row(value: unknown): ResultRow {
 }
 
 function normalize(value: unknown) {
-  return String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('et');
+  return plainTextKey(value, 'NFKC', 'et');
 }
 
 function answerOf(result: ResultRow) {

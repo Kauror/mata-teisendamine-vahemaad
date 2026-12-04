@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { deviceDecision } from '@/lib/server/deviceAccess';
-import { DEFAULT_JSON_BODY_BYTES } from '@/lib/server/http/jsonRequest';
-import { readJsonBody } from '@/lib/server/http/requestValidation';
+import { actionIdFrom, readJsonObject, revisionFrom, runJsonRoute, serverErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { ACTION_ID_PATTERN, TEXTBOOK_ERROR_STATUS, type TextbookErrorResponse } from '@/lib/textbook/api';
 import { childContext, previewContext, TextbookApiError, type TextbookContext } from '@/lib/server/textbook/context';
@@ -29,31 +28,21 @@ export function textbookError(code: TextbookApiError['code'], message: string, e
 
 export function textbookErrorResponse(error: unknown) {
   if (error instanceof TextbookApiError) return textbookError(error.code, error.message, error.extra);
-  console.error('Textbook request failed', error);
-  return NextResponse.json({ code: 'server_error', message: 'Midagi läks valesti. Proovi uuesti.' }, { status: 500 });
+  return serverErrorResponse('Textbook', error);
 }
 
-export async function readJson(req: NextRequest): Promise<Record<string, unknown>> {
-  let body: unknown;
-  try {
-    body = await readJsonBody(req, DEFAULT_JSON_BODY_BYTES);
-  } catch {
-    throw new TextbookApiError('invalid_request', 'Päring on vigane.');
-  }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new TextbookApiError('invalid_request', 'Päring on vigane.');
-  return body as Record<string, unknown>;
+const invalidRequest = (message: string) => new TextbookApiError('invalid_request', message);
+
+export function readJson(req: NextRequest): Promise<Record<string, unknown>> {
+  return readJsonObject(req, invalidRequest);
 }
 
 export function actionIdOf(body: Record<string, unknown>): string {
-  const actionId = body.actionId;
-  if (typeof actionId !== 'string' || !ACTION_ID_PATTERN.test(actionId)) throw new TextbookApiError('invalid_request', 'Tegevuse tunnus puudub.');
-  return actionId;
+  return actionIdFrom(body, ACTION_ID_PATTERN, invalidRequest);
 }
 
 export function revisionOf(body: Record<string, unknown>): number {
-  const revision = body.revision;
-  if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0) throw new TextbookApiError('invalid_request', 'Sessiooni versioon puudub.');
-  return revision;
+  return revisionFrom(body, invalidRequest, 'Sessiooni versioon puudub.');
 }
 
 function questionIdOf(body: Record<string, unknown>): string {
@@ -105,12 +94,8 @@ type UnitParams = CourseParams & { unitId: string };
 type LessonParams = UnitParams & { lessonId: string };
 type SessionParams = { sessionId: string };
 
-async function run(work: () => Promise<unknown> | unknown) {
-  try {
-    return NextResponse.json(await work());
-  } catch (error) {
-    return textbookErrorResponse(error);
-  }
+function run(work: () => Promise<unknown> | unknown) {
+  return runJsonRoute(work, textbookErrorResponse);
 }
 
 // Route handlers for one scope. Each route file re-exports the ones it serves.

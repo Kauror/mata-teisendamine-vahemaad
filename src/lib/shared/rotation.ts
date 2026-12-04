@@ -1,4 +1,4 @@
-import { seededRng, shuffleWithRng } from '@/lib/random';
+import { hashString31, seededRng, shuffleWithRng } from '@/lib/random';
 import type { Learner, LearningExerciseStatus } from '@/lib/shared/types';
 
 // The daily rotation lives here (client-safe, no `db` import) so the server and
@@ -31,10 +31,7 @@ export function isSupportedRotationAlgorithm(version: number): version is 1 {
 }
 
 function seedFor(learner: Learner, date: string) {
-  let seed = 0;
-  const source = `${learner}:${date}`;
-  for (let i = 0; i < source.length; i++) seed = (Math.imul(seed, 31) + source.charCodeAt(i)) >>> 0;
-  return seed;
+  return hashString31(`${learner}:${date}`);
 }
 
 // Every permanent exercise for the child, plus a daily-stable sample of the

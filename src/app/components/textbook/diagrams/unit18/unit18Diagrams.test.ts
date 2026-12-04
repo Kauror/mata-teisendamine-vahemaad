@@ -1,34 +1,21 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT18_DIAGRAMS } from '@/lib/textbook/diagrams/unit18';
 import { unit18 } from '@/content/textbook/loodusopetus-opik/unit18';
-import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { CONTINENT_PATHS, EUROPE_COUNTRY_PATHS } from '@/app/components/textbook/diagrams/unit18/europeMap';
 import { U18_BORDERS_VIEW, U18_COUNTRIES_VIEW, U18_DIAGRAM_FILES, U18_DIAGRAM_LAYOUTS, U18_WORLD_VIEW } from '@/app/components/textbook/diagrams/unit18/layouts';
 import { U18_AREA_COUNTRIES } from '@/app/components/textbook/diagrams/unit18/EuropeAreaDiagram';
 import { U18_POPULATION_COUNTRIES } from '@/app/components/textbook/diagrams/unit18/EuropePopulationDiagram';
 import { U18_EUROPE_CLIP, U18_GUIANA_BOX } from '@/app/components/textbook/diagrams/unit18/EuropeWorldDiagram';
+import { render, visibleText } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 18 "Euroopa kaart": four real (generalised Natural Earth) maps. The
 // generic checks (label fit, 44 px tap areas, no overlaps) are in
 // ../diagramLayout.test.ts and ../hotspotNeutrality.test.ts; this file proves
 // answer secrecy, that every letter sits on the textbook's place on the real
 // map, and the geography the data must get right (Crimea in Ukraine).
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
-
-function visibleText(markup: string) {
-  const texts = [...markup.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
-  const labels = [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1]);
-  return [...texts, ...labels];
-}
 
 // Rings of an absolute M/L/Z path ("M1,2 L3,4 Z" or "M1 2 L3 4 Z").
 type Point = [number, number];
@@ -222,6 +209,6 @@ describe('Unit 18 diagrams', () => {
       const source = readFileSync(path.join(__dirname, file), 'utf8');
       expect(source, file).not.toMatch(/fetch\(|https?:\/\//);
     }
-    expect(readFileSync(path.join(__dirname, 'europeMap.tsx'), 'utf8')).toContain("from '@/app/components/textbook/diagrams/data/world_continent_paths.json'");
+    expect(readFileSync(path.join(__dirname, 'europeMap.tsx'), 'utf8')).toContain("from '@/app/components/textbook/diagrams/worldOutline'");
   });
 });

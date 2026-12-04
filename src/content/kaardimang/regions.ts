@@ -219,12 +219,6 @@ export function kaardimangViewTitle(id: string, setId: string | null = null): st
   return `${part.nameEt} · ${part.subregions.find((sub) => sub.id === view.subregion)?.nameEt}`;
 }
 
-export function worldPartOf(id: WorldPartId): WorldPart {
-  const part = WORLD_PARTS.find((item) => item.id === id);
-  if (!part) throw new Error(`Unknown world part ${id}`);
-  return part;
-}
-
 export const CAPITAL_ROLE_LABELS: Record<CapitalRole, string> = {
   official: 'pealinn',
   administrative: 'halduspealinn',

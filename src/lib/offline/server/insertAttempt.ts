@@ -6,6 +6,7 @@ import { rebuildDailyLeaderboard, recordDailyLeaderboard } from '@/lib/leaderboa
 import { isoToAppDate, nowIso } from '@/lib/tasks';
 import { validateAgainstCatalogue } from '@/lib/offline/server/catalogVersions';
 import { recomputeScore, AttemptContractError } from '@/lib/server/attempts/scoreVerifier';
+import { insertAttemptRow } from '@/lib/server/attempts/attemptRow';
 import { catalogueGrantForAttempt, rewardPolicyByVersion, runnerContractForGrant } from '@/lib/server/rewards/policy';
 import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import { recomputeSprintQualifications } from '@/lib/sprintQualification';
@@ -65,12 +66,6 @@ export type InsertAttemptResult = {
 
 const FUTURE_SKEW_MS = 2 * 60 * 1000;
 const CLOCK_REVIEW_MS = 12 * 60 * 60 * 1000;
-
-let settlementFaultInjector: ((stage: string) => void) | null = null;
-
-export function setSettlementFaultInjectorForTests(injector: ((stage: string) => void) | null) {
-  settlementFaultInjector = injector;
-}
 
 function existingByClientId(clientAttemptId: string) {
   return stmt('SELECT id, protocolVersion, attemptFingerprint FROM attempts WHERE clientAttemptId = ?').get(clientAttemptId) as { id: number; protocolVersion: number; attemptFingerprint: string | null } | undefined;
@@ -299,72 +294,55 @@ export function insertAttempt(input: InsertAttemptInput): InsertAttemptResult {
   // keeps a NULL reason.
   const persistedReviewReasonCode = !eligible ? reasonCode ?? null : null;
 
-  const insertRow = stmt(`
-    INSERT INTO attempts (
-      createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions,
-      learner, subject, topic, exerciseId,
-      clientAttemptId, deviceId, startedAt, completedAt, rawDeviceCompletedAt, syncedAt,
-      catalogueVersion, clientTimeZone, clientUtcOffsetMinutes,
-      clientCorrectedCompletedAt, effectiveCompletedAt, completionDate, clockStatus, clockSkewMs,
-      rewardPolicyVersion, rewardEngineVersion, generatorVersion, runnerId, runnerVersion,
-      rotationVersion, runnerSeed, questionIdsJson, protocolVersion, rewardSettlementStatus, reviewReasonCode, attemptFingerprint
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
   // Every side effect is authoritative and rolls back with the attempt.
   const run = db.transaction((): InsertAttemptResult => {
-    const result = insertRow.run(
-      effectiveCompleted,
+    const attemptId = insertAttemptRow({
+      createdAt: effectiveCompleted,
       category,
       difficulty,
       questionCount,
       score,
       elapsedSeconds,
-      JSON.stringify(questions),
+      questionsJson: JSON.stringify(questions),
       learner,
-      subject ?? rawSubject ?? null,
-      topic || null,
+      subject: subject ?? rawSubject ?? null,
+      topic: topic || null,
       exerciseId,
-      input.clientAttemptId ?? null,
-      input.deviceId ?? null,
-      input.startedAt ?? null,
-      effectiveCompleted,
-      v2.rawDeviceCompletedAt,
-      input.syncedAt ?? serverNow,
-      input.catalogueVersion ?? null,
-      input.clientTimeZone ?? null,
-      typeof input.clientUtcOffsetMinutes === 'number' ? input.clientUtcOffsetMinutes : null,
-      v2.clientCorrectedCompletedAt,
-      v2.effectiveCompletedAt,
+      clientAttemptId: input.clientAttemptId ?? null,
+      deviceId: input.deviceId ?? null,
+      startedAt: input.startedAt ?? null,
+      completedAt: effectiveCompleted,
+      rawDeviceCompletedAt: v2.rawDeviceCompletedAt,
+      syncedAt: input.syncedAt ?? serverNow,
+      catalogueVersion: input.catalogueVersion ?? null,
+      clientTimeZone: input.clientTimeZone ?? null,
+      clientUtcOffsetMinutes: typeof input.clientUtcOffsetMinutes === 'number' ? input.clientUtcOffsetMinutes : null,
+      clientCorrectedCompletedAt: v2.clientCorrectedCompletedAt,
+      effectiveCompletedAt: v2.effectiveCompletedAt,
       completionDate,
-      v2.clockStatus,
-      v2.clockSkewMs,
-      input.rewardPolicyVersion ?? null,
-      2,
-      input.generatorVersion ?? null,
-      input.runnerId ?? null,
-      input.runnerVersion ?? null,
-      input.rotationVersion ?? null,
-      input.seed == null ? null : String(input.seed),
-      input.questionIds ? JSON.stringify(input.questionIds) : null,
-      2,
-      settlementStatus,
-      persistedReviewReasonCode,
-      attemptFingerprint(input, v2)
-    );
-    const attemptId = Number(result.lastInsertRowid);
+      clockStatus: v2.clockStatus,
+      clockSkewMs: v2.clockSkewMs,
+      rewardPolicyVersion: input.rewardPolicyVersion ?? null,
+      rewardEngineVersion: 2,
+      generatorVersion: input.generatorVersion ?? null,
+      runnerId: input.runnerId ?? null,
+      runnerVersion: input.runnerVersion ?? null,
+      rotationVersion: input.rotationVersion ?? null,
+      runnerSeed: input.seed == null ? null : String(input.seed),
+      questionIdsJson: input.questionIds ? JSON.stringify(input.questionIds) : null,
+      rewardSettlementStatus: settlementStatus,
+      reviewReasonCode: persistedReviewReasonCode,
+      attemptFingerprint: attemptFingerprint(input, v2)
+    });
     const isKiurSprint = learner === 'kiur' && (subject ?? rawSubject) === 'inglise-keel' && topic === 'sprint';
     if (isKiurSprint) {
       recomputeSprintQualifications();
     }
-    settlementFaultInjector?.('after_attempt');
 
     if (permitted) captureMistakesForAttempt({ attemptId, learner, subject, topic, category, questions });
-    settlementFaultInjector?.('after_mistakes');
 
     // Award only when the attempt is eligible (permitted and not held for review).
     const reward = eligible ? applyRewardProjectionV2(learner, attemptId).rewardForTrigger : null;
-    settlementFaultInjector?.('after_reward');
 
     if (eligible) {
       recordDailyLeaderboard(completionDate ?? undefined);
@@ -372,7 +350,6 @@ export function insertAttempt(input: InsertAttemptInput): InsertAttemptResult {
       // one-day refresh is insufficient. Rebuild all derived daily/monthly state.
       if (isKiurSprint) rebuildDailyLeaderboard();
     }
-    settlementFaultInjector?.('after_leaderboard');
 
     return { status: review ? 'needs_review' : 'created', serverAttemptId: attemptId, reward: reward ?? undefined, reasonCode };
   });

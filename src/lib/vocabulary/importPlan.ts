@@ -22,6 +22,8 @@
 //     from its own copy of the words.
 //   - Any error blocks the whole import. Nothing is half-imported.
 
+import { stripInvisible } from '@/lib/shared/answerNormalize';
+
 export type ImportCellType = 's' | 'n' | 'b' | 'e' | 'empty';
 export type ImportCell = { v: string; t: ImportCellType };
 export type ImportTable = ImportCell[][];
@@ -96,18 +98,15 @@ const UNIT_WORD = /^\s*(?:unit|õppetükk|peatükk)\s*(\d+)(.*)$/iu;
 const UNIT_VALUE = /^\s*(?:unit|õppetükk|peatükk)?\s*0*(\d{1,3})(?:\.0+)?\s*$/iu;
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u;
 const MULTI_FORM = /\s\/\s|;|,|\(|\.\.\.|…/u;
-// Characters that are invisible on screen but make a word impossible to type:
-// soft hyphen, zero-width space/joiners, word joiner and byte-order mark.
-const INVISIBLE = new RegExp(`[${[0x00ad, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff].map((code) => String.fromCharCode(code)).join('')}]`, 'gu');
 
 function cellAt(row: ImportCell[] | undefined, index: number | null): ImportCell {
   if (index === null || !row) return { v: '', t: 'empty' };
   return row[index] ?? { v: '', t: 'empty' };
 }
 
-export function stripInvisible(value: string) {
-  return value.replace(INVISIBLE, '');
-}
+// Characters that are invisible on screen but make a word impossible to type
+// (shared/answerNormalize).
+export { stripInvisible };
 
 function collapse(value: string) {
   return stripInvisible(value.normalize('NFC')).replace(/\s+/gu, ' ').trim();

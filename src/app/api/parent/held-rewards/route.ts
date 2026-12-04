@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
+import { publicErrorResponse } from '@/lib/server/http/responses';
 import db from '@/lib/db';
 import { hasParentSession } from '@/lib/parentAuth';
 import { approveHeldRewardAttempt, declineHeldRewardAttempt, listHeldRewardAttempts } from '@/lib/server/rewards/projection';
@@ -35,6 +35,6 @@ export async function POST(req: NextRequest) {
     const result = approveHeldRewardAttempt(attemptId);
     return NextResponse.json({ ok: true, applied: result });
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Toimingut ei saanud teha.') }, { status: 409 });
+    return publicErrorResponse(error, 'Toimingut ei saanud teha.', 409);
   }
 }

@@ -4,6 +4,7 @@
 // as floor((total · numerator + denominator − 1) / denominator).
 
 import type { CourseSettings } from '@/lib/textbook/types';
+import { seedFromString } from '@/lib/random';
 
 type PassRule = Pick<CourseSettings, 'passNumerator' | 'passDenominator'>;
 
@@ -35,14 +36,7 @@ export function displayPercent(correct: number, total: number): number {
 
 // A deterministic 32-bit seed from a string (FNV-1a), e.g. from a session id,
 // for the seeded RNG in lib/random.ts.
-export function seedFromString(value: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < value.length; index++) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
+export { seedFromString };
 
 // A stable JSON form (sorted object keys) for content hashing.
 export function stableStringify(value: unknown): string {

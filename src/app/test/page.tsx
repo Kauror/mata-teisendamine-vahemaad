@@ -31,6 +31,7 @@ import { composeTextAnswer, textAnswerFields, textAnswerValues } from '@/lib/tex
 import { isSupportedMathGeneratorVersion } from '@/lib/exercises/mathGeneratorVersion';
 import { isAdaptiveMathTopic, isDifficulty } from '@/lib/mathDifficulty';
 import { buildMathOptionOrder, displayedMathOptions, type MathOptionOrder } from '@/lib/mathOptionOrder';
+import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 
 type MathRunnerState = {
   answers: string[];
@@ -504,13 +505,7 @@ function TestPageContent() {
         <footer className='test-actions-panel'>
           <button type='button' className='next-button' onClick={handleSubmit} disabled={isSaving}>{isSaving ? 'Salvestan...' : isTextQuestion && !textFeedback ? 'Vasta' : index === count - 1 ? 'Lõpeta' : 'Järgmine'}</button>
           {showStopConfirm ? (
-            <div className='stop-confirm-panel' role='alertdialog' aria-labelledby='stop-confirm-title'>
-              <p id='stop-confirm-title'>Kas katkestad harjutuse? Selle korra tulemust ei salvestata.</p>
-              <div className='stop-confirm-actions'>
-                <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka harjutust</button>
-                <button type='button' className='stop-confirm-button' onClick={handleStopConfirm}>Jah, katkesta</button>
-              </div>
-            </div>
+            <StopConfirmPanel titleId='stop-confirm-title' question='Kas katkestad harjutuse? Selle korra tulemust ei salvestata.' continueLabel='Jätka harjutust' confirmLabel='Jah, katkesta' onConfirm={handleStopConfirm} onContinue={() => setShowStopConfirm(false)} />
           ) : (
             // «Lõpeta» on the last question saves; leaving early is «Katkesta».
             <button type='button' className='stop-button' disabled={isSaving} onClick={() => setShowStopConfirm(true)}>Katkesta</button>

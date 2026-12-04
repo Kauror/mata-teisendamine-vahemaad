@@ -1,13 +1,13 @@
 'use client';
 
 import { DiagramNotes, DiagramRegion, DiagramSvg, type DiagramProps } from '@/app/components/textbook/diagrams/DiagramFrame';
-import world from '@/app/components/textbook/diagrams/data/world_continent_paths.json';
+import { WORLD_LAND_PATHS } from '@/app/components/textbook/diagrams/worldOutline';
 import { U16_MAP, U16_MAP_SCALE, U16_PACIFIC_TWIN } from '@/app/components/textbook/diagrams/unit16/layouts';
 
 const ID = 'u16-five-oceans';
 
 // Every continent outline plus the representative Oceania islands, as land.
-export const U16_LAND_PATHS: readonly string[] = [...Object.values(world.paths), ...Object.values(world.supplementaryPaths)];
+export const U16_LAND_PATHS: readonly string[] = WORLD_LAND_PATHS;
 
 // Registry regions (exactly): pacific, atlantic, indian, arctic, southern.
 // The real Natural Earth coastlines (public domain, generalised) on an

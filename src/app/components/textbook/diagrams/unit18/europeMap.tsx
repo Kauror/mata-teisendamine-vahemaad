@@ -1,5 +1,5 @@
 import europe from '@/app/components/textbook/diagrams/data/u18-europe-country-paths.json';
-import world from '@/app/components/textbook/diagrams/data/world_continent_paths.json';
+import { CONTINENT_PATHS as WORLD_CONTINENTS, OCEANIA_ISLANDS_PATH } from '@/app/components/textbook/diagrams/worldOutline';
 
 // Unit 18 "Euroopa kaart": the map data the four pictures share. Both files
 // are local, generalised Natural Earth outlines (public domain), imported at
@@ -14,8 +14,8 @@ export const EUROPE_COUNTRY_PATHS: Readonly<Record<string, string>> = europe.cou
 export const EUROPE_SIZE = { width: europe.width, height: europe.height };
 
 // The shared six-continent outlines (720 × 360 equirectangular).
-export const CONTINENT_PATHS: Readonly<Record<string, string>> = world.paths;
-export const OCEANIA_ISLANDS: string = world.supplementaryPaths['oceania-islands'];
+export const CONTINENT_PATHS: Readonly<Record<string, string>> = WORLD_CONTINENTS;
+export const OCEANIA_ISLANDS: string = OCEANIA_ISLANDS_PATH;
 
 // A crop of the Europe data, drawn into a picture `width` units wide:
 // view = (data − origin) · scale.

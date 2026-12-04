@@ -1,34 +1,24 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement, isValidElement, type ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { isValidElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT16_DIAGRAMS } from '@/lib/textbook/diagrams/unit16';
 import { unit16 } from '@/content/textbook/loodusopetus-opik/unit16';
-import { DiagramRegion, type DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
+import { DiagramRegion } from '@/app/components/textbook/diagrams/DiagramFrame';
 import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { MARKER_RADIUS, labelExtent, labelLines, type MarkerLayout } from '@/app/components/textbook/diagrams/diagramLayout';
 import world from '@/app/components/textbook/diagrams/data/world_continent_paths.json';
 import { U16_DIAGRAM_LAYOUTS, U16_MAP, U16_MAP_SCALE, U16_PACIFIC_TWIN } from '@/app/components/textbook/diagrams/unit16/layouts';
 import { U16_BAR } from '@/app/components/textbook/diagrams/unit16/LandWaterDiagram';
 import { U16_WATER_FORMS } from '@/app/components/textbook/diagrams/unit16/WaterFormsDiagram';
+import { render, visibleText } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 16 "Maailmameri": the four pictures in every mode. The generic checks
 // (label fit, 44 px tap areas, no overlaps) are in ../diagramLayout.test.ts;
 // this file adds the Pacific's second tap area, answer secrecy, and the
 // geography: every ocean marker lies in open water of the right ocean on the
 // real coastlines.
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
-
-function visibleText(markup: string) {
-  const texts = [...markup.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
-  const labels = [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1]);
-  return [...texts, ...labels];
-}
 
 // The markup of one region's <g> (up to the next region or the end).
 function regionMarkup(markup: string, regionId: string) {

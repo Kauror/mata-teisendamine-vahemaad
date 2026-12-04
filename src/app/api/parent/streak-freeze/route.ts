@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
+import { parseLearner, publicErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { getStreakFreezeState, grantStreakFreeze, settleStreakFreezes } from '@/lib/streakFreeze';
 import type { Learner } from '@/lib/tasks';
@@ -9,10 +9,6 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const LEARNERS: Learner[] = ['kiur', 'kirsi'];
-
-function parseLearner(value: unknown): Learner | null {
-  return value === 'kiur' || value === 'kirsi' ? value : null;
-}
 
 export async function GET() {
   if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
@@ -35,6 +31,6 @@ export async function POST(req: NextRequest) {
     grantStreakFreeze(learner);
     return NextResponse.json({ state: getStreakFreezeState(learner) });
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Külmutust ei saanud anda.') }, { status: 409 });
+    return publicErrorResponse(error, 'Külmutust ei saanud anda.', 409);
   }
 }

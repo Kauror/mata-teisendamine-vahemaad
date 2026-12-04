@@ -1,16 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT22_DIAGRAMS } from '@/lib/textbook/diagrams/unit22';
 import { unit22 } from '@/content/textbook/loodusopetus-opik/unit22';
-import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { U22_DIAGRAM_FILES, U22_DIAGRAM_LAYOUTS } from '@/app/components/textbook/diagrams/unit22/layouts';
 import { U22_DIP_Y, U22_STREET_Y, U22_WATER_Y } from '@/app/components/textbook/diagrams/unit22/RainFloodDiagram';
 import { U22_HIGH_GROUND_Y, U22_RAISED_SEA_Y, U22_USUAL_SEA_Y } from '@/app/components/textbook/diagrams/unit22/CoastalFloodDiagram';
+import { drawnText, render } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 22 "Loodusõnnetused": the seven pictures rendered in every mode. The
 // generic checks (label fit, 44 px tap areas at 360 px, no overlaps) are in
@@ -18,20 +15,6 @@ import { U22_HIGH_GROUND_Y, U22_RAISED_SEA_Y, U22_USUAL_SEA_Y } from '@/app/comp
 // that every hotspot question points at a drawn region, and the layout the
 // questions depend on (neutral positions, the raised sea above the low shore
 // but below the house, water collecting in the dip of the road).
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
-
-const strip = (markup: string, tag: string) => markup.replace(new RegExp(`<${tag}[^>]*>[\\s\\S]*?</${tag}>`, 'g'), '');
-
-// Text nodes of the drawing (title and description aside), plus every aria-label.
-function drawnText(markup: string) {
-  const body = strip(strip(markup, 'title'), 'desc');
-  const texts = [...body.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
-  const labels = [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1]);
-  return [...texts, ...labels];
-}
 
 function hits(diagramId: string) {
   const source = readFileSync(path.join(__dirname, '..', U22_DIAGRAM_FILES[diagramId]), 'utf8');

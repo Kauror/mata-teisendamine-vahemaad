@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
+import { publicErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { AssignmentMode, deleteTaskTemplate, RecurrenceType, updateTaskTemplate } from '@/lib/tasks';
 
@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Tegevust ei saanud salvestada.') }, { status: 400 });
+    return publicErrorResponse(error, 'Tegevust ei saanud salvestada.', 400);
   }
 }
 

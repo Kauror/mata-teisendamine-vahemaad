@@ -1,0 +1,63 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`textbook test > stores the passed-test attempt row exactly as pinned 1`] = `
+{
+  "attemptFingerprint": null,
+  "catalogueVersion": null,
+  "category": "Testkursus",
+  "clientAttemptId": "textbook-test:tt_<uuid0>",
+  "clientCorrectedCompletedAt": "<time0>",
+  "clientTimeZone": null,
+  "clientUtcOffsetMinutes": null,
+  "clockSkewMs": 0,
+  "clockStatus": "ok",
+  "completedAt": "<time0>",
+  "completionDate": "<date0>",
+  "createdAt": "<time0>",
+  "deletedAt": null,
+  "deletedReason": null,
+  "deviceId": null,
+  "difficulty": "Tavaline",
+  "effectiveCompletedAt": "<time0>",
+  "elapsedSeconds": "number",
+  "exerciseId": "kiur.textbook.opik-test",
+  "generatorVersion": "textbook-2026-10",
+  "learner": "kiur",
+  "protocolVersion": 2,
+  "qualificationRuleVersion": null,
+  "questionCount": 20,
+  "questionIdsJson": {
+    "matchesQuestionOrder": true,
+  },
+  "questions": {
+    "constants": [
+      "{"correctAnswer":0,"isCorrect":true,"kind":"text"}",
+    ],
+    "count": 20,
+    "ids": [
+      "tt_<uuid0>:<task>",
+    ],
+    "keys": [
+      "id,taskId,question,userAnswer,correctAnswer,correctAnswerText,explanation,isCorrect,kind",
+    ],
+  },
+  "rawDeviceCompletedAt": "<time0>",
+  "recordBeforeRun": null,
+  "requiredScore": null,
+  "reviewReasonCode": null,
+  "rewardEngineVersion": 2,
+  "rewardPolicyVersion": "rp2-b06d79ac202bc0b508b2854e9e0534131c968d9513359b7b1941b7c0cbb9d35b",
+  "rewardRevision": 1,
+  "rewardSettlementStatus": "eligible",
+  "rotationVersion": 1,
+  "runnerId": "textbook",
+  "runnerSeed": "<seed0>",
+  "runnerVersion": "textbook-v1",
+  "score": 20,
+  "sprintQualified": null,
+  "startedAt": "<time1>",
+  "subject": "loodusopetus",
+  "syncedAt": "<time0>",
+  "topic": "opik",
+}
+`;

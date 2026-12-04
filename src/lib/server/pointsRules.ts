@@ -5,6 +5,7 @@ import { activeCompetition } from '@/lib/server/kaardimang/competition';
 import { snapshotCurrentRewardPolicy } from '@/lib/server/rewards/policy';
 import { parseSelectedWeekdays } from '@/lib/shared/taskProjection';
 import { todayDateString, type AssignmentMode, type RecurrenceType } from '@/lib/tasks';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 // "Mille eest tähti saab" on the home page (Kaur, 21.10). It is built from the
 // live settings on every request, so it changes by itself when the parent edits
@@ -83,7 +84,7 @@ function streakSection(): PointsRuleSection | null {
     lines.push(`Iga ${learning.streakIntervalDays}. päev järjest harjutades: +${stars(learning.streakBonusAmount)}.`);
   }
   for (const rule of [...rules].sort((left, right) => left.thresholdDays - right.thresholdDays)) {
-    const scope = rule.learnerScope === 'both' ? '' : ` (${rule.learnerScope === 'kiur' ? 'Kiur' : 'Kirsi'})`;
+    const scope = rule.learnerScope === 'both' ? '' : ` (${CHILD_PROFILES[rule.learnerScope].name})`;
     lines.push(`${rule.thresholdDays} päeva järjest harjutatud${scope}: +${stars(rule.rewardStars)}.`);
   }
   return lines.length ? { id: 'jarjest', title: '🔥 Päevad järjest', lines } : null;

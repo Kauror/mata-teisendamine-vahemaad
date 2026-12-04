@@ -1,16 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
+import { parseLearner, publicErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { adjustTrophies } from '@/lib/monthlyCompetition';
-import type { Learner } from '@/lib/tasks';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-
-function parseLearner(value: unknown): Learner | null {
-  return value === 'kiur' || value === 'kirsi' ? value : null;
-}
 
 export async function POST(req: NextRequest) {
   if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
@@ -23,6 +18,6 @@ export async function POST(req: NextRequest) {
     const standing = adjustTrophies(learner, Number(body.amount), String(body.reason || ''));
     return NextResponse.json({ standing });
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Karikaid ei saanud muuta.') }, { status: 400 });
+    return publicErrorResponse(error, 'Karikaid ei saanud muuta.', 400);
   }
 }

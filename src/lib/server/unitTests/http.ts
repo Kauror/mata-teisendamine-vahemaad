@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { domainErrorResponse, type DomainErrorRule } from '@/lib/server/http/responses';
 import {
   UnitTestConflictError,
   UnitTestContentError,
@@ -10,16 +10,16 @@ import {
 
 // One mapping from the unit-test errors to HTTP for every route: a locked
 // test is 403, a page that fell behind 409 with the current state.
+const UNIT_TEST_ERRORS: readonly DomainErrorRule[] = [
+  { types: [UnitTestStaleError], status: 409, code: 'stale', extra: (error) => ({ state: (error as UnitTestStaleError).payload }) },
+  { types: [UnitTestForbiddenError], status: 403, code: 'forbidden' },
+  { types: [UnitTestNotFoundError], status: 404, code: 'not_found' },
+  { types: [UnitTestConflictError], status: 409, code: 'conflict' },
+  { types: [UnitTestValidationError, UnitTestContentError], status: 400, code: 'invalid' }
+];
+
 export function unitTestErrorResponse(error: unknown) {
-  if (error instanceof UnitTestStaleError) return NextResponse.json({ code: 'stale', message: error.message, state: error.payload }, { status: 409 });
-  if (error instanceof UnitTestForbiddenError) return NextResponse.json({ code: 'forbidden', message: error.message }, { status: 403 });
-  if (error instanceof UnitTestNotFoundError) return NextResponse.json({ code: 'not_found', message: error.message }, { status: 404 });
-  if (error instanceof UnitTestConflictError) return NextResponse.json({ code: 'conflict', message: error.message }, { status: 409 });
-  if (error instanceof UnitTestValidationError || error instanceof UnitTestContentError) {
-    return NextResponse.json({ code: 'invalid', message: error.message }, { status: 400 });
-  }
-  console.error('Unit test request failed', error);
-  return NextResponse.json({ code: 'server_error', message: 'Midagi läks valesti. Proovi uuesti.' }, { status: 500 });
+  return domainErrorResponse(error, 'Unit test', UNIT_TEST_ERRORS);
 }
 
 export const validAttemptId = (id: string) => /^ut_[0-9a-f-]{36}$/u.test(id);

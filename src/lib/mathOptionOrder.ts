@@ -1,5 +1,5 @@
 import type { GeneratedQuestion } from '@/lib/types';
-import { seededRng, shuffleWithRng } from '@/lib/random';
+import { hashString31, seededRng, shuffleWithRng } from '@/lib/random';
 
 // EX-04: most maths generators put the right option first (93–95 % of Kiur's
 // choice questions). The runner therefore shows the options in a per-question
@@ -37,9 +37,7 @@ export function shouldShuffleMathOptions(question: GeneratedQuestion): boolean {
 }
 
 function hashString(value: string) {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) hash = (Math.imul(hash, 31) + value.charCodeAt(index)) >>> 0;
-  return hash || 1;
+  return hashString31(value) || 1;
 }
 
 function identity(length: number) {

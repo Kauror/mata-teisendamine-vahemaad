@@ -178,10 +178,6 @@ export type ServerAttempt = {
   questions?: unknown[];
 };
 
-export function isHeldRewardStatus(status: ServerAttempt['rewardSettlementStatus']): boolean {
-  return status === 'withheld' || status === 'needs_review';
-}
-
 // ---- Task actions (offline daily-task completion) ----
 
 export type TaskActionStatus = 'applied' | 'duplicate' | 'pending_approval' | 'returned' | 'conflict' | 'rejected' | 'needs_review';
@@ -373,9 +369,6 @@ export type OfflineSyncPullResponseV2 = {
     historyBackfill: boolean;
   };
   nextCursor: OfflineSyncCursorV2 & { syncedAt: string };
-  resetRequired?: {
-    reason: 'cursor_expired' | 'history_epoch' | 'device_unknown';
-  };
 };
 
 export type OfflineSyncResponseV2 = OfflineSyncPushResponseV2 | OfflineSyncPullResponseV2;

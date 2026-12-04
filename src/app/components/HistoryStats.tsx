@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { StatsDay, StatsOverview } from '@/lib/stats';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 const CHART_W = 640;
 const CHART_H = 180;
@@ -81,7 +82,7 @@ function StatsContent({ overview }: { overview: StatsOverview }) {
   return <div className='history-stats-content'>
     <p className='stats-range'>Viimased 30 päeva ({shortDate(overview.from)} – {shortDate(overview.to)})</p>
     <div className='stats-totals'>{(['kiur', 'kirsi'] as const).map((child) => <div key={child} className='stats-total-card' data-child={child}>
-      <h2>{child === 'kiur' ? 'Kiur' : 'Kirsi'}</h2>
+      <h2>{CHILD_PROFILES[child].name}</h2>
       <div className='stats-total-row'><span>Harjutusi</span><strong>{totals[child].exercises}</strong></div>
       <div className='stats-total-row'><span>Täpsus</span><strong>{totals[child].accuracyPercent}%</strong></div>
       <div className='stats-total-row'><span>Karikaid</span><strong>{totals[child].trophies} 🏆</strong></div>

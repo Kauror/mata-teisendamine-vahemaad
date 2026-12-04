@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
+import { publicErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { ensureMonthlyPrizeAwarded, getMonthlyPrizeStars, getMonthlyStanding, setMonthlyPrizeStars } from '@/lib/monthlyCompetition';
 
@@ -26,6 +26,6 @@ export async function POST(req: NextRequest) {
     setMonthlyPrizeStars(Number(body.prizeStars));
     return NextResponse.json(payload());
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Auhinda ei saanud salvestada.') }, { status: 400 });
+    return publicErrorResponse(error, 'Auhinda ei saanud salvestada.', 400);
   }
 }

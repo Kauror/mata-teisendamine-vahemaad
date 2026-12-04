@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import db from '@/lib/db';
+import { attemptRowShape } from '@/lib/server/attempts/attemptRowShape.testutil';
 import { updateChildLearningExerciseStatus } from '@/lib/learningExercises';
 import { insertAttempt } from '@/lib/offline/server/insertAttempt';
 import { cid, FIXTURE_DEVICE_ID, FIXTURE_EXERCISE as EXERCISE, resetAttemptData as resetData, serveGrant, v2Attempt } from '@/lib/offline/server/v2AttemptFixture';
@@ -39,6 +40,11 @@ describe('insertAttempt', () => {
     expect(rows.c).toBe(1);
     // Duplicate retry must not award again.
     expect(getBalance('kiur')).toBe(balanceAfterFirst);
+  });
+
+  it('stores the synced attempt row exactly as pinned', () => {
+    const first = insertAttempt(v2Attempt(serveGrant(), 'pin-1', '2026-07-14T09:00:00.000Z'));
+    expect(attemptRowShape({ id: first.serverAttemptId! })).toMatchSnapshot();
   });
 
   it('holds a reused clientAttemptId with different data for review', () => {

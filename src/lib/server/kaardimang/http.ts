@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { deviceDecision } from '@/lib/server/deviceAccess';
-import { DEFAULT_JSON_BODY_BYTES } from '@/lib/server/http/jsonRequest';
-import { readJsonBody } from '@/lib/server/http/requestValidation';
+import { actionIdFrom, readJsonObject, revisionFrom, runJsonRoute, serverErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { ACTION_ID_PATTERN } from '@/lib/textbook/api';
 import { KAARDIMANG_CHILD_ENABLED, KAARDIMANG_ERROR_STATUS, ROUND_ID_PATTERN, type KaardimangErrorResponse, type KaardimangScope } from '@/lib/kaardimang/api';
@@ -46,39 +45,22 @@ async function writeContextFor(scope: KaardimangScope, req: NextRequest): Promis
   return context;
 }
 
-async function run(work: () => Promise<unknown> | unknown) {
-  try {
-    return NextResponse.json(await work());
-  } catch (error) {
-    if (error instanceof KaardimangApiError) {
-      const body: KaardimangErrorResponse = { code: error.code, message: error.message, ...(error.round ? { round: error.round } : {}) };
-      return NextResponse.json(body, { status: KAARDIMANG_ERROR_STATUS[error.code] });
-    }
-    console.error('Kaardimäng request failed', error);
-    return NextResponse.json({ code: 'server_error', message: 'Midagi läks valesti. Proovi uuesti.' }, { status: 500 });
+function kaardimangErrorResponse(error: unknown) {
+  if (error instanceof KaardimangApiError) {
+    const body: KaardimangErrorResponse = { code: error.code, message: error.message, ...(error.round ? { round: error.round } : {}) };
+    return NextResponse.json(body, { status: KAARDIMANG_ERROR_STATUS[error.code] });
   }
+  return serverErrorResponse('Kaardimäng', error);
 }
 
-async function readJson(req: NextRequest): Promise<Record<string, unknown>> {
-  let body: unknown;
-  try {
-    body = await readJsonBody(req, DEFAULT_JSON_BODY_BYTES);
-  } catch {
-    throw new KaardimangApiError('invalid_request', 'Päring on vigane.');
-  }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new KaardimangApiError('invalid_request', 'Päring on vigane.');
-  return body as Record<string, unknown>;
+function run(work: () => Promise<unknown> | unknown) {
+  return runJsonRoute(work, kaardimangErrorResponse);
 }
 
-function actionIdOf(body: Record<string, unknown>): string {
-  if (typeof body.actionId !== 'string' || !ACTION_ID_PATTERN.test(body.actionId)) throw new KaardimangApiError('invalid_request', 'Tegevuse tunnus puudub.');
-  return body.actionId;
-}
-
-function revisionOf(body: Record<string, unknown>): number {
-  if (typeof body.revision !== 'number' || !Number.isInteger(body.revision) || body.revision < 0) throw new KaardimangApiError('invalid_request', 'Mängu versioon puudub.');
-  return body.revision;
-}
+const invalidRequest = (message: string) => new KaardimangApiError('invalid_request', message);
+const readJson = (req: NextRequest) => readJsonObject(req, invalidRequest);
+const actionIdOf = (body: Record<string, unknown>) => actionIdFrom(body, ACTION_ID_PATTERN, invalidRequest);
+const revisionOf = (body: Record<string, unknown>) => revisionFrom(body, invalidRequest, 'Mängu versioon puudub.');
 
 function roundIdOf(value: string | undefined): string {
   if (typeof value !== 'string' || !ROUND_ID_PATTERN.test(value)) throw new KaardimangApiError('not_found', 'Mänguvooru ei leitud.');

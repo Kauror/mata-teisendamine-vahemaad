@@ -1,6 +1,6 @@
 // Builders for synthetic pools in the textbook unit tests. Not used by the app.
 
-import { seededRng, type RNG } from '@/lib/random';
+import type { RNG } from '@/lib/random';
 import { DEFAULT_COURSE_SETTINGS, type CognitiveLevel, type CourseSettings, type LearningObjective, type Question, type Unit } from '@/lib/textbook/types';
 
 export type FixtureQuestion = {
@@ -69,8 +69,4 @@ export function randomPool(rng: RNG, groups: number, objectives: string[], optio
     }
   }
   return questions;
-}
-
-export function rngFor(seed: number) {
-  return seededRng(seed);
 }

@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildMemoryDeck, MEMORY_PAIR_COUNT, type MemoryCard } from '@/lib/memoryPairs';
 import type { Learner } from '@/lib/shared/types';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 const MISMATCH_HOLD_MS = 800;
 
 export default function MemoryPairsPage({ learner }: { learner: Learner }) {
-  const backHref = learner === 'kiur' ? '/kiur' : '/kirsi';
+  const backHref = CHILD_PROFILES[learner].home;
   // The deck is dealt in an effect rather than in useState's initialiser so the
   // server-rendered shell and the first client render agree (Math.random would
   // otherwise produce a hydration mismatch).

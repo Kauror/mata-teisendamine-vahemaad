@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import EnglishMatchingBoard, { type EnglishMatchingBoardState } from '@/app/components/EnglishMatchingBoard';
 import Celebration from '@/app/components/Celebration';
-import { useRevealStopConfirm } from '@/app/components/useRevealStopConfirm';
+import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 import { ENGLISH_PACKS, pickSprintBoardWords, shuffle } from '@/lib/englishGame';
 import { fetchBestEnglishSprintScore } from '@/lib/englishHistory';
 import type { EnglishVocabularyWord } from '@/lib/englishVocabulary';
@@ -86,7 +86,6 @@ export default function SprintPage() {
   const [boardState, setBoardState] = useState<EnglishMatchingBoardState>({ boardKey: '', selectedEnglishId: null, selectedEstonianId: null, completedIds: [], feedback: '' });
   const [reviewItems, setReviewItems] = useState<SprintReviewItem[]>([]);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const stopConfirmRef = useRevealStopConfirm(showStopConfirm);
   const endedRef = useRef(false);
   const savedHistoryRef = useRef(false);
   const startedAtRef = useRef(new Date().toISOString());
@@ -384,13 +383,7 @@ export default function SprintPage() {
     }} showFeedback={false} />
     {showStopConfirm ? (
       <footer className='test-actions-panel'>
-        <div ref={stopConfirmRef} className='stop-confirm-panel' role='alertdialog' aria-labelledby='sprint-stop-title'>
-          <p id='sprint-stop-title'>Kas katkestad sprindi? Selle sprindi tulemust ei salvestata.</p>
-          <div className='stop-confirm-actions'>
-            <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka sprinti</button>
-            <Link className='stop-confirm-button' href='/kiur'>Jah, katkesta</Link>
-          </div>
-        </div>
+        <StopConfirmPanel titleId='sprint-stop-title' question='Kas katkestad sprindi? Selle sprindi tulemust ei salvestata.' continueLabel='Jätka sprinti' confirmLabel='Jah, katkesta' href='/kiur' onContinue={() => setShowStopConfirm(false)} reveal />
       </footer>
     ) : null}
   </section></main>;

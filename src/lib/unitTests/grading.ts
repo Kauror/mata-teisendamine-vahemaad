@@ -1,4 +1,5 @@
 import { cellKey, entryCells, entryKey, layoutCrossword } from './crossword';
+import { englishSpellingKey, normalizeEnglishAnswer } from '@/lib/shared/answerNormalize';
 import type { AnswerSlot, Answers, Mark, Marks, UnitTestContent } from './types';
 
 // Grading for the English unit tests. Closed answers are marked here; open
@@ -7,23 +8,11 @@ import type { AnswerSlot, Answers, Mark, Marks, UnitTestContent } from './types'
 // things that are not English: letter case, spacing, the apostrophe variant
 // a phone keyboard types, commas and a closing full stop/question mark.
 
-const APOSTROPHES = /[‘’‛ʼʹ´`′]/g;
-const INVISIBLE = new RegExp(`[${[0x00ad, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff].map((code) => String.fromCharCode(code)).join('')}]`, 'gu');
 
 export const MAX_SLOT_ANSWER_LENGTH = 300;
 
 export function normalizeSlotAnswer(value: string): string {
-  return value
-    .normalize('NFC')
-    .replace(INVISIBLE, '')
-    .replace(APOSTROPHES, "'")
-    .replace(/[“”„]/g, '"')
-    .replace(/,/g, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim()
-    .replace(/[.!?…]+$/u, '')
-    .trim()
-    .toLocaleLowerCase('en');
+  return normalizeEnglishAnswer(value, { commasAndQuotes: true });
 }
 
 // The words of a sentence, for comparing word order: punctuation and case are
@@ -109,6 +98,11 @@ export function autoMark(slot: AnswerSlot, given: string): Mark | null {
   }
   const normalized = normalizeSlotAnswer(answer);
   if (slot.accepted.some((candidate) => normalizeSlotAnswer(candidate) === normalized)) return 1;
+  // The words test's spelling rules (audit 4.12 P3): a hyphen and a space,
+  // and the US and UK spelling, are the same word ("ice cream" for
+  // "ice-cream", "color" for "colour"). Only adds right answers.
+  const spelling = englishSpellingKey(normalized);
+  if (slot.accepted.some((candidate) => englishSpellingKey(normalizeSlotAnswer(candidate)) === spelling)) return 1;
   // An open answer that matches no model answer is the parent's call.
   return slot.check === 'parent' ? null : 0;
 }

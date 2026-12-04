@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { hasParentSession, setParentSession, updateParentPassword, verifyParentPassword } from '@/lib/parentAuth';
 import { loginIdentity, reserveLoginAttempt, waitForLoginSlowdown, type LoginReservation } from '@/lib/auth/rateLimit';
 import { PublicRequestError, readJsonBody } from '@/lib/server/http/requestValidation';
+import { publicErrorResponse, rateLimitedResponse } from '@/lib/server/http/responses';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -17,8 +18,7 @@ export async function POST(req: NextRequest) {
   try {
     attempt = reserveLoginAttempt('parent_login', identity);
   } catch (error) {
-    const retryAfter = Number((error as { retryAfterSeconds?: number }).retryAfterSeconds ?? 60);
-    return NextResponse.json({ code: 'rate_limited', message: 'Liiga palju katseid.' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
+    return rateLimitedResponse(error);
   }
   // A global flood of failures slows every attempt down a little; it never
   // locks the family out (C3).
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     await updateParentPassword(currentPassword, nextPassword);
   } catch (error) {
     // updateParentPassword's own messages are the Estonian rule texts.
-    return NextResponse.json({ message: error instanceof Error && error.constructor === Error ? error.message : 'Parooli ei saanud muuta.' }, { status: 400 });
+    return publicErrorResponse(error, 'Parooli ei saanud muuta.', 400);
   }
   await setParentSession();
   return NextResponse.json({ ok: true });
