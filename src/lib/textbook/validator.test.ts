@@ -192,7 +192,7 @@ describe('shipped content', () => {
 
   it('Unit 19 "Maakera siseehitus" is ready and publishable without warnings (package counts)', () => {
     const unit19 = loodusopetusOpikCourse.units.find((unit) => unit.id === 'lo-opik-u19')!;
-    expect(unit19).toMatchObject({ number: 19, status: 'ready', contentVersion: '2026-11-20.1', title: 'Maakera siseehitus', pages: { from: 70, to: 73 } });
+    expect(unit19).toMatchObject({ number: 19, status: 'ready', contentVersion: '2026-12-04.1', title: 'Maakera siseehitus', pages: { from: 70, to: 73 } });
     const result = validateUnit(unit19, loodusopetusOpikCourse);
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([]);
@@ -362,7 +362,7 @@ describe('shipped content', () => {
 
   it('Unit 20 "Vulkaanid" is ready and publishable without warnings (package counts)', () => {
     const unit20 = loodusopetusOpikCourse.units.find((unit) => unit.id === 'lo-opik-u20')!;
-    expect(unit20).toMatchObject({ number: 20, status: 'ready', contentVersion: '2026-11-20.1', title: 'Vulkaanid', pages: { from: 74, to: 77 } });
+    expect(unit20).toMatchObject({ number: 20, status: 'ready', contentVersion: '2026-12-04.1', title: 'Vulkaanid', pages: { from: 74, to: 77 } });
     const result = validateUnit(unit20, loodusopetusOpikCourse);
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([]);
@@ -403,7 +403,7 @@ describe('shipped content', () => {
 
   it('Unit 21 "Maavärinad" is ready and publishable without warnings (package counts)', () => {
     const unit21 = loodusopetusOpikCourse.units.find((unit) => unit.id === 'lo-opik-u21')!;
-    expect(unit21).toMatchObject({ number: 21, status: 'ready', contentVersion: '2026-11-20.1', title: 'Maavärinad', pages: { from: 78, to: 81 } });
+    expect(unit21).toMatchObject({ number: 21, status: 'ready', contentVersion: '2026-12-04.1', title: 'Maavärinad', pages: { from: 78, to: 81 } });
     const result = validateUnit(unit21, loodusopetusOpikCourse);
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([]);

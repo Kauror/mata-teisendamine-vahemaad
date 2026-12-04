@@ -15,7 +15,7 @@ export const unit21: Unit = {
     "to": 81
   },
   "status": "ready",
-  "contentVersion": "2026-11-20.1",
+  "contentVersion": "2026-12-04.1",
   "objectives": [
     {
       "id": "lo-opik-u21-o1",
@@ -1225,7 +1225,7 @@ export const unit21: Unit = {
     {
       "id": "lo-opik-u21-q006",
       "unitId": "lo-opik-u21",
-      "stem": "Õige või vale: kui laamad liiguvad aeglaselt, ei saa need maavärinat tekitada.",
+      "stem": "Õige või vale: ka aeglaselt liikuvad laamad võivad tekitada maavärina, kui nende vahel kogunenud pinge järsku vabaneb.",
       "primaryObjectiveId": "lo-opik-u21-o1",
       "variantGroupId": "lo-opik-u21-movement-slow",
       "cognitiveLevel": "understanding",
@@ -1234,7 +1234,7 @@ export const unit21: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Aeglase liikumise ajal saab kuhjuda pinge, mis vallandub järsu nihkena.",
+      "explanation": "Laamad liiguvad aeglaselt, kuid kui liikumine takerdub, kasvab kivimites pinge. Pinge vabanemisel toimub järsk nihkumine ja maapind hakkab värisema.",
       "sources": [
         {
           "kind": "textbook",
@@ -1253,7 +1253,7 @@ export const unit21: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "vale",
+        "correctOptionId": "oige",
         "keepOptionOrder": true
       }
     },
@@ -1580,7 +1580,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "Maapinna vajumist pärast väga suurt vihmasadu"
+            "text": "Maapinna aeglast vajumist pärast mitu päeva kestnud väga suurt vihmasadu"
           },
           {
             "id": "i4",
@@ -1751,7 +1751,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "Koht, kuhu kõik mereveed kogunevad"
+            "text": "Koht ookeani põhjas, kuhu kõik maailma mereveed kogunevad"
           },
           {
             "id": "i4",
@@ -1876,7 +1876,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i2",
-            "text": "Kolle on alati meres, epitsenter alati metsas."
+            "text": "Kolle on alati sügaval meres, epitsenter aga alati keset metsa."
           },
           {
             "id": "i3",
@@ -2237,7 +2237,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i2",
-            "text": "Jah, alati on suurim kahju epitsentris."
+            "text": "Jah, suurim kahju on alati täpselt epitsentris, mitte kusagil mujal."
           },
           {
             "id": "i3",
@@ -2508,7 +2508,7 @@ export const unit21: Unit = {
     {
       "id": "lo-opik-u21-q037",
       "unitId": "lo-opik-u21",
-      "stem": "Õige või vale: kõik maailma maavärinad toimuvad ainult laamade piiridel.",
+      "stem": "Õige või vale: maavärinaid võib toimuda ka laamade sisemuses, mitte ainult laamade piiridel.",
       "primaryObjectiveId": "lo-opik-u21-o3",
       "variantGroupId": "lo-opik-u21-edge-not-all",
       "cognitiveLevel": "factual",
@@ -2517,7 +2517,7 @@ export const unit21: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Maavärinaid võib toimuda ka laamade sisemuses, kuigi neid on paljudes sellistes piirkondades harvem.",
+      "explanation": "Enamik maavärinaid toimub laamade piiride lähedal, kuid maavärinaid võib toimuda ka laamade sisemuses.",
       "sources": [
         {
           "kind": "textbook",
@@ -2536,7 +2536,7 @@ export const unit21: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "vale",
+        "correctOptionId": "oige",
         "keepOptionOrder": true
       }
     },
@@ -3171,7 +3171,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i2",
-            "text": "Eestis ei ole kivimeid."
+            "text": "Eestis ei ole maapinna all üldse kõvasid kivimeid."
           },
           {
             "id": "i3",
@@ -3467,7 +3467,7 @@ export const unit21: Unit = {
     {
       "id": "lo-opik-u21-q060",
       "unitId": "lo-opik-u21",
-      "stem": "Õige või vale: Eestis ei saa mitte kunagi maavärinat toimuda.",
+      "stem": "Õige või vale: tugevad maavärinad on Eestis haruldased, kuid mitte võimatud.",
       "primaryObjectiveId": "lo-opik-u21-o4",
       "variantGroupId": "lo-opik-u21-est-rare",
       "cognitiveLevel": "understanding",
@@ -3476,7 +3476,7 @@ export const unit21: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Eestis toimub maavärinaid, kuigi tugevad on harvad.",
+      "explanation": "Eesti asub suure laama sisemuses, kaugel enamikust aktiivsetest laamapiiridest. Seetõttu on tugevad maavärinad siin haruldased, kuid võivad siiski toimuda.",
       "sources": [
         {
           "kind": "textbook",
@@ -3495,7 +3495,7 @@ export const unit21: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "vale",
+        "correctOptionId": "oige",
         "keepOptionOrder": true
       }
     },
@@ -3807,7 +3807,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "Igal aastal toimub kindlasti sama arv maavärinaid."
+            "text": "Igal aastal toimub Eestis kindlasti täpselt sama arv maavärinaid."
           },
           {
             "id": "i4",
@@ -3853,7 +3853,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i4",
-            "text": "Eestis on maavärinaoht suurem, sest Eesti on väike ja madal."
+            "text": "Eestis on maavärinaoht Jaapanist suurem, sest Eesti on väike ja maapind on madal."
           }
         ],
         "correctOptionId": "i1"
@@ -3891,7 +3891,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "Ainult tugeva tuule loodud üksik vahune laine"
+            "text": "Ainult tugeva tormituule loodud üksik kõrge ja vahune laine ranna lähedal"
           },
           {
             "id": "i4",
@@ -3981,7 +3981,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "See muudab kogu merevee korraga tahkeks."
+            "text": "See muudab kogu selle kohal oleva merevee korraga tahkeks."
           },
           {
             "id": "i4",
@@ -4066,7 +4066,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i2",
-            "text": "Ei, tsunami ainus võimalik põhjus on maavärin."
+            "text": "Ei, tsunami ainus võimalik põhjus on alati merepõhjas toimuv maavärin."
           },
           {
             "id": "i3",
@@ -4122,7 +4122,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i4",
-            "text": "Ranniku lähedal on vesi sügavam ja laine liigub kiiremini."
+            "text": "Ranniku lähedal on vesi palju sügavam ja laine liigub seal kiiremini."
           }
         ],
         "correctOptionId": "i1"
@@ -4182,7 +4182,7 @@ export const unit21: Unit = {
     {
       "id": "lo-opik-u21-q076",
       "unitId": "lo-opik-u21",
-      "stem": "Õige või vale: tsunami saabub alati ühe suure murduva veeseinana.",
+      "stem": "Õige või vale: tsunami ei pruugi saabuda ühe kõrge veeseinana, vaid võib sarnaneda kiire üleujutusega.",
       "primaryObjectiveId": "lo-opik-u21-o5",
       "variantGroupId": "lo-opik-u21-tsunami-manywaves",
       "cognitiveLevel": "understanding",
@@ -4191,7 +4191,7 @@ export const unit21: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Tsunami võib meenutada kiiresti tõusvat üleujutust ja sisaldada mitut lainet.",
+      "explanation": "Tsunami võib meenutada kiiresti tõusvat üleujutust. Ohtlikke laineid võib olla mitu.",
       "sources": [
         {
           "kind": "textbook",
@@ -4216,7 +4216,7 @@ export const unit21: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "vale",
+        "correctOptionId": "oige",
         "keepOptionOrder": true
       }
     },
@@ -4559,7 +4559,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i4",
-            "text": "Tsunami on tavaline tuulelaine, mis tekib tormi ajal."
+            "text": "Tsunami on lihtsalt tavaline tuulelaine, mis tekib tugeva tormi ajal avamerel."
           }
         ],
         "correctOptionId": "i1"
@@ -4603,7 +4603,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "Tsunami saab tekkida ainult rannaäärses jões."
+            "text": "Tsunami saab tekkida ainult rannaäärses jões, mitte kunagi avamerel."
           },
           {
             "id": "i4",
@@ -5521,7 +5521,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i2",
-            "text": "Hoone seina äärde, sest seal on kõige kindlam."
+            "text": "Kohe lähima kõrge hoone seina äärde, sest seal on kõige kindlam."
           },
           {
             "id": "i3",
@@ -5621,7 +5621,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "Jään hoone seina kõrvale, et sellele toetuda."
+            "text": "Jään hoone seina kõrvale, et värisemise ajal sellele kindlalt toetuda."
           },
           {
             "id": "i4",
@@ -6135,7 +6135,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i4",
-            "text": "Lõppenud raputamine tähendab alati tsunamiohu lõppu."
+            "text": "Lõppenud raputamine tähendab alati, et ka tsunamioht on kohe läbi."
           }
         ],
         "correctOptionId": "i1"
@@ -6263,7 +6263,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "Minnes ise kontrollima, kas elektriliinid on terved"
+            "text": "Minnes ise üksinda kontrollima, kas kõik elektriliinid on terved"
           },
           {
             "id": "i4",
@@ -6360,7 +6360,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i4",
-            "text": "Enne kui kontrollid, kas ümbruses on allakukkunud esemeid."
+            "text": "Kohe, enne kui kontrollid, kas ümbruses on allakukkunud esemeid või klaasikilde."
           }
         ],
         "correctOptionId": "i1"
@@ -6680,7 +6680,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i4",
-            "text": "Lähen kahjustatud rannahoonesse varju."
+            "text": "Lähen lähimasse kahjustatud rannahoonesse varju ja jään sinna ootama."
           }
         ],
         "correctOptionId": "i1"
@@ -6722,7 +6722,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i4",
-            "text": "Katsun elektriliini, et kontrollida, kas vool on tagasi."
+            "text": "Katsun maas olevat elektriliini, et kontrollida, kas vool on juba tagasi."
           }
         ],
         "correctOptionId": "i1"
@@ -6766,7 +6766,7 @@ export const unit21: Unit = {
           },
           {
             "id": "i3",
-            "text": "Jah, kõik järeltõuked lõpevad ühel ja samal ajal."
+            "text": "Jah, kõik järeltõuked lõpevad alati täpselt ühel ja samal ajal."
           },
           {
             "id": "i4",

@@ -17,7 +17,7 @@ export const unit10: Unit = {
     "to": 47
   },
   "status": "ready",
-  "contentVersion": "2026-11-20.1",
+  "contentVersion": "2026-12-04.1",
   "objectives": [
     {
       "id": "lo-opik-u10-o1",
@@ -862,7 +862,7 @@ export const unit10: Unit = {
           },
           {
             "id": "koik",
-            "text": "Kõik vanad lood on kosmosefotodega kinnitatud."
+            "text": "Kõik vanad lood on hiljem kosmosefotodega täpselt kinnitatud."
           },
           {
             "id": "puudub",
@@ -1141,7 +1141,7 @@ export const unit10: Unit = {
           },
           {
             "id": "kaugel",
-            "text": "Maa kumerus kaob ära, kui inimene on maapinnal."
+            "text": "Maa kumerus kaob täielikult ära, kui inimene seisab maapinnal."
           },
           {
             "id": "meri",
@@ -1235,7 +1235,7 @@ export const unit10: Unit = {
           },
           {
             "id": "lame",
-            "text": "Maa on lame ja fotod näitavad teist planeeti."
+            "text": "Maa on lame ja kosmosefotod näitavad hoopis teist planeeti."
           },
           {
             "id": "kahe",
@@ -1308,7 +1308,7 @@ export const unit10: Unit = {
           },
           {
             "id": "jah",
-            "text": "Jah. Kõrgelt nägemine tõestab alati, et Maa on lame."
+            "text": "Jah. Kõrgelt kaugele nägemine tõestab alati, et Maa on täiesti lame."
           },
           {
             "id": "magi",
@@ -1518,7 +1518,7 @@ export const unit10: Unit = {
           },
           {
             "id": "poord",
-            "text": "Kuu läheb Päikese ja Maa vahele ning jääb ise varju."
+            "text": "Kuu liigub Päikese ja Maa vahele ning jääb seal ise varju."
           },
           {
             "id": "meri",
@@ -1535,7 +1535,7 @@ export const unit10: Unit = {
     {
       "id": "lo-opik-u10-q22",
       "unitId": "lo-opik-u10",
-      "stem": "Õige või vale? Kuuvarjutuse ajal heidab Kuu oma varju Maa peale.",
+      "stem": "Õige või vale? Kuuvarjutuse ajal langeb Kuule Maa vari, mille serv on kumer.",
       "primaryObjectiveId": "lo-opik-u10-o3",
       "variantGroupId": "lo-opik-u10-g22",
       "cognitiveLevel": "understanding",
@@ -1544,7 +1544,7 @@ export const unit10: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Vale. Kui Maa vari langeb Kuule, on tegemist kuuvarjutusega. Kuu vari Maal on seotud päikesevarjutusega.",
+      "explanation": "Õige. Kuuvarjutuse ajal on Maa Päikese ja Kuu vahel ning Maa vari langeb Kuule. Varju kumer serv aitas inimestel järeldada, et Maa on ümmargune.",
       "sources": [
         {
           "kind": "textbook",
@@ -1563,7 +1563,7 @@ export const unit10: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "false",
+        "correctOptionId": "true",
         "keepOptionOrder": true
       }
     },
@@ -1738,7 +1738,7 @@ export const unit10: Unit = {
           },
           {
             "id": "algus",
-            "text": "Kõige kaugem koht, kuhu inimene saab merel sõita."
+            "text": "Kõige kaugem koht, kuhu inimene saab üldse laevaga mööda merd sõita."
           },
           {
             "id": "pilv",
@@ -1861,7 +1861,7 @@ export const unit10: Unit = {
           },
           {
             "id": "nagemine",
-            "text": "Maa pind on kogu ulatuses tasane ja peidab laevad valguse eest."
+            "text": "Maa pind on kogu ulatuses täiesti tasane ja peidab laevad valguse eest."
           }
         ],
         "correctOptionId": "kumer"
@@ -2322,7 +2322,7 @@ export const unit10: Unit = {
           },
           {
             "id": "serv",
-            "text": "Laev on kindlasti jõudnud Maa servani ja pöörab nüüd tagasi."
+            "text": "Laev on kindlasti jõudnud Maa servani ja pöörab nüüd sealt tagasi."
           }
         ],
         "correctOptionId": "olemas"
@@ -2718,7 +2718,7 @@ export const unit10: Unit = {
           },
           {
             "id": "serv",
-            "text": "Reis näitas, et Maa on lame ja ümmargune nagu taldrik."
+            "text": "Reis näitas, et Maa on hoopis lame ja ümmargune nagu suur söögitaldrik."
           },
           {
             "id": "pilt",
@@ -2791,7 +2791,7 @@ export const unit10: Unit = {
     {
       "id": "lo-opik-u10-q52",
       "unitId": "lo-opik-u10",
-      "stem": "Õige või vale? Enne 1519. aastat ei olnud keegi arvanud, et Maa on kerakujuline.",
+      "stem": "Õige või vale? Paljud teadlased mõistsid Maa kerakujulisust juba ammu enne esimest ümbermaailmareisi.",
       "primaryObjectiveId": "lo-opik-u10-o6",
       "variantGroupId": "lo-opik-u10-g52",
       "cognitiveLevel": "understanding",
@@ -2800,7 +2800,7 @@ export const unit10: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Vale. Maa kerakuju kohta oli teaduslikke järeldusi tehtud juba antiikajal, näiteks kuuvarjutusi uurides.",
+      "explanation": "Õige. Paljud teadlased mõistsid Maa kerakujulisust juba ammu enne aastatel 1519–1522 tehtud reisi. Ümbermaailmareis andis selle kohta uusi praktilisi tõendeid.",
       "sources": [
         {
           "kind": "textbook",
@@ -2824,7 +2824,7 @@ export const unit10: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "false",
+        "correctOptionId": "true",
         "keepOptionOrder": true
       }
     },
@@ -2908,7 +2908,7 @@ export const unit10: Unit = {
           },
           {
             "id": "viis",
-            "text": "Kõik viis laeva jõudsid Elcano juhtimisel tagasi."
+            "text": "Kõik viis laeva jõudsid lõpuks Elcano juhtimisel turvaliselt kodumaale tagasi."
           }
         ],
         "correctOptionId": "parandus"

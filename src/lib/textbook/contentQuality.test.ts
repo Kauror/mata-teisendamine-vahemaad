@@ -96,6 +96,51 @@ describe('textbook proofreading', () => {
   });
 
   it('bumped the content version of every corrected unit', () => {
-    for (const unit of units) expect(unit.contentVersion, `Unit ${unit.number}`).toBe('2026-11-20.1');
+    // Audit 2026-12-04 #8 rebalanced Units 10, 19, 20 and 21 again.
+    const rebalanced = new Set([10, 19, 20, 21]);
+    for (const unit of units) expect(unit.contentVersion, `Unit ${unit.number}`).toBe(rebalanced.has(unit.number) ? '2026-12-04.1' : '2026-11-20.1');
+  });
+});
+
+// Audit 2026-12-04 #8: always tapping «Vale» scored about 87 % in Units 19-21
+// (33 of 38 true/false keys were «Vale»), and «pick the longest option» was
+// right in 56-62 % of the single-choice questions of Units 10, 20 and 21.
+describe('answer keys are not given away by their form', () => {
+  const isTrueFalse = (question: Question) => question.answer.type === 'single_choice' && question.answer.options.length === 2 &&
+    question.answer.options.some((option) => option.text === 'Õige') && question.answer.options.some((option) => option.text === 'Vale');
+  const keyedVale = (question: Question) => {
+    const answer = question.answer;
+    return answer.type === 'single_choice' && answer.options.find((option) => option.id === answer.correctOptionId)?.text === 'Vale';
+  };
+
+  it.each([10, 19, 20, 21])('Unit %i keys about half of its true/false statements «Õige»', (number) => {
+    const unit = units.find((candidate) => candidate.number === number)!;
+    const trueFalse = unit.questions.filter(isTrueFalse);
+    const vale = trueFalse.filter(keyedVale);
+    expect(trueFalse.length).toBeGreaterThan(0);
+    expect(vale.length / trueFalse.length).toBeLessThanOrEqual(0.6);
+    expect(vale.length / trueFalse.length).toBeGreaterThanOrEqual(1 / 3);
+  });
+
+  it('across Units 19-21 always tapping «Vale» scores at most 60 %', () => {
+    const trueFalse = units.filter((unit) => unit.number >= 19 && unit.number <= 21).flatMap((unit) => unit.questions).filter(isTrueFalse);
+    const vale = trueFalse.filter(keyedVale);
+    expect(vale.length / trueFalse.length).toBeLessThanOrEqual(0.6);
+  });
+
+  it.each([10, 20, 21])('Unit %i: the right option is the single longest one in at most a third of its questions', (number) => {
+    const unit = units.find((candidate) => candidate.number === number)!;
+    let choices = 0;
+    let longest = 0;
+    for (const question of unit.questions) {
+      if (question.answer.type !== 'single_choice' || isTrueFalse(question)) continue;
+      const answer = question.answer;
+      const lengths = answer.options.map((option) => option.text.length);
+      const max = Math.max(...lengths);
+      const key = answer.options.find((option) => option.id === answer.correctOptionId)!.text.length;
+      choices += 1;
+      if (key === max && lengths.filter((length) => length === max).length === 1) longest += 1;
+    }
+    expect(longest / choices).toBeLessThanOrEqual(1 / 3);
   });
 });
