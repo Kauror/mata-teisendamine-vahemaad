@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasParentSession, setParentSession, updateParentPassword, verifyParentPassword } from '@/lib/parentAuth';
-import { assertLoginAllowed, clearLoginFailures, loginIdentity, recordLoginFailure, waitForLoginSlowdown } from '@/lib/auth/rateLimit';
+import { loginIdentity, reserveLoginAttempt, waitForLoginSlowdown, type LoginReservation } from '@/lib/auth/rateLimit';
 import { PublicRequestError, readJsonBody } from '@/lib/server/http/requestValidation';
 
 export const dynamic = 'force-dynamic';
@@ -13,16 +13,16 @@ export const runtime = 'nodejs';
 export async function POST(req: NextRequest) {
   if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
   const identity = loginIdentity(req.headers);
-  let slowdownMs = 0;
+  let attempt: LoginReservation;
   try {
-    ({ slowdownMs } = assertLoginAllowed('parent_login', identity));
+    attempt = reserveLoginAttempt('parent_login', identity);
   } catch (error) {
     const retryAfter = Number((error as { retryAfterSeconds?: number }).retryAfterSeconds ?? 60);
     return NextResponse.json({ code: 'rate_limited', message: 'Liiga palju katseid.' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
   }
   // A global flood of failures slows every attempt down a little; it never
   // locks the family out (C3).
-  await waitForLoginSlowdown(slowdownMs);
+  await waitForLoginSlowdown(attempt.slowdownMs);
 
   let body: Record<string, unknown>;
   try {
@@ -35,13 +35,12 @@ export async function POST(req: NextRequest) {
   const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
   const nextPassword = typeof body.nextPassword === 'string' ? body.nextPassword : '';
 
-  if (!verifyParentPassword(currentPassword)) {
-    recordLoginFailure('parent_login', identity);
+  if (!await verifyParentPassword(currentPassword)) {
     return NextResponse.json({ message: 'Praegune parool on vale.' }, { status: 400 });
   }
-  clearLoginFailures('parent_login', identity);
+  attempt.succeeded();
   try {
-    updateParentPassword(currentPassword, nextPassword);
+    await updateParentPassword(currentPassword, nextPassword);
   } catch (error) {
     // updateParentPassword's own messages are the Estonian rule texts.
     return NextResponse.json({ message: error instanceof Error && error.constructor === Error ? error.message : 'Parooli ei saanud muuta.' }, { status: 400 });

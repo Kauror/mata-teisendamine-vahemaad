@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEVICE_BINDING_COOKIE, deviceBindingCookieOptions, isDeviceBinding, signDeviceBinding } from '@/lib/auth/deviceBinding';
-import { assertLoginAllowed, clearLoginFailures, loginIdentity, recordLoginFailure, waitForLoginSlowdown } from '@/lib/auth/rateLimit';
+import { loginIdentity, reserveLoginAttempt, waitForLoginSlowdown, type LoginReservation } from '@/lib/auth/rateLimit';
 import { isParentPasswordConfigured, verifyParentPassword } from '@/lib/parentAuth';
 import { readDeviceToken } from '@/lib/server/deviceAccess';
 import { deviceLabel, registerDevice } from '@/lib/server/deviceRegistry';
@@ -19,23 +19,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: 'Lapsevanema parooli räsi puudub.' }, { status: 503 });
   }
   const identity = loginIdentity(req.headers);
-  let slowdownMs = 0;
+  // Counted as a failure before anything awaits, so parallel guesses cannot
+  // all slip past the check (audit 4.12 #30); the right password takes it back.
+  let attempt: LoginReservation;
   try {
-    ({ slowdownMs } = assertLoginAllowed('parent_login', identity));
+    attempt = reserveLoginAttempt('parent_login', identity);
   } catch (error) {
     const retryAfter = Number((error as { retryAfterSeconds?: number }).retryAfterSeconds ?? 60);
     return NextResponse.json({ code: 'rate_limited', message: 'Liiga palju katseid. Proovi hiljem uuesti.' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
   }
-  await waitForLoginSlowdown(slowdownMs);
+  await waitForLoginSlowdown(attempt.slowdownMs);
 
   const body = await readJsonObjectRequest(req);
   if (body instanceof NextResponse) return body;
   if (!isDeviceBinding(body.binding)) return NextResponse.json({ message: 'Vali, kelle seade see on.' }, { status: 400 });
-  if (!verifyParentPassword(String(body.password ?? ''))) {
-    recordLoginFailure('parent_login', identity);
+  if (!await verifyParentPassword(String(body.password ?? ''))) {
     return NextResponse.json({ message: 'Vale parool.' }, { status: 401 });
   }
-  clearLoginFailures('parent_login', identity);
+  attempt.succeeded();
 
   const token = await readDeviceToken(req);
   const app = body.app === true ? 'app' : body.app === false ? 'browser' : 'unknown';
