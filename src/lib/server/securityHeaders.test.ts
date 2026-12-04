@@ -22,3 +22,16 @@ describe('API response caching (SEC-06)', () => {
     expect(api?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-store' });
   });
 });
+
+describe('Kaardimäng map files (audit 4.12)', () => {
+  it('are cached for a day and revalidated in the background, never immutable', async () => {
+    const rules = await nextConfig.headers!();
+    const maps = rules.find((rule) => rule.source === '/kaardimang/:path*');
+    const value = maps?.headers.find((header) => header.key === 'Cache-Control')?.value ?? '';
+    expect(value).toContain('max-age=86400');
+    expect(value).toContain('stale-while-revalidate');
+    expect(value).not.toContain('immutable');
+    // The API and the service worker keep their own, stricter rules.
+    expect(rules.find((rule) => rule.source === '/sw.js')?.headers).toContainEqual({ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' });
+  });
+});

@@ -26,6 +26,15 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Cache-Control', value: 'no-store' }]
       },
       {
+        // Kaardimäng maps and terrain (6.7 MB): public files get max-age=0 by
+        // default, so every game start revalidated each one (audit 4.12). The
+        // paths carry a data version, but files have been fixed in place
+        // without a new version before, so not `immutable`: a day fresh, then
+        // served at once while a week of background revalidation catches up.
+        source: '/kaardimang/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }]
+      },
+      {
         // The service worker must never be served stale, so a new build is
         // always detected. Registration also uses updateViaCache: 'none'.
         source: '/sw.js',
