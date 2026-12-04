@@ -14,6 +14,7 @@ import {
   getCatalogueContract,
   getLocalAttempt,
   loadRunnerSession,
+  RunnerNeedsNetworkError,
   runnerStorageFailure
 } from '@/lib/offline/api';
 import type { CatalogueContract } from '@/lib/offline/api';
@@ -150,7 +151,7 @@ export default function SprintPage() {
       const initialBoardState: EnglishMatchingBoardState = { boardKey: '', selectedEnglishId: null, selectedEstonianId: null, completedIds: [], feedback: '' };
       const contract = await getCatalogueContract('kiur');
       const capability = getOfflineRunnerCapability('kiur-english-sprint');
-      if (!contract || !capability) throw new Error('Ühenda seade internetiga, et sprint enne võrguühenduseta kasutamist ette valmistada.');
+      if (!contract || !capability) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et sprint enne võrguühenduseta kasutamist ette valmistada.');
       const startedAt = new Date().toISOString();
       // Returns the stored session when an overlapping start already wrote one
       // for this run id; the screen must show that session, not this one.

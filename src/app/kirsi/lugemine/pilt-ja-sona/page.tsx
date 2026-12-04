@@ -17,6 +17,7 @@ import {
   getLocalAttempt,
   isRunId,
   loadRunnerSession,
+  RunnerNeedsNetworkError,
   runnerStorageFailure
 } from '@/lib/offline/api';
 import type { CatalogueContract } from '@/lib/offline/api';
@@ -225,7 +226,7 @@ export default function KirsiPictureWordSprintPage() {
     try {
       const contract = await getCatalogueContract('kirsi');
       const capability = getOfflineRunnerCapability('kirsi-picture-word');
-      if (!contract || !capability) throw new Error('Ühenda seade internetiga, et harjutus ette valmistada.');
+      if (!contract || !capability) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et harjutus ette valmistada.');
       // Returns the stored session when this run id already has one; the
       // screen must follow that session's pairs and seed.
       const created = await createRunnerSession<KirsiReadingPair, ReviewItem, PictureWordRunnerState, null>({
