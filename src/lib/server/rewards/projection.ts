@@ -143,10 +143,6 @@ function loadPolicies(attempts: ProjectionAttempt[]): Map<string, RewardPolicyV2
   return policies;
 }
 
-export function projectCanonicalRewards(attempts: ProjectionAttempt[]): CanonicalComponent[] {
-  return projectCanonicalRewardsPure(attempts, loadPolicies(attempts));
-}
-
 function projectionAttempts(learner: Learner): ProjectionAttempt[] {
   // Only authoritative, reward-eligible attempts feed the canonical projection.
   // Attempts that were unpermitted, rejected for policy, or held for review are
@@ -560,4 +556,3 @@ export function applyRewardProjectionV2(
     rewardForTrigger: { awardedAmount: total, balanceAfter: getBalance(learner) }
   };
 }
-

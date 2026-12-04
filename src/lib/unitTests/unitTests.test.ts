@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toClientUnitTest } from './clientView';
 import { layoutCrossword } from './crossword';
-import { autoMarks, buildSlots, crosswordCellAnswerKey, gradeFor, normalizeSlotAnswer, scoreMarks } from './grading';
+import { autoMark, autoMarks, buildSlots, crosswordCellAnswerKey, gradeFor, normalizeSlotAnswer, scoreMarks } from './grading';
 import { sampleUnitTest } from './fixture';
 import { parseUnitTestContent, UnitTestContentError } from './validate';
 
@@ -95,6 +95,20 @@ describe('grading', () => {
       [cell(0, 0)]: 'C', [cell(0, 1)]: 'A', [cell(0, 2)]: 'T', [cell(1, 0)]: 'A', [cell(2, 0)]: 'P'
     }, slots);
     expect(marks).toEqual({ '1.1': 1, '1.2': 0, '2.1.0': 1, '2.1.1': 1, '2.2.0': null, '3.1': 1, '4.1a': 1, '4.1d': 0 });
+  });
+
+  it('accepts the words-test spelling variants in a text answer: hyphen = space, US = UK (audit 4.12 P3)', () => {
+    const slot = (accepted: string[], check: 'auto' | 'parent' = 'auto') => ({ key: 'x', exerciseId: '9', kind: 'text' as const, points: 1, check, accepted, label: '' });
+    expect(autoMark(slot(['ice-cream']), 'ice cream')).toBe(1);
+    expect(autoMark(slot(['ice cream']), 'Ice-Cream.')).toBe(1);
+    expect(autoMark(slot(['my favourite colour']), 'my favorite color')).toBe(1);
+    expect(autoMark(slot(['grey']), 'gray')).toBe(1);
+    // Still no fuzzy matching: a misspelling stays wrong, an open answer stays the parent's.
+    expect(autoMark(slot(['colour']), 'colur')).toBe(0);
+    expect(autoMark(slot(['colour'], 'parent'), 'colur')).toBeNull();
+    // Crossword, choice and word-order slots keep their exact rules.
+    expect(autoMark({ ...slot(['ICECREAM']), kind: 'crossword' }, 'ICE CREAM')).toBe(0);
+    expect(autoMark({ ...slot(['colour']), kind: 'choice' }, 'color')).toBe(0);
   });
 
   it('an empty open answer is simply wrong', () => {

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { domainErrorResponse, type DomainErrorRule } from '@/lib/server/http/responses';
 import { VocabRuleError } from '@/lib/vocabulary/engine';
 import { IMPORT_LIMITS, type ImportCell, type ImportCellType, type ImportMapping, type ImportMode, type ImportTable } from '@/lib/vocabulary/importPlan';
 import { SpreadsheetError } from '@/lib/server/vocabulary/spreadsheet';
@@ -7,16 +7,16 @@ import { VocabConflictError, VocabNotFoundError, VocabValidationError } from '@/
 
 // One mapping from the module's error types to HTTP, shared by every route, so
 // a locked unit is always 403 and a stale tab always 409 with the fresh state.
+const VOCAB_ERRORS: readonly DomainErrorRule[] = [
+  { types: [VocabStaleError], status: 409, code: 'stale', extra: (error) => ({ session: (error as VocabStaleError).view }) },
+  { types: [VocabForbiddenError], status: 403, code: 'forbidden' },
+  { types: [VocabNotFoundError], status: 404, code: 'not_found' },
+  { types: [VocabConflictError], status: 409, code: 'conflict' },
+  { types: [VocabValidationError, VocabRuleError, SpreadsheetError], status: 400, code: 'invalid' }
+];
+
 export function vocabErrorResponse(error: unknown) {
-  if (error instanceof VocabStaleError) return NextResponse.json({ code: 'stale', message: error.message, session: error.view }, { status: 409 });
-  if (error instanceof VocabForbiddenError) return NextResponse.json({ code: 'forbidden', message: error.message }, { status: 403 });
-  if (error instanceof VocabNotFoundError) return NextResponse.json({ code: 'not_found', message: error.message }, { status: 404 });
-  if (error instanceof VocabConflictError) return NextResponse.json({ code: 'conflict', message: error.message }, { status: 409 });
-  if (error instanceof VocabValidationError || error instanceof VocabRuleError || error instanceof SpreadsheetError) {
-    return NextResponse.json({ code: 'invalid', message: error.message }, { status: 400 });
-  }
-  console.error('Vocabulary request failed', error);
-  return NextResponse.json({ code: 'server_error', message: 'Midagi läks valesti. Proovi uuesti.' }, { status: 500 });
+  return domainErrorResponse(error, 'Vocabulary', VOCAB_ERRORS);
 }
 
 const CELL_TYPES: ReadonlySet<ImportCellType> = new Set(['s', 'n', 'b', 'e', 'empty']);

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import db from '@/lib/db';
+import { attemptRowShape } from '@/lib/server/attempts/attemptRowShape.testutil';
 import { updateChildLearningExerciseStatus } from '@/lib/learningExercises';
 import { updateLearningPointSettings } from '@/lib/learningPoints';
 import { getBalance } from '@/lib/tasks';
@@ -81,6 +82,11 @@ describe('unit test import', () => {
     expect(listVariants()[0]).toMatchObject({ points: 8, parentChecked: 1 });
   });
 });
+
+// A fixed clock, stepped between the child's and the parent's actions, so the
+// pinned row's timestamps are the same on every run (real time made two
+// steps land in the same millisecond on some runs and not on others).
+const today10 = () => new Date(`${new Date().toISOString().slice(0, 10)}T10:00:00.000Z`).getTime();
 
 describe('unit test flow', () => {
   it('stays closed until the words test is passed, then shows on the unit card', () => {
@@ -179,6 +185,29 @@ describe('unit test flow', () => {
     expect(attempt).toEqual({ topic: 'lisatest', exerciseId: VOCAB_EXERCISE_ID, runnerId: 'kiur-english-unit-test', score: 8, questionCount: 8 });
     expect(getChildVocabularyHome(LEARNER).units[0].unitTest).toMatchObject({ state: 'passed', grade: 5 });
     expect(() => startOrResumeUnitTest(LEARNER, u.id)).toThrow(UnitTestConflictError);
+  });
+
+  it('stores the approved attempt row exactly as pinned (eligible and withheld)', () => {
+    const start = today10();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const [unitNumber, hide] of [[5, false], [6, true]] as const) {
+        vi.setSystemTime(start);
+        const u = unit(unitNumber);
+        importUnitTests([{ name: `${unitNumber}.json`, data: sampleUnitTest(unitNumber, 'A') }]);
+        passWordsTest(u.id);
+        let view = startOrResumeUnitTest(LEARNER, u.id);
+        vi.setSystemTime(start + 60_000);
+        view = saveUnitTestAnswers(LEARNER, view.id, { revision: view.revision, answers: RIGHT, submit: true });
+        vi.setSystemTime(start + 120_000);
+        const review = getParentReview(view.id);
+        if (hide) updateChildLearningExerciseStatus(VOCAB_EXERCISE_ID, LEARNER, 'hidden');
+        reviewUnitTest(view.id, { revision: review.revision, marks: Object.fromEntries(review.slots.map((slot) => [slot.key, 1])), comment: '', decision: 'approve' });
+        expect(attemptRowShape({ clientAttemptId: `unit-test:${view.id}` })).toMatchSnapshot();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a failed test pays nothing and opens a retake on a fresh attempt', () => {

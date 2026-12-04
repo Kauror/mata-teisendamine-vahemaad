@@ -1,18 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getChildDashboard, Learner, todayDateString } from '@/lib/tasks';
+import { getChildDashboard, todayDateString } from '@/lib/tasks';
 import { getAchievements } from '@/lib/achievements';
 import { getActiveLearningStreak } from '@/lib/learningPoints';
 import { ensureMonthlyPrizeAwarded, getMonthlyCelebration, getMonthlyTrophies } from '@/lib/monthlyCompetition';
 import { getStreakFreezeState, settleStreakFreezes } from '@/lib/streakFreeze';
 import { studyDates } from '@/lib/studyDays';
 import { isPeekingRequest } from '@/lib/server/peekRequest';
+import { parseLearner } from '@/lib/server/http/responses';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-
-function parseLearner(value: string | null): Learner | null {
-  return value === 'kiur' || value === 'kirsi' ? value : null;
-}
 
 export async function GET(req: NextRequest) {
   const learner = parseLearner(req.nextUrl.searchParams.get('learner'));

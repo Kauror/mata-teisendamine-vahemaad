@@ -6,6 +6,7 @@ import type { ParentVariantSummary } from '@/lib/server/unitTests/store';
 import { failureMessage, jsonInit } from './parentApi';
 import { useParentApi, useParentResource } from './useParentApi';
 import { isoToAppDate } from '@/lib/appDate';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 type Recent = { id: string; learner: 'kiur' | 'kirsi'; unitLabel: string; variant: string; approvedAt: string | null; grade: number | null; passed: boolean };
 type Data = { variants: ParentVariantSummary[]; recent: Recent[] };
@@ -126,7 +127,7 @@ export function UnitTestsPanel() {
               <li key={item.id} className='ut-variant'>
                 <span className='ut-variant-name'>
                   <strong>{item.unitLabel} ({item.variant})</strong>
-                  <small>{item.learner === 'kiur' ? 'Kiur' : 'Kirsi'} · hinne {item.grade ?? '–'} · {item.passed ? 'sooritatud' : 'alla 75%'} · {item.approvedAt ? isoToAppDate(item.approvedAt) : ''}</small>
+                  <small>{CHILD_PROFILES[item.learner].name} · hinne {item.grade ?? '–'} · {item.passed ? 'sooritatud' : 'alla 75%'} · {item.approvedAt ? isoToAppDate(item.approvedAt) : ''}</small>
                 </span>
                 <span className='ut-variant-actions'>
                   <Link className='pv-btn' data-k='no' href={`/vanem/lisatest/${item.id}`}>Vaata</Link>

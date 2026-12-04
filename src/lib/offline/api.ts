@@ -1,8 +1,8 @@
-import { attemptRepo, catalogueGrantRepo, catalogRepo, historyRepo, sessionRepo, snapshotRepo, taskActionRepo, taskAssignmentRepo, taskTemplateRepo } from '@/lib/offline/repositories';
+import { attemptRepo, catalogueGrantRepo, catalogRepo, historyRepo, snapshotRepo, taskActionRepo, taskAssignmentRepo, taskTemplateRepo } from '@/lib/offline/repositories';
 import { assertNotPeeking, createRunId } from '@/lib/offline/runnerSession';
 import { correctedNow, getDeviceId, getServerOffsetMs } from '@/lib/offline/meta';
 import { syncNow } from '@/lib/offline/syncEngine';
-import type { LocalAttempt, LocalSession, LocalTaskAction } from '@/lib/offline/records';
+import type { LocalAttempt, LocalTaskAction } from '@/lib/offline/records';
 export {
   createRunId,
   ensureRunIdInCurrentUrl,
@@ -134,15 +134,6 @@ export async function getAdaptiveMathDifficulty(learner: Learner, topic: string)
     .filter((item) => item.pending || Date.parse(item.createdAt) > since)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   return mathLevelAfter(later, from).level;
-}
-
-// ---- Sessions ----
-export async function getSession(sessionId: string): Promise<LocalSession | undefined> {
-  const row = await sessionRepo.get(sessionId);
-  return row && !('schemaVersion' in row) ? row : undefined;
-}
-export async function clearSession(sessionId: string): Promise<void> {
-  await sessionRepo.delete(sessionId);
 }
 
 // ---- Local-first completion ----

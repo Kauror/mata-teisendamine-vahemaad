@@ -282,10 +282,6 @@ export function hasActiveLearningExercise(learner: Learner, exerciseId: string) 
   return getActiveLearningExerciseIds(learner).has(exerciseId);
 }
 
-export function subjectHasActiveLearningExercises(learner: Learner, subject: LearningExerciseSubject) {
-  return getActiveLearningExercises(learner).some((exercise) => exercise.subject === subject);
-}
-
 export function isLearningExerciseSubject(value: unknown): value is LearningExerciseSubject {
   return value === 'matemaatika' || value === 'inglise-keel' || value === 'lugemine' || value === 'loodusopetus';
 }
@@ -307,18 +303,6 @@ export function findLearningExerciseForAttempt(input: {
 
     return exercise.topic === input.topic || exercise.category === input.category;
   }) ?? null;
-}
-
-export function isLearningExerciseActiveForAttempt(input: {
-  learner: Learner;
-  subject: LearningExerciseSubject;
-  topic: string;
-  category: string;
-}) {
-  const exercise = findLearningExerciseForAttempt(input);
-  if (!exercise || isArchivedExercise(exercise.id)) return false;
-  const status = exercise.childStatus[input.learner];
-  return status === 'rotation' || status === 'permanent';
 }
 
 export function updateChildLearningExerciseStatus(exerciseId: string, learner: Learner, status: LearningExerciseStatus) {

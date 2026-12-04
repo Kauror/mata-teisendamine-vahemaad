@@ -30,3 +30,34 @@ export function shuffleWithRng<T>(rng: RNG, arr: readonly T[]) {
 export function shuffleWithSeed<T>(arr: readonly T[], seed = Date.now()) {
   return shuffleWithRng(seededRng(seed), arr);
 }
+
+// Kordamine's own generator (a 32-bit LCG). Its draws decide the option order
+// stored with a session, so it is kept as it is rather than swapped for
+// seededRng; only the shuffle loop is shared.
+export function lcgRng(seed: number): RNG {
+  let state = seed || 1;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+// The 31-multiplier string hash (Java's), used for daily rotation seeds and
+// maths option order. Its values seed stored and replayed content: never
+// change it.
+export function hashString31(value: string): number {
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) hash = (Math.imul(hash, 31) + value.charCodeAt(index)) >>> 0;
+  return hash;
+}
+
+// A deterministic 32-bit seed from a string (FNV-1a over UTF-16 code units),
+// e.g. from a session id. Seeds stored runs: never change it.
+export function seedFromString(value: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}

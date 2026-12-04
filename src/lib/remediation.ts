@@ -6,7 +6,8 @@ import { KIRSI_READING_PAIRS } from '@/lib/kirsiReadingPairs';
 import { kiurTextProblemPoolV5 } from '@/lib/kiurTextProblems';
 import { isoToAppDate } from '@/lib/appDate';
 import { exerciseKeyForAttempt, getStudyReward } from '@/lib/learningPoints';
-import { recordDailyLeaderboard } from '@/lib/leaderboard';
+import { insertServerAttempt, settleServerAttempt } from '@/lib/server/attempts/attemptRow';
+import { foldedMistakeKey, plainTextKey } from '@/lib/shared/answerNormalize';
 import { cleanScienceAnswer, getScienceTaskById } from '@/lib/loodusopetus/tasks';
 import { isChoiceTask, type ChoiceScienceTask } from '@/lib/loodusopetus/types';
 import {
@@ -17,11 +18,12 @@ import {
   type RemediationQuestion,
   type RemediationRendererType
 } from '@/lib/shared/remediationQuestion';
-import { ensureCurrentRewardPolicy, REWARD_ENGINE_VERSION, rewardPolicyByVersion, studyValueFactor } from '@/lib/server/rewards/policy';
-import { applyRewardProjectionV2, getCanonicalRewardSummary } from '@/lib/server/rewards/projection';
+import { rewardPolicyByVersion, studyValueFactor } from '@/lib/server/rewards/policy';
+import { getCanonicalRewardSummary } from '@/lib/server/rewards/projection';
 import { getBalance, Learner, nowIso } from '@/lib/tasks';
 import { isQuestionVisual } from '@/lib/types';
 import { isFigureLabelling } from '@/lib/visualLabels';
+import { lcgRng, shuffleWithRng } from '@/lib/random';
 
 export { REMEDIATION_RENDERER_TYPES } from '@/lib/shared/remediationQuestion';
 export type { RemediationQuestion, RemediationRendererType } from '@/lib/shared/remediationQuestion';
@@ -127,14 +129,12 @@ type SessionItemRow = {
 // of mistakes already in the pool were built with it, and a changed key would
 // fork them instead of deduplicating. Answer comparison lives in the shared
 // module so the browser and the server agree; see remediationAnswerMatches.
-function normalize(value: unknown) {
-  return String(value ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
-}
+const normalize = foldedMistakeKey;
 
 // Option identity for building a choice list: case and spacing only. "\u00c4" and
 // "A" are different options, so a first-sound task keeps both on screen.
 function optionKey(value: unknown) {
-  return String(value ?? '').normalize('NFC').trim().toLocaleLowerCase('et').replace(/\s+/g, ' ');
+  return plainTextKey(value, 'NFC', 'et');
 }
 
 function unique(values: string[]) {
@@ -148,17 +148,7 @@ function unique(values: string[]) {
 }
 
 function shuffle<T>(values: T[], seed: number) {
-  const copy = [...values];
-  let state = seed || 1;
-  const next = () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(next() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
+  return shuffleWithRng(lcgRng(seed), values);
 }
 
 function distractorsFor(type: RemediationRendererType) {
@@ -796,8 +786,7 @@ export function submitRemediationSession(input: {
     // The leaderboard is refreshed for the attempt's own day inside this
     // transaction, so a failure rolls the whole submission back instead of
     // leaving a counted attempt with a stale standing.
-    applyRewardProjectionV2(input.learner, attemptId);
-    recordDailyLeaderboard(remediationCompletionDate(createdAt));
+    settleServerAttempt(input.learner, attemptId, remediationCompletionDate(createdAt));
     const reward = remediationRewardV2(attemptId);
     db.prepare('UPDATE remediation_sessions SET earnedStars = ? WHERE id = ?').run(reward?.awardedAmount ?? 0, input.sessionId);
     return { historyAttemptId: attemptId, score, questionCount: items.length, reward, resolvedCount };
@@ -841,26 +830,23 @@ function insertRemediationAttemptV2(input: {
   elapsedSeconds: number;
   questionsJson: string;
 }) {
-  const policy = ensureCurrentRewardPolicy();
   // Server-timed: the completion is "now", so every timestamp is the same and
   // the clock needs no correction.
-  const at = input.createdAt;
-  const result = db.prepare(`
-    INSERT INTO attempts (
-      createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions,
-      learner, subject, topic, exerciseId,
-      clientAttemptId, completedAt, rawDeviceCompletedAt, syncedAt,
-      clientCorrectedCompletedAt, effectiveCompletedAt, completionDate, clockStatus, clockSkewMs,
-      rewardPolicyVersion, rewardEngineVersion, runnerId, protocolVersion, rewardSettlementStatus
-    ) VALUES (?, 'Kordamine', 'Tavaline', ?, ?, ?, ?, ?, 'kordamine', 'kordamine', ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, ?, ?, ?, 2, 'eligible')
-  `).run(
-    at, input.questionCount, input.score, input.elapsedSeconds, input.questionsJson,
-    input.learner, remediationExerciseId(input.learner),
-    `remediation:${input.sessionId}`, at, at, at,
-    at, at, remediationCompletionDate(at),
-    policy.version, REWARD_ENGINE_VERSION, REMEDIATION_RUNNER_ID
-  );
-  return Number(result.lastInsertRowid);
+  return insertServerAttempt({
+    learner: input.learner,
+    createdAt: input.createdAt,
+    completionDate: remediationCompletionDate(input.createdAt),
+    category: 'Kordamine',
+    subject: 'kordamine',
+    topic: 'kordamine',
+    exerciseId: remediationExerciseId(input.learner),
+    clientAttemptId: `remediation:${input.sessionId}`,
+    questionCount: input.questionCount,
+    score: input.score,
+    elapsedSeconds: input.elapsedSeconds,
+    questionsJson: input.questionsJson,
+    runnerId: REMEDIATION_RUNNER_ID
+  });
 }
 
 export type RemediationReward = {

@@ -1,14 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT19_DIAGRAMS } from '@/lib/textbook/diagrams/unit19';
 import { unit19 } from '@/content/textbook/loodusopetus-opik/unit19';
-import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { U19_CRUST_KM, U19_DIAGRAM_LAYOUTS, U19_EARTH, U19_EARTH_ROWS } from '@/app/components/textbook/diagrams/unit19/layouts';
+import { render, visibleText } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 19 "Maakera siseehitus": the six pictures rendered in every mode. The
 // generic checks (label fit, 44 px tap areas on a 360 px phone, no overlaps)
@@ -16,17 +13,6 @@ import { U19_CRUST_KM, U19_DIAGRAM_LAYOUTS, U19_EARTH, U19_EARTH_ROWS } from '@/
 // proves answer secrecy with the unit's own answer words, the science the
 // pictures must not get wrong, and that the optional p 73 picture stays out of
 // every question.
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
-
-// Text nodes of the markup (what is drawn or read out), plus every aria-label.
-function visibleText(markup: string) {
-  const texts = [...markup.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
-  const labels = [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1]);
-  return [...texts, ...labels];
-}
 
 const OPTIONAL = 'u19-continental-drift';
 const blocks = unit19.lessons.flatMap((lesson) => lesson.sections.flatMap((section) => section.blocks.map((block) => ({ lesson, block }))));
@@ -156,8 +142,8 @@ describe('Unit 19 diagrams', () => {
 
   it('world map: shared Natural Earth outlines (no copy here), approximate dots only — no boundaries, one Pacific region', () => {
     const source = readFileSync(path.join(__dirname, 'PlateWorldDiagram.tsx'), 'utf8');
-    expect(source).toContain("from '@/app/components/textbook/diagrams/data/world_continent_paths.json'");
-    expect(readFileSync(path.join(__dirname, 'ContinentalDriftDiagram.tsx'), 'utf8')).toContain("from '@/app/components/textbook/diagrams/data/world_continent_paths.json'");
+    expect(source).toContain("from '@/app/components/textbook/diagrams/worldOutline'");
+    expect(readFileSync(path.join(__dirname, 'ContinentalDriftDiagram.tsx'), 'utf8')).toContain("from '@/app/components/textbook/diagrams/worldOutline'");
     expect(readdirSync(__dirname).filter((file) => file.endsWith('.json'))).toEqual([]);
     expect(source).not.toMatch(/className='[^']*(boundary|border|rift)/);
     const markup = render('u19-plate-world', 'hotspot');

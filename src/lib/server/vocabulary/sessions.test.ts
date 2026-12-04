@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import db from '@/lib/db';
+import { attemptRowShape } from '@/lib/server/attempts/attemptRowShape.testutil';
 import { updateChildLearningExerciseStatus } from '@/lib/learningExercises';
 import { getBalance } from '@/lib/tasks';
 import { updateLearningPointSettings } from '@/lib/learningPoints';
@@ -95,6 +96,41 @@ describe('vocabulary sessions', () => {
     const unit = unitWithWords(3, 2);
     expect(getChildVocabularyHome(LEARNER).enabled).toBe(false);
     expect(() => startOrResumeSession(LEARNER, { unitId: unit.id, mode: 'study' })).toThrow(VocabForbiddenError);
+  });
+
+  it('stores the passed-test attempt row exactly as pinned (eligible and withheld)', () => {
+    // A fixed clock, stepped from the study to the test, so the pinned
+    // timestamps are the same on every run.
+    const start = new Date(`${new Date().toISOString().slice(0, 10)}T10:00:00.000Z`).getTime();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(start);
+      const unit = unitWithWords(3, 2);
+      finishStudy(unit.id);
+      vi.setSystemTime(start + 60_000);
+      const passed = playTest(unit.id, 0);
+      expect(attemptRowShape({ clientAttemptId: `vocab-test:${passed.id}` }, { unorderedQuestions: true })).toMatchSnapshot();
+      vi.setSystemTime(start + 120_000);
+      const second = unitWithWords(4, 2);
+      finishStudy(second.id);
+      vi.setSystemTime(start + 180_000);
+      const view = startOrResumeSession(LEARNER, { unitId: second.id, mode: 'test' });
+      updateChildLearningExerciseStatus(VOCAB_EXERCISE_ID, LEARNER, 'hidden');
+      let current = view;
+      let guard = 0;
+      while (current.status === 'active') {
+        const test = current.test!;
+        if (test.phase === 'full_summary' || test.phase === 'correction_summary') current = act(current, { type: 'continue' });
+        else {
+          current = act(current, { type: 'answer', answer: englishFor(second.id, test.prompt!.estonian) });
+          current = act(current, { type: 'continue' });
+        }
+        if (guard++ > 500) throw new Error('test did not end');
+      }
+      expect(attemptRowShape({ clientAttemptId: `vocab-test:${current.id}` }, { unorderedQuestions: true })).toMatchSnapshot();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('blocks unpublished units, locked units and a locked test, including direct API calls', () => {

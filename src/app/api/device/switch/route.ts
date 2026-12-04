@@ -5,6 +5,7 @@ import { isParentPasswordConfigured, verifyParentPassword } from '@/lib/parentAu
 import { readDeviceToken } from '@/lib/server/deviceAccess';
 import { deviceLabel, registerDevice } from '@/lib/server/deviceRegistry';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
+import { rateLimitedResponse } from '@/lib/server/http/responses';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -25,8 +26,7 @@ export async function POST(req: NextRequest) {
   try {
     attempt = reserveLoginAttempt('parent_login', identity);
   } catch (error) {
-    const retryAfter = Number((error as { retryAfterSeconds?: number }).retryAfterSeconds ?? 60);
-    return NextResponse.json({ code: 'rate_limited', message: 'Liiga palju katseid. Proovi hiljem uuesti.' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
+    return rateLimitedResponse(error, 'Liiga palju katseid. Proovi hiljem uuesti.');
   }
   await waitForLoginSlowdown(attempt.slowdownMs);
 

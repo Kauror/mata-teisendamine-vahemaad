@@ -9,8 +9,8 @@
 //
 // Framework-free so it can be unit-tested; the hooks live in useTextbook.ts.
 
+import { newActionId, RETRY_DELAYS_MS, sendWithRetry } from '@/lib/clientRequest';
 import {
-  ACTION_ID_PATTERN,
   TEXTBOOK_API,
   learnerApi,
   type CourseOverviewResponse,
@@ -69,23 +69,10 @@ const FALLBACK_MESSAGES: Partial<Record<TextbookErrorCode, string>> = {
 
 const KNOWN_CODES = new Set<string>(Object.keys(FALLBACK_MESSAGES));
 
-export function newActionId(): string {
-  const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
-  return ACTION_ID_PATTERN.test(id) ? id : `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
-}
+export { newActionId };
 
 export function offlineError(): TextbookClientError {
   return { code: 'offline', status: 0, message: TEXTBOOK_OFFLINE_MESSAGE, retryable: true };
-}
-
-async function readBody(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
 }
 
 // A failed response → an error the screen can show as is.
@@ -106,29 +93,12 @@ export function errorFrom(status: number, body: unknown): TextbookClientError {
   };
 }
 
-const RETRY_DELAYS_MS = [400, 900];
-
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
+// Lost in transit: repeated with the same body (and actionId) by sendWithRetry.
 async function send<T>(request: TextbookRequest, url: string, init: RequestInit, retries: number): Promise<TextbookResult<T>> {
-  for (let attempt = 0; ; attempt += 1) {
-    let response: Response;
-    try {
-      response = await request(url, init);
-    } catch {
-      // Lost in transit. Safe to repeat: the body (and its actionId) is unchanged.
-      if (attempt < retries) {
-        await wait(RETRY_DELAYS_MS[attempt] ?? 1200);
-        continue;
-      }
-      return { ok: false, error: offlineError() };
-    }
-    const body = await readBody(response);
-    if (response.ok) return { ok: true, data: body as T };
-    return { ok: false, error: errorFrom(response.status, body) };
-  }
+  const outcome = await sendWithRetry(request, url, init, retries);
+  if (outcome.kind === 'offline') return { ok: false, error: offlineError() };
+  if (outcome.response.ok) return { ok: true, data: outcome.body as T };
+  return { ok: false, error: errorFrom(outcome.response.status, outcome.body) };
 }
 
 export function getJson<T>(request: TextbookRequest, url: string): Promise<TextbookResult<T>> {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
+import { publicErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { setFamilyNotice } from '@/lib/noticeboard';
 
@@ -16,6 +16,6 @@ export async function POST(req: NextRequest) {
     const text = setFamilyNotice(String(body.text ?? ''));
     return NextResponse.json({ text });
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Teksti ei saanud salvestada.') }, { status: 400 });
+    return publicErrorResponse(error, 'Teksti ei saanud salvestada.', 400);
   }
 }

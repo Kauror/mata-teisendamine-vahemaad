@@ -6,6 +6,7 @@ import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { hasDiagramView } from '@/app/components/textbook/diagrams';
 import { DIAGRAMS } from '@/lib/textbook/diagramRegistry';
+import { strip } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Answer secrecy of every picture used in a hotspot question of every ready
 // unit, data-driven: a unit that becomes ready is covered without a new test.
@@ -30,7 +31,6 @@ function hotspotDiagramsOf(unitId: string) {
   return [...new Set(unit.questions.flatMap((question) => (question.answer.type === 'diagram_hotspot' ? [question.answer.diagramId] : [])))];
 }
 
-const strip = (markup: string, tag: string) => markup.replace(new RegExp(`<${tag}[^>]*>[\\s\\S]*?</${tag}>`, 'g'), '');
 const textOf = (markup: string) => [...markup.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
 
 describe('hotspot pictures of every ready unit', () => {

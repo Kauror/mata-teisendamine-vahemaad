@@ -16,6 +16,8 @@ import { todayDateString } from '@/lib/appDate';
 import { childDashboardUrl } from '@/lib/childPageData';
 import { achievementLabel, starsTooltip, streakTooltip, trophiesTooltip } from '@/lib/metricTooltips';
 import { metricLabel, metricText } from '@/lib/metricDisplay';
+import { Modal } from '@/app/components/Modal';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 // Display-only shortening. The stored title stays "Täiuslik nädal" — only the
 // badge caption shrinks, because three captions have to share one row without
@@ -86,7 +88,7 @@ type ChildDashboard = {
 };
 
 function learnerName(learner: Learner) {
-  return learner === 'kiur' ? 'Kiuri' : 'Kirsi';
+  return CHILD_PROFILES[learner].genitive;
 }
 
 // `identity` is the child's avatar and name, handed in by the page rather than
@@ -272,7 +274,7 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
   // A locked task was completed by the sibling, so its stars are theirs — the
   // bar only claims the points this child actually earned.
   const earnedPoints = doneTasks.reduce((sum, task) => (task.status === 'completed' ? sum + task.points : sum), 0);
-  const storeHref = learner === 'kiur' ? '/kiur/pood' : '/kirsi/pood';
+  const storeHref = CHILD_PROFILES[learner].store;
 
   const milestoneStorageKey = `exercise-milestone:${learner}`;
   const doneOpenStorageKey = `daily-done-open:${learner}`;
@@ -478,29 +480,25 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
       </div>
 
       {confirmTask && (
-        <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='complete-task-title'>
-          <div className='task-modal'>
-            <h2 id='complete-task-title'>Kas tegevus on tehtud?</h2>
-            <p>{confirmTask.title}</p>
-            <strong>+{confirmTask.points} ⭐</strong>
-            {confirmTask.requiresApproval && <p className='daily-approval-hint'>✋ Vanem kinnitab tähed.</p>}
-            <div className='task-modal-actions'>
-              <button type='button' className='filter-chip' autoFocus onClick={() => setConfirmTask(null)}>Ei</button>
-              <button type='button' onClick={completeTask} disabled={busyId === confirmTask.assignmentId}>Jah, tehtud</button>
-            </div>
+        <Modal titleId='complete-task-title' onClose={() => setConfirmTask(null)}>
+          <h2 id='complete-task-title'>Kas tegevus on tehtud?</h2>
+          <p>{confirmTask.title}</p>
+          <strong>+{confirmTask.points} ⭐</strong>
+          {confirmTask.requiresApproval && <p className='daily-approval-hint'>✋ Vanem kinnitab tähed.</p>}
+          <div className='task-modal-actions'>
+            <button type='button' className='filter-chip' autoFocus onClick={() => setConfirmTask(null)}>Ei</button>
+            <button type='button' onClick={completeTask} disabled={busyId === confirmTask.assignmentId}>Jah, tehtud</button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {bonusOpen && (
-        <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='bonus-task-title'>
-          <div className='task-modal'>
-            <h2 id='bonus-task-title'>Boonuspunkt</h2>
-            <p>Mõlemal on tänased ülesanded tehtud. Siit tuleb boonuspunkt.</p>
-            <strong>Kiur +1 ⭐ ja Kirsi +1 ⭐</strong>
-            <button type='button' autoFocus onClick={() => setBonusOpen(false)}>Selge</button>
-          </div>
-        </div>
+        <Modal titleId='bonus-task-title' onClose={() => setBonusOpen(false)}>
+          <h2 id='bonus-task-title'>Boonuspunkt</h2>
+          <p>Mõlemal on tänased ülesanded tehtud. Siit tuleb boonuspunkt.</p>
+          <strong>Kiur +1 ⭐ ja Kirsi +1 ⭐</strong>
+          <button type='button' autoFocus onClick={() => setBonusOpen(false)}>Selge</button>
+        </Modal>
       )}
     </section>
   );

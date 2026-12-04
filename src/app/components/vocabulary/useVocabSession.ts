@@ -5,6 +5,7 @@ import type { SessionActionInput, SessionView } from '@/lib/server/vocabulary/se
 import type { VocabMode } from '@/lib/vocabulary/types';
 import { readPeekMode, usePeekMode } from '@/app/components/usePeekMode';
 import { PEEK_READ_ONLY_MESSAGE } from '@/lib/peekMode';
+import { newActionId, readResponseJson } from '@/lib/clientRequest';
 
 // Client side of a vocabulary session. The server holds the state; this hook
 // only loads it, sends the child's actions one at a time and shows whatever the
@@ -24,18 +25,7 @@ export type VocabSessionError = { message: string; retryable: boolean };
 
 type ErrorBody = { message?: string; code?: string; session?: SessionView };
 
-function newActionId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  return `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return {};
-  }
-}
+const readJson = (response: Response) => readResponseJson(response, {});
 
 const OFFLINE_MESSAGE = 'English vajab internetiühendust. Kontrolli ühendust ja proovi uuesti.';
 

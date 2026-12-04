@@ -1,11 +1,11 @@
 'use client';
 
 import { DiagramNotes, DiagramRegion, DiagramSvg, type DiagramProps } from '@/app/components/textbook/diagrams/DiagramFrame';
-import WORLD from '@/app/components/textbook/diagrams/data/world_continent_paths.json';
+import { CONTINENT_PATHS, worldScale } from '@/app/components/textbook/diagrams/worldOutline';
 
 const ID = 'u19-continental-drift';
 const TODAY = { x: 190, y: 96, width: 160 };
-const SCALE = TODAY.width / WORLD.viewBox[2];
+const SCALE = worldScale(TODAY.width);
 
 // A made-up outline of one big joined landmass — the idea of Pangaea, NOT a
 // reconstruction of where the continents really were. The dashed lines show
@@ -26,7 +26,7 @@ export default function ContinentalDriftDiagram(props: DiagramProps) {
       <DiagramRegion diagramId={ID} regionId='today' props={props} hit={{ x: 190, y: 52, width: 160, height: 176 }}>
         <rect className='tb-u19-ocean' x='186' y='48' width='168' height='184' rx='10' />
         <g transform={`translate(${TODAY.x} ${TODAY.y}) scale(${SCALE})`}>
-          {Object.entries(WORLD.paths).map(([name, d]) => <path key={name} className='tb-u19-continent' d={d} />)}
+          {Object.entries(CONTINENT_PATHS).map(([name, d]) => <path key={name} className='tb-u19-continent' d={d} />)}
         </g>
       </DiagramRegion>
       <DiagramNotes diagramId={ID} mode={props.mode} />

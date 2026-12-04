@@ -25,6 +25,7 @@ import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '
 import { useExerciseActive } from '@/lib/offline/useExerciseActive';
 import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
+import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 
 const RUN_LENGTH = 5;
 
@@ -452,13 +453,7 @@ export default function KiurReadingPage() {
 
         <footer className='test-actions-panel'>
           {showStopConfirm ? (
-            <div className='stop-confirm-panel' role='alertdialog' aria-labelledby='kiur-reading-stop-title'>
-              <p id='kiur-reading-stop-title'>Kas soovid harjutuse lõpetada?</p>
-              <div className='stop-confirm-actions'>
-                <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka harjutust</button>
-                <Link className='stop-confirm-button' href='/kiur'>Jah, lõpeta</Link>
-              </div>
-            </div>
+            <StopConfirmPanel titleId='kiur-reading-stop-title' question='Kas soovid harjutuse lõpetada?' continueLabel='Jätka harjutust' confirmLabel='Jah, lõpeta' href='/kiur' onContinue={() => setShowStopConfirm(false)} />
           ) : (
             <button type='button' className='stop-button' onClick={() => setShowStopConfirm(true)}>Lõpeta harjutus</button>
           )}

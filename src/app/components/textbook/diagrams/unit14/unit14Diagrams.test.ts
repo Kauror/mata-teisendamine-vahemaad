@@ -1,31 +1,17 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT14_DIAGRAMS } from '@/lib/textbook/diagrams/unit14';
 import { unit14 } from '@/content/textbook/loodusopetus-opik/unit14';
-import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { labelExtent } from '@/app/components/textbook/diagrams/diagramLayout';
 import { U14_DIAGRAM_LAYOUTS, U14_POPULATION_HEADING, U14_POPULATION_LEGEND, U14_POPULATION_LETTERS } from '@/app/components/textbook/diagrams/unit14/layouts';
+import { render, visibleText } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 14 "Kaartide mitmekesisus": the four fictional maps rendered in every
 // mode. The generic checks (label fit, 44 px tap areas, no overlaps) are in
 // ../diagramLayout.test.ts; this file proves answer secrecy in hotspot mode and
 // that the population map's numbers agree everywhere.
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
-
-// Text nodes of the markup (what is drawn or read out), plus every aria-label.
-function visibleText(markup: string) {
-  const texts = [...markup.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
-  const labels = [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1]);
-  return [...texts, ...labels];
-}
 
 const POPULATION = 'u14-population-map';
 const EXPECTED = { a: 4000, b: 9000, c: 6000 } as const;

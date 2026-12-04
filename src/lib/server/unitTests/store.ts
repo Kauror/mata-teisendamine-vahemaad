@@ -2,14 +2,13 @@ import { createHash, randomInt, randomUUID } from 'node:crypto';
 import db from '@/lib/db';
 import { isoToAppDate } from '@/lib/appDate';
 import { hasActiveLearningExercise } from '@/lib/learningExercises';
-import { recordDailyLeaderboard } from '@/lib/leaderboard';
 import { nowIso, type Learner } from '@/lib/tasks';
-import { ensureCurrentRewardPolicy, REWARD_ENGINE_VERSION } from '@/lib/server/rewards/policy';
-import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewards/projection';
+import { insertServerSettledAttempt } from '@/lib/server/attempts/attemptRow';
+import { getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import { getUnit, listUnits, progressRows, unitAccessFor, type UnitRow } from '@/lib/server/vocabulary/units';
 import { vocabUnitLabel, VOCAB_EXERCISE_ID, VOCAB_LEARNER, VOCAB_SUBJECT } from '@/lib/vocabulary/constants';
 import { toClientUnitTest, type ClientUnitTest } from '@/lib/unitTests/clientView';
-import { cellKey, entryCells, entryKey, layoutCrossword } from '@/lib/unitTests/crossword';
+import { entryCells, entryKey, layoutCrossword } from '@/lib/unitTests/crossword';
 import { autoMarks, buildSlots, crosswordCellAnswerKey, isMark, MAX_SLOT_ANSWER_LENGTH, scoreMarks, slotAnswer, type Score } from '@/lib/unitTests/grading';
 import type { AnswerSlot, Answers, Mark, Marks, UnitTestContent } from '@/lib/unitTests/types';
 import { parseUnitTestContent, UnitTestContentError } from '@/lib/unitTests/validate';
@@ -582,33 +581,30 @@ function insertApprovedAttempt(row: AttemptRow, slots: ParentReviewSlot[], score
   // later exercises.
   const completedAt = row.submittedAt && Number.isFinite(Date.parse(row.submittedAt)) && row.submittedAt <= now ? row.submittedAt : now;
   const completionDate = isoToAppDate(completedAt) ?? completedAt.slice(0, 10);
-  const permitted = hasActiveLearningExercise(row.learner, VOCAB_EXERCISE_ID);
-  const policy = ensureCurrentRewardPolicy();
   const elapsed = Math.max(0, Math.round((Date.parse(row.submittedAt ?? now) - Date.parse(row.startedAt)) / 1000));
-  const result = db.prepare(`
-    INSERT INTO attempts (
-      createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions,
-      learner, subject, topic, exerciseId,
-      clientAttemptId, deviceId, startedAt, completedAt, rawDeviceCompletedAt, syncedAt,
-      catalogueVersion, clientCorrectedCompletedAt, effectiveCompletedAt, completionDate, clockStatus, clockSkewMs,
-      rewardPolicyVersion, rewardEngineVersion, generatorVersion, runnerId, runnerVersion,
-      rotationVersion, runnerSeed, questionIdsJson, protocolVersion, rewardSettlementStatus, reviewReasonCode
-    ) VALUES (?, ?, 'Tavaline', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, 'ok', 0, ?, ?, ?, ?, ?, 1, ?, ?, 2, ?, ?)
-  `).run(
-    now, UNIT_TEST_CATEGORY, Math.round(score.total), Math.round(score.earned), Math.min(elapsed, 4 * 3600), JSON.stringify(questions),
-    row.learner, VOCAB_SUBJECT, UNIT_TEST_TOPIC, VOCAB_EXERCISE_ID,
-    clientAttemptId, row.startedAt, completedAt, completedAt, now,
-    completedAt, completedAt, completionDate,
-    policy.version, REWARD_ENGINE_VERSION, UNIT_TEST_GENERATOR_VERSION, UNIT_TEST_RUNNER_ID, UNIT_TEST_RUNNER_VERSION,
-    `${row.unitNumber}${row.variant}`, JSON.stringify(slots.map((slot) => slot.key)),
-    permitted ? 'eligible' : 'withheld', permitted ? null : 'not_permitted'
-  );
-  const attemptId = Number(result.lastInsertRowid);
-  if (permitted) {
-    applyRewardProjectionV2(row.learner, attemptId);
-    recordDailyLeaderboard(completionDate);
-  }
-  return attemptId;
+  return insertServerSettledAttempt({
+    learner: row.learner,
+    createdAt: now,
+    completedAt,
+    completionDate,
+    category: UNIT_TEST_CATEGORY,
+    subject: VOCAB_SUBJECT,
+    topic: UNIT_TEST_TOPIC,
+    exerciseId: VOCAB_EXERCISE_ID,
+    clientAttemptId,
+    questionCount: Math.round(score.total),
+    score: Math.round(score.earned),
+    elapsedSeconds: Math.min(elapsed, 4 * 3600),
+    questionsJson: JSON.stringify(questions),
+    startedAt: row.startedAt,
+    generatorVersion: UNIT_TEST_GENERATOR_VERSION,
+    runnerId: UNIT_TEST_RUNNER_ID,
+    runnerVersion: UNIT_TEST_RUNNER_VERSION,
+    rotationVersion: 1,
+    runnerSeed: `${row.unitNumber}${row.variant}`,
+    questionIdsJson: JSON.stringify(slots.map((slot) => slot.key)),
+    permitted: hasActiveLearningExercise(row.learner, VOCAB_EXERCISE_ID)
+  });
 }
 
 function cleanMarks(input: unknown, slots: AnswerSlot[]): Marks {
@@ -683,5 +679,3 @@ export function listRecentApproved(limit = 20) {
     total: row.total
   }));
 }
-
-export const unitTestCellKey = cellKey;

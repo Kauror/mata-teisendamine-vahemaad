@@ -9,6 +9,7 @@ import {
 import { loginIdentity, reserveLoginAttempt, waitForLoginSlowdown, type LoginReservation } from '@/lib/auth/rateLimit';
 import { hasExactOrigin } from '@/lib/auth/session';
 import { PublicRequestError, readJsonBody } from '@/lib/server/http/requestValidation';
+import { rateLimitedResponse } from '@/lib/server/http/responses';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -24,8 +25,7 @@ export async function POST(req: NextRequest) {
   try {
     attempt = reserveLoginAttempt('family_login', identity);
   } catch (error) {
-    const retryAfter = Number((error as { retryAfterSeconds?: number }).retryAfterSeconds ?? 60);
-    return NextResponse.json({ code: 'rate_limited', message: 'Liiga palju katseid.' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
+    return rateLimitedResponse(error);
   }
   // A global flood of failures slows every attempt down a little; it never
   // locks the family out (C3).

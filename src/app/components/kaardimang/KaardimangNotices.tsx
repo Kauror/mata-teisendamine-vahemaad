@@ -8,6 +8,7 @@ import { starWord } from '@/lib/history';
 import type { KaardimangNotice, KaardimangScope } from '@/lib/kaardimang/api';
 import { MEDALS, PLAYER_NAMES, type KaardimangPlayer, type StandingRow } from '@/lib/kaardimang/competition';
 import type { createKaardimangClient } from './kaardimangClient';
+import { Modal } from '@/app/components/Modal';
 
 // The one-shot notices of the family competition (Kaur, 31.10), one at a
 // time over the page: the results splash once a competition has ended (the
@@ -64,15 +65,13 @@ export default function KaardimangNotices({ notices, player, scope, client }: { 
 
   if (current.kind === 'last_days') {
     return (
-      <div className='task-modal-backdrop km-notice-backdrop' role='dialog' aria-modal='true' aria-labelledby='km-lastdays-title'>
-        <div className='task-modal km-notice km-lastdays'>
-          <span className='km-notice-emoji' aria-hidden>⏳</span>
-          <h2 id='km-lastdays-title'>Viimased päevad mängida!</h2>
-          <p className='km-notice-sub'>Võistlus „{current.title}“ lõpeb {dateEt(current.endDate)}: {current.daysLeftEt}.</p>
-          <p className='km-notice-me'>Sinu seis: {current.me.rank}. koht · {current.me.points} p</p>
-          <button type='button' className='next-button' onClick={dismiss}>Selge, lähen mängima!</button>
-        </div>
-      </div>
+      <Modal titleId='km-lastdays-title' onClose={dismiss} className='km-notice km-lastdays' backdropClassName='km-notice-backdrop'>
+        <span className='km-notice-emoji' aria-hidden>⏳</span>
+        <h2 id='km-lastdays-title'>Viimased päevad mängida!</h2>
+        <p className='km-notice-sub'>Võistlus „{current.title}“ lõpeb {dateEt(current.endDate)}: {current.daysLeftEt}.</p>
+        <p className='km-notice-me'>Sinu seis: {current.me.rank}. koht · {current.me.points} p</p>
+        <button type='button' className='next-button' onClick={dismiss}>Selge, lähen mängima!</button>
+      </Modal>
     );
   }
 
@@ -80,33 +79,30 @@ export default function KaardimangNotices({ notices, player, scope, client }: { 
   const won = current.me.rank === 1 && current.me.points > 0;
   const stars = formatStars(current.me.stars);
   return (
-    <div className='task-modal-backdrop km-notice-backdrop' role='dialog' aria-modal='true' aria-labelledby='km-finale-title'>
-      <Celebration />
-      <div className='task-modal km-notice km-finale' data-won={won ? 'true' : undefined}>
-        <span className='km-notice-emoji km-finale-emoji' aria-hidden>{won ? '👑' : '🏁'}</span>
-        <h2 id='km-finale-title'>{won ? `Sa võitsid, ${PLAYER_NAMES[player]}!` : 'Võistlus on läbi!'}</h2>
-        <p className='km-notice-sub'>„{current.title}“ · lõppes {dateEt(current.endDate)}</p>
-        <ol className='km-podium' aria-label='Esikolmik'>
-          {podium.map((row, index) => (
-            <li key={row.player} data-place={row.rank} data-me={row.player === player ? 'true' : undefined} style={{ '--km-podium-order': index } as React.CSSProperties}>
-              <span className='km-podium-medal' aria-hidden>{medalOf(row)}</span>
-              <strong>{PLAYER_NAMES[row.player]}</strong>
-              <span className='km-podium-points'>{row.points} p</span>
-              <span className='km-podium-block' aria-hidden>{row.points > 0 ? row.rank : ''}</span>
-            </li>
-          ))}
-        </ol>
-        {rest.length ? (
-          <ul className='km-finale-rest'>
-            {rest.map((row) => <li key={row.player} data-me={row.player === player ? 'true' : undefined}>{row.rank}. {PLAYER_NAMES[row.player]} · {row.points} p</li>)}
-          </ul>
-        ) : null}
-        <p className='km-notice-me'>
-          Sina: {current.me.rank}. koht · {current.me.points} p
-          {current.me.stars > 0 ? <strong className='km-finale-stars'> · +{stars} {starWord(stars)} ⭐</strong> : null}
-        </p>
-        <button type='button' className='next-button' onClick={dismiss}>{won ? 'Jess!' : 'Selge!'}</button>
-      </div>
-    </div>
+    <Modal titleId='km-finale-title' onClose={dismiss} className='km-notice km-finale' backdropClassName='km-notice-backdrop' decoration={<Celebration />} dataAttributes={{ 'data-won': won ? 'true' : undefined }}>
+      <span className='km-notice-emoji km-finale-emoji' aria-hidden>{won ? '👑' : '🏁'}</span>
+      <h2 id='km-finale-title'>{won ? `Sa võitsid, ${PLAYER_NAMES[player]}!` : 'Võistlus on läbi!'}</h2>
+      <p className='km-notice-sub'>„{current.title}“ · lõppes {dateEt(current.endDate)}</p>
+      <ol className='km-podium' aria-label='Esikolmik'>
+        {podium.map((row, index) => (
+          <li key={row.player} data-place={row.rank} data-me={row.player === player ? 'true' : undefined} style={{ '--km-podium-order': index } as React.CSSProperties}>
+            <span className='km-podium-medal' aria-hidden>{medalOf(row)}</span>
+            <strong>{PLAYER_NAMES[row.player]}</strong>
+            <span className='km-podium-points'>{row.points} p</span>
+            <span className='km-podium-block' aria-hidden>{row.points > 0 ? row.rank : ''}</span>
+          </li>
+        ))}
+      </ol>
+      {rest.length ? (
+        <ul className='km-finale-rest'>
+          {rest.map((row) => <li key={row.player} data-me={row.player === player ? 'true' : undefined}>{row.rank}. {PLAYER_NAMES[row.player]} · {row.points} p</li>)}
+        </ul>
+      ) : null}
+      <p className='km-notice-me'>
+        Sina: {current.me.rank}. koht · {current.me.points} p
+        {current.me.stars > 0 ? <strong className='km-finale-stars'> · +{stars} {starWord(stars)} ⭐</strong> : null}
+      </p>
+      <button type='button' className='next-button' onClick={dismiss}>{won ? 'Jess!' : 'Selge!'}</button>
+    </Modal>
   );
 }

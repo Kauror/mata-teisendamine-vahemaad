@@ -1,8 +1,7 @@
 import db from '@/lib/db';
 import { isoToAppDate } from '@/lib/appDate';
-import { recordDailyLeaderboard } from '@/lib/leaderboard';
-import { ensureCurrentRewardPolicy, REWARD_ENGINE_VERSION } from '@/lib/server/rewards/policy';
-import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewards/projection';
+import { insertServerAttempt, settleServerAttempt } from '@/lib/server/attempts/attemptRow';
+import { getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import type { RewardView } from '@/lib/textbook/api';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import type { TestRunState } from '@/lib/textbook/testSession';
@@ -114,29 +113,30 @@ export function settlePassedTest(context: TextbookContext, input: SettleInput): 
   // A stable category per course (like VOCAB_CATEGORY); the unit is in the
   // questions and in textbook_rewards.
   const category = course.title;
-  const policy = ensureCurrentRewardPolicy();
-  const inserted = db.prepare(`
-    INSERT INTO attempts (
-      createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions,
-      learner, subject, topic, exerciseId,
-      clientAttemptId, deviceId, startedAt, completedAt, rawDeviceCompletedAt, syncedAt,
-      catalogueVersion, clientCorrectedCompletedAt, effectiveCompletedAt, completionDate, clockStatus, clockSkewMs,
-      rewardPolicyVersion, rewardEngineVersion, generatorVersion, runnerId, runnerVersion,
-      rotationVersion, runnerSeed, questionIdsJson, protocolVersion, rewardSettlementStatus, reviewReasonCode
-    ) VALUES (?, ?, 'Tavaline', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, 'ok', 0, ?, ?, ?, ?, ?, 1, ?, ?, 2, 'eligible', NULL)
-  `).run(
-    now, category, result.total, result.correct, elapsedSeconds, JSON.stringify(questions),
-    learner, course.subject, TEXTBOOK_TOPIC, textbookExerciseId(learner, course.id),
-    clientAttemptId, input.startedAt, now, now, now,
-    now, now, completionDate,
-    policy.version, REWARD_ENGINE_VERSION, TEXTBOOK_GENERATOR_VERSION, TEXTBOOK_RUNNER_ID, TEXTBOOK_RUNNER_VERSION,
-    String(state.snapshot.seed), JSON.stringify(state.snapshot.questions.map((frozen) => frozen.question.id))
-  );
-  const attemptId = Number(inserted.lastInsertRowid);
+  const attemptId = insertServerAttempt({
+    learner,
+    createdAt: now,
+    completionDate,
+    category,
+    subject: course.subject,
+    topic: TEXTBOOK_TOPIC,
+    exerciseId: textbookExerciseId(learner, course.id),
+    clientAttemptId,
+    questionCount: result.total,
+    score: result.correct,
+    elapsedSeconds,
+    questionsJson: JSON.stringify(questions),
+    startedAt: input.startedAt,
+    generatorVersion: TEXTBOOK_GENERATOR_VERSION,
+    runnerId: TEXTBOOK_RUNNER_ID,
+    runnerVersion: TEXTBOOK_RUNNER_VERSION,
+    rotationVersion: 1,
+    runnerSeed: String(state.snapshot.seed),
+    questionIdsJson: JSON.stringify(state.snapshot.questions.map((frozen) => frozen.question.id))
+  });
   db.prepare('INSERT INTO textbook_rewards (sessionId, learner, courseId, unitId, attemptId, completionDate, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(sessionId, learner, course.id, unitId, attemptId, completionDate, now);
-  applyRewardProjectionV2(learner, attemptId);
-  recordDailyLeaderboard(completionDate);
+  settleServerAttempt(learner, attemptId, completionDate);
   return attemptId;
 }
 

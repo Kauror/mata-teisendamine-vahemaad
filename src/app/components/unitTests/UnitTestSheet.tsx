@@ -353,8 +353,3 @@ export function sheetSlots(test: ClientUnitTest): SheetSlot[] {
   }
   return slots;
 }
-
-// Every answer key the child can fill in.
-export function sheetAnswerKeys(test: ClientUnitTest): string[] {
-  return [...new Set(sheetSlots(test).flatMap((slot) => slot.answerKeys))];
-}

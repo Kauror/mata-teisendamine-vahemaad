@@ -1,36 +1,22 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import worldPaths from '@/app/components/textbook/diagrams/data/world_continent_paths.json';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT15_DIAGRAMS } from '@/lib/textbook/diagrams/unit15';
 import { unit15 } from '@/content/textbook/loodusopetus-opik/unit15';
-import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { estimateTextWidth, labelExtent } from '@/app/components/textbook/diagrams/diagramLayout';
 import { boxFirstBaseline } from '@/app/components/textbook/diagrams/unit15/ContinentWorldPartLinksDiagram';
 import { U15_BAR } from '@/app/components/textbook/diagrams/unit15/LandWaterDiagram';
 import {
   U15_BOX_WORD_SIZE, U15_DIAGRAM_LAYOUTS, U15_LINK_BOXES, U15_LINK_LEGEND, U15_LINK_PANELS, U15_WORLD_MAP
 } from '@/app/components/textbook/diagrams/unit15/layouts';
+import { render, visibleText } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 15 "Mandrid ja maailmajaod": the four diagrams rendered in every mode.
 // The generic checks (label fit, 44 px tap areas, no overlaps) are in
 // ../diagramLayout.test.ts; this file proves answer secrecy in hotspot mode
 // and that the maps put every continent and world part where it really is.
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
-
-// Text nodes of the markup (what is drawn or read out), plus every aria-label.
-function visibleText(markup: string) {
-  const texts = [...markup.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
-  const labels = [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1]);
-  return [...texts, ...labels];
-}
 
 // Even-odd point-in-shape test on the outline data (M/L/Z polygons, 720 × 360 units).
 function polygons(d: string): Array<Array<[number, number]>> {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
+import { publicErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { approveTaskAssignment, rejectTaskAssignment } from '@/lib/tasks';
 
@@ -19,6 +19,6 @@ export async function POST(req: NextRequest) {
     if (body.action === 'reject') return NextResponse.json(rejectTaskAssignment(assignmentId));
     return NextResponse.json({ message: 'Vale tegevus.' }, { status: 400 });
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Toimingut ei saanud teha.') }, { status: 409 });
+    return publicErrorResponse(error, 'Toimingut ei saanud teha.', 409);
   }
 }

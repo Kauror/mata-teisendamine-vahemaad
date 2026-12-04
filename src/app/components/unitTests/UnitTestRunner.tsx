@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { VocabularyShell } from '@/app/components/vocabulary/VocabularyShell';
 import { formatStars } from '@/lib/formatStars';
 import type { ChildAttemptView } from '@/lib/server/unitTests/store';
+import { readResponseJson } from '@/lib/clientRequest';
 import { formatPoints } from '@/lib/unitTests/grading';
 import type { Answers, Mark } from '@/lib/unitTests/types';
 import { VOCAB_HOME_ROUTE } from '@/lib/vocabulary/constants';
@@ -27,7 +28,7 @@ const SAVE_DELAY_MS = 1200;
 const REQUEST_TIMEOUT_MS = 15_000;
 
 async function readJson(response: Response) {
-  return response.json().catch(() => ({})) as Promise<Record<string, unknown>>;
+  return readResponseJson(response, {}) as Promise<Record<string, unknown>>;
 }
 
 function gradeText(grade: number) {

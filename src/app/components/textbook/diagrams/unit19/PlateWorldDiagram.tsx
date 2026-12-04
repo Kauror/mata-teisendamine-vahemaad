@@ -1,13 +1,13 @@
 'use client';
 
 import { DiagramNotes, DiagramRegion, DiagramSvg, type DiagramProps } from '@/app/components/textbook/diagrams/DiagramFrame';
-import WORLD from '@/app/components/textbook/diagrams/data/world_continent_paths.json';
+import { CONTINENT_PATHS, OCEANIA_ISLANDS_PATH, worldScale } from '@/app/components/textbook/diagrams/worldOutline';
 import { U19_DIAGRAM_LAYOUTS, U19_PLATE_DOT_RADIUS } from '@/app/components/textbook/diagrams/unit19/layouts';
 
 const ID = 'u19-plate-world';
 const MAP = { width: 360, height: 180 };
 // The shared outlines are drawn on a 720 × 360 equirectangular grid.
-const SCALE = MAP.width / WORLD.viewBox[2];
+const SCALE = worldScale(MAP.width);
 
 function Dot({ plate }: { plate: string }) {
   const marker = U19_DIAGRAM_LAYOUTS[ID].regions[plate].marker;
@@ -25,8 +25,8 @@ export default function PlateWorldDiagram(props: DiagramProps) {
     <DiagramSvg diagramId={ID} mode={props.mode} description={props.description}>
       <rect className='tb-u19-ocean' x='0' y='0' width={MAP.width} height={MAP.height} rx='6' />
       <g className='tb-u19-world' transform={`scale(${SCALE})`} aria-hidden='true'>
-        {Object.entries(WORLD.paths).map(([name, d]) => <path key={name} className='tb-u19-continent' d={d} />)}
-        {Object.entries(WORLD.supplementaryPaths).map(([name, d]) => <path key={name} className='tb-u19-continent' d={d} />)}
+        {Object.entries(CONTINENT_PATHS).map(([name, d]) => <path key={name} className='tb-u19-continent' d={d} />)}
+        <path key='oceania-islands' className='tb-u19-continent' d={OCEANIA_ISLANDS_PATH} />
       </g>
       <DiagramRegion diagramId={ID} regionId='pacific' props={props} hit={{ x: 0, y: 72, width: 56, height: 56 }}>
         <Dot plate='pacific' />

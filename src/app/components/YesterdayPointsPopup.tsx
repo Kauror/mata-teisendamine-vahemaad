@@ -8,6 +8,7 @@ import { isRecapForYesterday } from '@/lib/homeDay';
 import { mayRecordSeenMarker } from '@/lib/peekMode';
 import type { Learner } from '@/lib/tasks';
 import type { YesterdayPointsSummary } from '@/lib/dailyPointsSummary';
+import { Modal } from '@/app/components/Modal';
 
 // Shows a friendly recap of yesterday's earned stars the first time the child
 // opens their page on a given day. The "seen" marker is keyed by the recap date,
@@ -54,40 +55,37 @@ export default function YesterdayPointsPopup({
   if (!open) return null;
 
   return (
-    <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='points-recap-title'>
-      {/* Only celebrate an actual haul — the "no stars" and "did not practise"
-          branches below stay quiet. */}
-      {summary.hasEarnings ? <Celebration /> : null}
-      <div className='task-modal points-recap'>
-        {summary.hasEarnings ? (
-          <>
-            <span className='points-recap-emoji' aria-hidden>🎉</span>
-            <h2 id='points-recap-title'>Eile</h2>
-            <strong className='points-recap-total'>+{formatStars(summary.total)} ⭐</strong>
-            <ul className='points-recap-list'>
-              {summary.breakdown.map((item) => (
-                <li key={item.key} className='points-recap-row'>
-                  <span className='points-recap-label'><span aria-hidden>{item.emoji}</span> {item.label}</span>
-                  <span className='points-recap-amount'>+{formatStars(item.amount)} ⭐</span>
-                </li>
-              ))}
-            </ul>
-            <button type='button' className='next-button' onClick={close}>Tubli, {childName}!</button>
-          </>
-        ) : summary.practicedYesterday ? (
-          <>
-            <span className='points-recap-emoji' aria-hidden>😐</span>
-            <h2 id='points-recap-title'>Eile tähti ei tulnud</h2>
-            <button type='button' className='next-button' onClick={close}>Lähme harjutama</button>
-          </>
-        ) : (
-          <>
-            <span className='points-recap-emoji' aria-hidden>😔</span>
-            <h2 id='points-recap-title'>Eile jäi harjutamata</h2>
-            <button type='button' className='next-button' onClick={close}>Lähme harjutama</button>
-          </>
-        )}
-      </div>
-    </div>
+    // Only celebrate an actual haul — the "no stars" and "did not practise"
+    // branches below stay quiet.
+    <Modal titleId='points-recap-title' onClose={close} className='points-recap' decoration={summary.hasEarnings ? <Celebration /> : null}>
+      {summary.hasEarnings ? (
+        <>
+          <span className='points-recap-emoji' aria-hidden>🎉</span>
+          <h2 id='points-recap-title'>Eile</h2>
+          <strong className='points-recap-total'>+{formatStars(summary.total)} ⭐</strong>
+          <ul className='points-recap-list'>
+            {summary.breakdown.map((item) => (
+              <li key={item.key} className='points-recap-row'>
+                <span className='points-recap-label'><span aria-hidden>{item.emoji}</span> {item.label}</span>
+                <span className='points-recap-amount'>+{formatStars(item.amount)} ⭐</span>
+              </li>
+            ))}
+          </ul>
+          <button type='button' className='next-button' onClick={close}>Tubli, {childName}!</button>
+        </>
+      ) : summary.practicedYesterday ? (
+        <>
+          <span className='points-recap-emoji' aria-hidden>😐</span>
+          <h2 id='points-recap-title'>Eile tähti ei tulnud</h2>
+          <button type='button' className='next-button' onClick={close}>Lähme harjutama</button>
+        </>
+      ) : (
+        <>
+          <span className='points-recap-emoji' aria-hidden>😔</span>
+          <h2 id='points-recap-title'>Eile jäi harjutamata</h2>
+          <button type='button' className='next-button' onClick={close}>Lähme harjutama</button>
+        </>
+      )}
+    </Modal>
   );
 }

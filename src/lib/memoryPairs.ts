@@ -2,6 +2,8 @@
 // attempts and history: it never touches the ledger, so it also needs no server.
 // The deck is dealt fresh on the client every time the page mounts.
 
+import { shuffleWithRng } from '@/lib/random';
+
 export const MEMORY_PAIR_COUNT = 6;
 export const MEMORY_CARD_COUNT = MEMORY_PAIR_COUNT * 2;
 
@@ -18,13 +20,8 @@ export type MemoryCard = {
   symbol: string;
 };
 
-function shuffle<T>(values: T[], random: () => number) {
-  const copy = [...values];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
+function shuffle<T>(values: readonly T[], random: () => number) {
+  return shuffleWithRng(random, values);
 }
 
 // Six random symbols, each twice, in random positions. `random` is injectable so

@@ -10,14 +10,9 @@
 // it could not practise exactly the letters a first-sound task is about.
 // Composed and decomposed forms of the same letter are still one (NFC).
 
-export function normalizeRemediationAnswer(value: unknown) {
-  return String(value ?? '')
-    .normalize('NFC')
-    .trim()
-    .toLocaleLowerCase('et')
-    .replace(/\s+/g, ' ')
-    .replace(',', '.');
-}
+import { normalizeRemediationAnswer } from '@/lib/shared/answerNormalize';
+
+export { normalizeRemediationAnswer };
 
 export function remediationAnswerMatches(answer: unknown, correct: unknown) {
   return normalizeRemediationAnswer(answer) === normalizeRemediationAnswer(correct);

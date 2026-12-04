@@ -11,6 +11,8 @@ import { createRunId } from '@/lib/offline/runnerSession';
 import { retryKeyFor, type RetryKey } from '@/lib/retryKey';
 import { getDashboardSnapshot } from '@/lib/offline/api';
 import { METRIC_PLACEHOLDER } from '@/lib/metricDisplay';
+import { Modal } from '@/app/components/Modal';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 // Buying, freezes and gifts spend the child's stars, so a peeking parent is
 // stopped before the request (the server refuses it as well).
@@ -60,11 +62,11 @@ type StoreData = {
 };
 
 function childName(learner: Learner) {
-  return learner === 'kiur' ? 'Kiur' : 'Kirsi';
+  return CHILD_PROFILES[learner].name;
 }
 
 function dashboardHref(learner: Learner) {
-  return learner === 'kiur' ? '/kiur' : '/kirsi';
+  return CHILD_PROFILES[learner].home;
 }
 
 export default function ChildStorePage({ learner }: { learner: Learner }) {
@@ -78,7 +80,7 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
   const [purchaseId, setPurchaseId] = useState('');
   const [success, setSuccess] = useState<{ title: string; price: number; balanceAfter: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const recipient: Learner = learner === 'kiur' ? 'kirsi' : 'kiur';
+  const recipient: Learner = CHILD_PROFILES[learner].sibling;
   const [giftAmount, setGiftAmount] = useState('1');
   const [confirmGift, setConfirmGift] = useState(false);
   const [giftSuccess, setGiftSuccess] = useState<{ amount: number; balanceAfter: number } | null>(null);
@@ -216,7 +218,7 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
 
   return (
     <main className='store-page'>
-      <section className='store-shell' data-accent={learner === 'kiur' ? 'blue' : 'pink'}>
+      <section className='store-shell' data-accent={CHILD_PROFILES[learner].accent}>
         {/* One row: back to the child, the title, the balance. */}
         <div className='store-top'>
           <Link className='practice-back-button store-back' href={dashboardHref(learner)}>← {childName(learner)}</Link>
@@ -296,57 +298,49 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
       </section>
 
       {confirmItem && (
-        <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='purchase-confirm-title'>
-          <div className='task-modal'>
-            <h2 id='purchase-confirm-title'>Kas ostad selle?</h2>
-            <p>{confirmItem.title}</p>
-            <span>Hind: {confirmItem.price} ⭐</span>
-            <span>Sul on praegu: {formatStars(balance)} ⭐</span>
-            <strong>Pärast ostu jääb: {formatStars(balance - confirmItem.price)} ⭐</strong>
-            <div className='task-modal-actions'>
-              <button type='button' className='filter-chip' autoFocus onClick={() => setConfirmItem(null)}>Ei</button>
-              <button type='button' disabled={!online || busy} onClick={buy}>Jah, ostan</button>
-            </div>
+        <Modal titleId='purchase-confirm-title' onClose={() => setConfirmItem(null)}>
+          <h2 id='purchase-confirm-title'>Kas ostad selle?</h2>
+          <p>{confirmItem.title}</p>
+          <span>Hind: {confirmItem.price} ⭐</span>
+          <span>Sul on praegu: {formatStars(balance)} ⭐</span>
+          <strong>Pärast ostu jääb: {formatStars(balance - confirmItem.price)} ⭐</strong>
+          <div className='task-modal-actions'>
+            <button type='button' className='filter-chip' autoFocus onClick={() => setConfirmItem(null)}>Ei</button>
+            <button type='button' disabled={!online || busy} onClick={buy}>Jah, ostan</button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {success && (
-        <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='purchase-success-title'>
-          <div className='task-modal'>
-            <h2 id='purchase-success-title'>Ost tehtud!</h2>
-            <p>Ostsid: {success.title}</p>
-            <span>Kulutasid: {success.price} ⭐</span>
-            <strong>Alles: {formatStars(success.balanceAfter)} ⭐</strong>
-            <button type='button' autoFocus onClick={() => setSuccess(null)}>Selge</button>
-          </div>
-        </div>
+        <Modal titleId='purchase-success-title' onClose={() => setSuccess(null)}>
+          <h2 id='purchase-success-title'>Ost tehtud!</h2>
+          <p>Ostsid: {success.title}</p>
+          <span>Kulutasid: {success.price} ⭐</span>
+          <strong>Alles: {formatStars(success.balanceAfter)} ⭐</strong>
+          <button type='button' autoFocus onClick={() => setSuccess(null)}>Selge</button>
+        </Modal>
       )}
 
       {confirmGift && (
-        <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='gift-confirm-title'>
-          <div className='task-modal'>
-            <h2 id='gift-confirm-title'>Kas kingid {recipientName}le?</h2>
-            <span>Kingitus: {giftValue} ⭐</span>
-            <span>Sul on praegu: {formatStars(balance)} ⭐</span>
-            <strong>Pärast kinkimist jääb: {formatStars(balance - giftValue)} ⭐</strong>
-            <div className='task-modal-actions'>
-              <button type='button' className='filter-chip' autoFocus onClick={() => setConfirmGift(false)}>Ei</button>
-              <button type='button' disabled={!online || giftBusy} onClick={sendGift}>Jah, kingin</button>
-            </div>
+        <Modal titleId='gift-confirm-title' onClose={() => setConfirmGift(false)}>
+          <h2 id='gift-confirm-title'>Kas kingid {recipientName}le?</h2>
+          <span>Kingitus: {giftValue} ⭐</span>
+          <span>Sul on praegu: {formatStars(balance)} ⭐</span>
+          <strong>Pärast kinkimist jääb: {formatStars(balance - giftValue)} ⭐</strong>
+          <div className='task-modal-actions'>
+            <button type='button' className='filter-chip' autoFocus onClick={() => setConfirmGift(false)}>Ei</button>
+            <button type='button' disabled={!online || giftBusy} onClick={sendGift}>Jah, kingin</button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {giftSuccess && (
-        <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='gift-success-title'>
-          <div className='task-modal'>
-            <h2 id='gift-success-title'>Kingitud! 🎁</h2>
-            <p>Kinkisid {recipientName}le {giftSuccess.amount} ⭐</p>
-            <strong>Sul on alles: {formatStars(giftSuccess.balanceAfter)} ⭐</strong>
-            <button type='button' autoFocus onClick={() => setGiftSuccess(null)}>Selge</button>
-          </div>
-        </div>
+        <Modal titleId='gift-success-title' onClose={() => setGiftSuccess(null)}>
+          <h2 id='gift-success-title'>Kingitud! 🎁</h2>
+          <p>Kinkisid {recipientName}le {giftSuccess.amount} ⭐</p>
+          <strong>Sul on alles: {formatStars(giftSuccess.balanceAfter)} ⭐</strong>
+          <button type='button' autoFocus onClick={() => setGiftSuccess(null)}>Selge</button>
+        </Modal>
       )}
     </main>
   );
