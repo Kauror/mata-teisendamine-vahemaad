@@ -1,5 +1,6 @@
 import { ACTIVE_ENGLISH_VOCABULARY, EnglishVocabularyWord } from '@/lib/englishVocabulary';
 import { shuffleWithSeed } from '@/lib/random';
+import { plainTextKey } from '@/lib/shared/answerNormalize';
 
 export type EnglishWordPack = { id: string; title: string; words: EnglishVocabularyWord[] };
 
@@ -24,7 +25,7 @@ export function shuffle<T>(arr: readonly T[], seed = Date.now()) {
 // a bracketed note is dropped, and a word is skipped when any alternative is
 // already on the board. English prompts are compared the same way.
 function normalizedSprintText(value: string, locale: 'et' | 'en') {
-  return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase(locale);
+  return plainTextKey(value, 'NFKC', locale);
 }
 
 export function sprintKeys(value: string, locale: 'et' | 'en') {

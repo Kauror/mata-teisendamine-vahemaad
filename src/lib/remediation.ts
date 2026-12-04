@@ -7,6 +7,7 @@ import { kiurTextProblemPoolV5 } from '@/lib/kiurTextProblems';
 import { isoToAppDate } from '@/lib/appDate';
 import { exerciseKeyForAttempt, getStudyReward } from '@/lib/learningPoints';
 import { insertServerAttempt, settleServerAttempt } from '@/lib/server/attempts/attemptRow';
+import { foldedMistakeKey, plainTextKey } from '@/lib/shared/answerNormalize';
 import { cleanScienceAnswer, getScienceTaskById } from '@/lib/loodusopetus/tasks';
 import { isChoiceTask, type ChoiceScienceTask } from '@/lib/loodusopetus/types';
 import {
@@ -127,14 +128,12 @@ type SessionItemRow = {
 // of mistakes already in the pool were built with it, and a changed key would
 // fork them instead of deduplicating. Answer comparison lives in the shared
 // module so the browser and the server agree; see remediationAnswerMatches.
-function normalize(value: unknown) {
-  return String(value ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
-}
+const normalize = foldedMistakeKey;
 
 // Option identity for building a choice list: case and spacing only. "\u00c4" and
 // "A" are different options, so a first-sound task keeps both on screen.
 function optionKey(value: unknown) {
-  return String(value ?? '').normalize('NFC').trim().toLocaleLowerCase('et').replace(/\s+/g, ' ');
+  return plainTextKey(value, 'NFC', 'et');
 }
 
 function unique(values: string[]) {

@@ -23,63 +23,22 @@
 // that matched the stored text before matches it still (isAnswerCorrect keeps
 // the old exact comparison as its first check).
 
+import { englishSpellingKey, normalizeEnglishAnswer } from '@/lib/shared/answerNormalize';
+
 export type AnswerTarget = {
   english: string;
   acceptedAnswers: readonly string[];
 };
 
-const APOSTROPHES = /[‘’‛ʼʹ´`′]/g;
-const TRAILING_SENTENCE_PUNCTUATION = /[.!?…]+$/u;
-
-// Invisible characters (soft hyphen, zero-width space/joiners, word joiner,
-// byte-order mark) never count as part of an answer on either side.
-const INVISIBLE = new RegExp(`[${[0x00ad, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff].map((code) => String.fromCharCode(code)).join('')}]`, 'gu');
-
+// The shared English answer normaliser and spelling key (shared/answerNormalize).
 export function normalizeAnswer(value: string): string {
-  return value
-    .normalize('NFC')
-    .replace(INVISIBLE, '')
-    .replace(APOSTROPHES, "'")
-    .replace(/\s+/gu, ' ')
-    .trim()
-    .replace(TRAILING_SENTENCE_PUNCTUATION, '')
-    .trim()
-    .toLocaleLowerCase('en');
+  return normalizeEnglishAnswer(value);
 }
-
-// Whole words only, so a longer word that merely starts the same way
-// ("literature") is never touched.
-const US_TO_UK: Readonly<Record<string, string>> = {
-  color: 'colour', colors: 'colours', colorful: 'colourful', colored: 'coloured',
-  favorite: 'favourite', favorites: 'favourites',
-  gray: 'grey',
-  center: 'centre', centers: 'centres',
-  theater: 'theatre', theaters: 'theatres',
-  neighbor: 'neighbour', neighbors: 'neighbours',
-  meter: 'metre', meters: 'metres',
-  kilometer: 'kilometre', kilometers: 'kilometres',
-  centimeter: 'centimetre', centimeters: 'centimetres',
-  millimeter: 'millimetre', millimeters: 'millimetres',
-  liter: 'litre', liters: 'litres',
-  harbor: 'harbour', flavor: 'flavour', humor: 'humour', honor: 'honour', behavior: 'behaviour',
-  pajamas: 'pyjamas', jewelry: 'jewellery', cozy: 'cosy',
-  airplane: 'aeroplane', airplanes: 'aeroplanes',
-  traveling: 'travelling', traveled: 'travelled', traveler: 'traveller', travelers: 'travellers',
-  catalog: 'catalogue',
-  mom: 'mum', moms: 'mums',
-  math: 'maths'
-};
 
 // The comparison key: the normalised answer with hyphens read as spaces and US
 // spellings read as UK ones.
 function comparisonKey(value: string): string {
-  return normalizeAnswer(value)
-    .replace(/\s*-\s*/gu, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim()
-    .split(' ')
-    .map((word) => US_TO_UK[word] ?? word)
-    .join(' ');
+  return englishSpellingKey(normalizeAnswer(value));
 }
 
 const MAX_FORMS = 64;
