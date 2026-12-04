@@ -19,6 +19,8 @@ const HISTORY_RETENTION_DAYS = 365;
 const HISTORY_RETENTION_ROWS = 2_000;
 const TASK_ACTION_RETENTION_DAYS = 90;
 const MAX_CLEANUP_DELETES_PER_APPLY = 100;
+const RETENTION_LAST_RUN_KEY = 'retentionLastRunAt';
+const RETENTION_INTERVAL_MS = 86_400_000;
 
 export class HistoryEpochRegressionError extends Error {
   constructor(readonly localEpoch: number, readonly serverEpoch: number) {
@@ -411,9 +413,44 @@ export async function applySyncEnvelope(input: SyncApplyInput): Promise<SyncAppl
       await tx.objectStore('bootstrap').put({ key: 'taskBootstrapComplete', value: true, updatedAt: input.serverTime });
     }
 
-    // Bounded retention cleanup keeps the transaction short on iPhone. Further
-    // old rows are removed by subsequent successful pages/cycles.
-    const historyCutoff = Date.now() - HISTORY_RETENTION_DAYS * 86_400_000;
+
+    const revisionRow = await meta.get(DATA_REVISION_KEY);
+    const currentRevision = Math.max(0, Number(revisionRow?.value) || 0);
+    const dataRevision = changed ? currentRevision + 1 : currentRevision;
+    if (changed) await meta.put({ key: DATA_REVISION_KEY, value: dataRevision });
+    await tx.done;
+    return { dataRevision, changed, missingCanonicalAttemptIds, confirmedAttempts };
+  });
+
+  if (result.changed) broadcastRevision(result.dataRevision);
+  // Retention is best effort and never fails a sync.
+  const pruned = await pruneLocalRetention().catch(() => null);
+  if (pruned?.deleted) return { ...result, changed: true, dataRevision: pruned.dataRevision };
+  return result;
+}
+
+export type RetentionResult = { ran: boolean; deleted: number; dataRevision: number };
+
+// Audit 4.12 P3: the retention cleanup used to run inside every sync apply's
+// 12-store write transaction and walk up to 2,000 history rows each time.
+// Now it runs at most once a day (a run that reaches the delete cap leaves the
+// day open, so the next sync continues), in its own transaction over only the
+// stores it prunes. Deletes stay bounded per run to keep the transaction short
+// on iPhone. Server tables are never pruned from here.
+export async function pruneLocalRetention(now = Date.now()): Promise<RetentionResult> {
+  const db = await offlineDb();
+  const lastRun = Number((await db.get('meta', RETENTION_LAST_RUN_KEY))?.value);
+  if (Number.isFinite(lastRun) && lastRun <= now && now - lastRun < RETENTION_INTERVAL_MS) {
+    return { ran: false, deleted: 0, dataRevision: 0 };
+  }
+  const result = await withStorageHealth(async (): Promise<RetentionResult> => {
+    const tx = db.transaction(['meta', 'history', 'taskActions', 'remediationActions'], 'readwrite');
+    const meta = tx.objectStore('meta');
+    const history = tx.objectStore('history');
+    const taskActions = tx.objectStore('taskActions');
+    const remediationActions = tx.objectStore('remediationActions');
+
+    const historyCutoff = now - HISTORY_RETENTION_DAYS * 86_400_000;
     let historyPosition = 0;
     let cleanupDeletes = 0;
     let historyCursor = await history.index('byCompletedAt').openCursor(null, 'prev');
@@ -427,7 +464,7 @@ export async function applySyncEnvelope(input: SyncApplyInput): Promise<SyncAppl
       historyCursor = await historyCursor.continue();
     }
 
-    const taskCutoff = new Date(Date.now() - TASK_ACTION_RETENTION_DAYS * 86_400_000).toISOString();
+    const taskCutoff = new Date(now - TASK_ACTION_RETENTION_DAYS * 86_400_000).toISOString();
     let taskCursor = await taskActions.index('byResolvedAt').openCursor(IDBKeyRange.upperBound(taskCutoff, true));
     while (taskCursor && cleanupDeletes < MAX_CLEANUP_DELETES_PER_APPLY) {
       if (isResolvedTaskStatus(taskCursor.value.status)) {
@@ -444,16 +481,15 @@ export async function applySyncEnvelope(input: SyncApplyInput): Promise<SyncAppl
       remediationCursor = await remediationCursor.continue();
     }
 
-    if (cleanupDeletes > 0) changed = true;
-
+    // Reaching the cap means more may be due: leave the day open.
+    if (cleanupDeletes < MAX_CLEANUP_DELETES_PER_APPLY) await meta.put({ key: RETENTION_LAST_RUN_KEY, value: now });
     const revisionRow = await meta.get(DATA_REVISION_KEY);
     const currentRevision = Math.max(0, Number(revisionRow?.value) || 0);
-    const dataRevision = changed ? currentRevision + 1 : currentRevision;
-    if (changed) await meta.put({ key: DATA_REVISION_KEY, value: dataRevision });
+    const dataRevision = cleanupDeletes > 0 ? currentRevision + 1 : currentRevision;
+    if (cleanupDeletes > 0) await meta.put({ key: DATA_REVISION_KEY, value: dataRevision });
     await tx.done;
-    return { dataRevision, changed, missingCanonicalAttemptIds, confirmedAttempts };
+    return { ran: true, deleted: cleanupDeletes, dataRevision };
   });
-
-  if (result.changed) broadcastRevision(result.dataRevision);
+  if (result.deleted > 0) broadcastRevision(result.dataRevision);
   return result;
 }
