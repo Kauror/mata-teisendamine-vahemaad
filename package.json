@@ -29,7 +29,8 @@
     "auth:hash": "tsx scripts/hash-secret.ts",
     "validate:science": "node scripts/validate-loodusopetus.mjs",
     "content:validate": "tsx scripts/validate-textbook-content.ts",
-    "rewards:approve-held": "tsx scripts/approve-held-rewards.ts"
+    "rewards:approve-held": "tsx scripts/approve-held-rewards.ts",
+    "timetable:sync": "tsx scripts/sync-school-timetable.ts"
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",

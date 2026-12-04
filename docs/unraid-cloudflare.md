@@ -33,6 +33,25 @@ container. Without it the app runs and simply shows no timetable; the app log
 says `School timetable unavailable`. To change the timetable later, replace the
 file; the app reads it again when its modification time changes.
 
+The lessons and bell times come from the school's public EduPage timetable
+(kristiine.edupage.org/timetable). The sync script fetches them and rewrites
+the file in place, keeping each day's clubs and "what to bring" as they are.
+Inside the running container (the image has no npm):
+
+```bash
+# The classes on EduPage, and the groups a class splits into (English, PE…)
+docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --list --kiur 4a --kirsi 1b
+# Show what would be written, then write it (the old file is kept as .bak)
+docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --kiur 4a --kirsi 1b --dry-run
+docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --kiur 4a --kirsi 1b
+```
+
+Where a class splits into groups with different subjects, the script stops and
+names the groups; add `--kiur-group "<name>"` or `--kirsi-group "<name>"`. A
+subject the app does not know yet stops it too, naming the subject. On a
+development machine the same is `npm run timetable:sync -- …`, with
+`--file data/school-timetable.json`.
+
 ## Credentials and exact origin
 
 Copy `.env.example` to `.env`. Generate separate family and parent hashes on a
