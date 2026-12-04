@@ -24,7 +24,7 @@ test('the Eluka demo opens each child pet page for the parent only', async ({ pa
   // neither is WebKit reporting a fetch the next navigation cancelled.
   page.on('pageerror', (error) => {
     if (/_next|webpack|ChunkLoadError|__nextjs/.test(error.message)) return;
-    if (isWebKitNavigationNoise(error.message, browserName)) return;
+    if (isWebKitNavigationNoise(error.message, browserName) || isWebKitNavigationNoise(error.stack ?? '', browserName)) return;
     errors.push(error.message);
   });
   await authenticateFamily(page);

@@ -497,7 +497,9 @@ test('the child course list never shows demo units', async ({ page }) => {
   test.setTimeout(90_000);
   await navigateStable(page, '/kiur/loodusopetus');
   await page.getByRole('link', { name: /Õpiku õppetükid/ }).click();
-  await expect(page).toHaveURL(/\/kiur\/loodusopetus\/opik$/);
+  // The router changes the URL only when the course page arrives, and its
+  // first compile under `next dev` can take longer than the default 10 s.
+  await expect(page).toHaveURL(/\/kiur\/loodusopetus\/opik$/, { timeout: 60_000 });
   await expect(page.locator('.tb-empty, .tb-unit-list').first()).toBeVisible();
   for (const text of ['Näidiskursus', 'Vesi ja selle olekud', 'Taime osad']) await expect(page.getByText(text)).toHaveCount(0);
   await expect(page.locator('[data-unit-id^="demo-"]')).toHaveCount(0);

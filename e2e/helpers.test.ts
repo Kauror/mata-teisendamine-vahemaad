@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeError, flakyAnnotations, flakySummary } from './flakyReport';
 import { arrivedAt } from './navigation';
+import { isWebKitNavigationNoise } from './test';
 
 const at = (url: string) => new URL(url, 'http://localhost');
 
@@ -49,5 +50,19 @@ describe('flaky test report', () => {
     expect(summary).toContain('2 flaky tests');
     expect(summary).toContain('| webkit | e2e/device-binding.spec.ts:25 a phone bound');
     expect(summary).toContain('pipe \\| in title');
+  });
+});
+
+describe('WebKit navigation noise', () => {
+  it('recognises a cancelled fetch in both spellings Playwright reports, in WebKit only', () => {
+    const full = 'Fetch API cannot load http://localhost:3000/api/offline/ping due to access control checks.';
+    const split = '/localhost:3000/api/offline/ping due to access control checks.';
+    expect(isWebKitNavigationNoise(full, 'webkit')).toBe(true);
+    expect(isWebKitNavigationNoise(split, 'webkit')).toBe(true);
+    expect(isWebKitNavigationNoise('/localhost:3000/?_rsc=_mjR7 due to access control checks.', 'webkit')).toBe(true);
+    expect(isWebKitNavigationNoise('', 'webkit')).toBe(true);
+    expect(isWebKitNavigationNoise(full, 'chromium')).toBe(false);
+    expect(isWebKitNavigationNoise('TypeError: undefined is not an object', 'webkit')).toBe(false);
+    expect(isWebKitNavigationNoise('Fetch API cannot load https://example.com/x due to access control checks.', 'webkit')).toBe(false);
   });
 });

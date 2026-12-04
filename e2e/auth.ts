@@ -25,9 +25,16 @@ export async function authenticateFamilyWithCatalogue(page: Page) {
 export async function authenticateFamily(page: Page) {
   await page.goto('/access');
   const input = page.getByLabel('Sisesta pere parool');
-  await input.click();
-  await input.pressSequentially('e2e-family-passphrase');
-  await expect(page.getByRole('button', { name: 'Sisene' })).toBeEnabled();
+  const enter = page.getByRole('button', { name: 'Sisene' });
+  // Server-rendered: typed before hydration, the text is in the field but not
+  // in React's state, so the button stays disabled (seen in WebKit, audit 4.12
+  // #34). Type again until the page has taken it.
+  await expect(async () => {
+    await input.fill('');
+    await input.click();
+    await input.pressSequentially('e2e-family-passphrase');
+    await expect(enter).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Sisene' }).click();
   await expect(page.getByRole('link', { name: 'Kiur', exact: true })).toBeVisible();
 }

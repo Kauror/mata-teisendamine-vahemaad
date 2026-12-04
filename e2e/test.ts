@@ -5,10 +5,16 @@ import { expect, test as base } from '@playwright/test';
 // blank pageerror during a successful navigation. Neither is the app's error.
 // Specs that keep their own pageerror list filter with this too (the Eluka demo
 // spec did not, and failed its first attempt in WebKit on almost every run).
+// Playwright splits WebKit's error text at its first colon, so error.message
+// can arrive as just "/localhost:3000/api/offline/ping due to access control
+// checks." (the part after "http:/"); error.stack keeps the whole sentence.
+// Both spellings are the same cancelled fetch.
+const WEBKIT_CANCELLED_FETCH = /^(?:Fetch API cannot load http:\/)?\/localhost:\d+\/\S* due to access control checks\./;
+
 export function isWebKitNavigationNoise(message: string, browserName: string) {
   if (browserName !== 'webkit') return false;
   if (message.trim().length === 0) return true;
-  return /^Fetch API cannot load http:\/\/localhost:\d+\/\S+ due to access control checks\./.test(message);
+  return WEBKIT_CANCELLED_FETCH.test(message.trim());
 }
 
 // The suite runs against `next dev`, which compiles each route the first time
