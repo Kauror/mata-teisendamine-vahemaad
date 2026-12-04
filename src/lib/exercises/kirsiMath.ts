@@ -1,6 +1,6 @@
 import { Category, GeneratedQuestion } from '@/lib/types';
 import { RNG, randomInt, seededRng, shuffleWithRng } from '@/lib/random';
-import { MATH_GENERATOR_VERSION, MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V5, isMathGeneratorAtLeast, type MathGeneratorVersion } from '@/lib/exercises/mathGeneratorVersion';
+import { MATH_GENERATOR_VERSION, MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V5, MATH_GENERATOR_VERSION_V6, isMathGeneratorAtLeast, type MathGeneratorVersion } from '@/lib/exercises/mathGeneratorVersion';
 
 type KirsiCategory = 'Loendamine' | 'Arvutamine 10 piires' | 'Arvutamine 20 piires' | 'Suurem või väiksem kuni 100' | 'Segaülesanded' | 'Kellaaeg';
 
@@ -49,8 +49,18 @@ function countingChoicesV5(rng: RNG, correct: number) {
   return shuffle(rng, [low, low + 1, low + 2]);
 }
 
+// v6 (audit 2026-12-04 #6): v5's three neighbours always made the right count
+// the middle value. v6 takes three consecutive numbers with the right one the
+// smallest, the middle or the largest, uniformly where 1..20 allows it.
+function countingChoicesV6(rng: RNG, correct: number) {
+  const lows = [correct - 2, correct - 1, correct].filter((low) => low >= 1 && low + 2 <= 20);
+  const low = lows[rInt(rng, 0, lows.length - 1)];
+  return shuffle(rng, [low, low + 1, low + 2]);
+}
+
 function countingSession(count: number, seed: number, generatorVersion: MathGeneratorVersion): GeneratedQuestion[] {
   const v5 = isMathGeneratorAtLeast(generatorVersion, MATH_GENERATOR_VERSION_V5);
+  const v6 = isMathGeneratorAtLeast(generatorVersion, MATH_GENERATOR_VERSION_V6);
   const rng = seededRng(seed);
   const bank = COUNTING_BANK.flatMap((item) => item.counts.map((itemCount) => ({
     id: `${item.objectLabel}-${itemCount}`,
@@ -60,7 +70,7 @@ function countingSession(count: number, seed: number, generatorVersion: MathGene
   })));
 
   return shuffle(rng, bank).slice(0, count).map((item, index) => {
-    const choices = v5 ? countingChoicesV5(rng, item.count) : countingChoices(rng, item.count);
+    const choices = v6 ? countingChoicesV6(rng, item.count) : v5 ? countingChoicesV5(rng, item.count) : countingChoices(rng, item.count);
     return {
       id: `counting-${item.id}-${index}`,
       type: 'counting',
@@ -262,9 +272,14 @@ export function generateKirsiSession(mode: KirsiCategory, count: number, seed: n
   const v5 = isMathGeneratorAtLeast(generatorVersion, MATH_GENERATOR_VERSION_V5);
   if (mode === 'Kellaaeg') return clockSession(count, seed, generatorVersion);
   const rng = seededRng(seed);
-  const types = mode === 'Segaülesanded'
-    ? (count <= 3 ? shuffle(rng, ['Arvutamine 10 piires', 'Arvutamine 20 piires', 'Suurem või väiksem kuni 100']).slice(0, count)
-      : Array.from({ length: count }, (_, i) => ['Arvutamine 10 piires', 'Arvutamine 20 piires', 'Suurem või väiksem kuni 100'][i % 3]).map((t) => t as KirsiCategory))
+  const mixed = ['Arvutamine 10 piires', 'Arvutamine 20 piires', 'Suurem või väiksem kuni 100'] as const;
+  // v1-v5 ran a long mixed session always in the order 10, 20, compare, 10, ...;
+  // v6 shuffles the same mix with the session's seed.
+  const types: readonly KirsiCategory[] = mode === 'Segaülesanded'
+    ? (count <= 3 ? shuffle(rng, [...mixed]).slice(0, count)
+      : isMathGeneratorAtLeast(generatorVersion, MATH_GENERATOR_VERSION_V6)
+        ? shuffle(rng, Array.from({ length: count }, (_, i) => mixed[i % 3]))
+        : Array.from({ length: count }, (_, i) => mixed[i % 3]))
     : Array.from({ length: count }, () => mode);
 
   const out: GeneratedQuestion[] = [];

@@ -100,6 +100,16 @@ function oracle(q: GeneratedQuestion): Verdict | null {
     expectKey(p, q, a / b);
     return p;
   }
+  // v6 «Jaga sama arvuga»: the known division, then another by the same divisor.
+  if ((m = /^(\d+) : (\d+) = (\d+)\. Mitu on (\d+) : \2\?$/.exec(t))) {
+    const [a, b, known, c] = m.slice(1).map(Number);
+    if (a / b !== known) p.push('the known division is wrong');
+    if (a === c) p.push('asks the division it shows');
+    if (c % b) p.push('not divisible');
+    if (a < 10 || a > 99 || c < 10 || c > 99 || b < 2 || b > 9) p.push('out of level');
+    expectKey(p, q, c / b);
+    return p;
+  }
   if ((m = /^(\d+) : (\d+) = \((\d+) : \2\) \+ \((\d+) : \2\)\. Arvuta jagatis\.$/.exec(t))) {
     const [a, d, x, y] = m.slice(1).map(Number);
     if (x + y !== a || x % d || y % d) p.push('split is not a split into multiples');
