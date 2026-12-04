@@ -1,7 +1,7 @@
 # The one Node image every stage builds from, pinned by tag and digest. It is a
 # literal FROM (not an ARG) so Dependabot's docker updater can read and bump it
 # (.github/dependabot.yml); a Node major still moves by hand.
-FROM node:22.23.1-alpine3.23@sha256:8516dce0483394d5708d4b2ee6cacb79fb1d617ea4e2787c2120bcca92ce372e AS base
+FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475 AS base
 
 FROM base AS deps
 WORKDIR /app
