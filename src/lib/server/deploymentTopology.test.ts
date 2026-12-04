@@ -18,7 +18,10 @@ describe('Unraid and Cloudflare deployment topology', () => {
   it('keeps the runtime non-root, read-only, and production-dependency-only', () => {
     const dockerfile = read('Dockerfile');
     const compose = read('docker-compose.yml');
-    expect(dockerfile).toContain('node:22.23.1-alpine3.23');
+    // Node 22 Alpine, pinned by tag and digest in one literal FROM that
+    // Dependabot can bump (the exact patch version moves with its PRs).
+    expect(dockerfile).toMatch(/^FROM node:22\.[0-9.]+-alpine[0-9.]+@sha256:[0-9a-f]{64} AS base$/m);
+    expect(dockerfile.match(/^FROM /gm)).toHaveLength(dockerfile.match(/^FROM base AS /gm)!.length + 1);
     expect(dockerfile).toContain('npm ci --omit=dev');
     expect(dockerfile).toContain('rm -rf /usr/local/lib/node_modules/npm');
     expect(dockerfile).toContain('USER node');
@@ -39,7 +42,7 @@ describe('Unraid and Cloudflare deployment topology', () => {
     expect(deployment).toContain('docker compose up -d --no-deps --force-recreate app');
     expect(deployment).not.toMatch(/docker compose run[^\n]*npm /);
     expect(deployment).not.toMatch(/--profile tunnel up -d --force-recreate/);
-    expect(deployment).toContain(read('Dockerfile').match(/node:(22\.[0-9.]+-alpine[0-9.]+)/)![1]);
+    expect(deployment).toContain(`node:${read('Dockerfile').match(/^FROM node:(\d+)\./m)![1]}`);
   });
 
   it('forwards graceful-stop signals to Next.js', () => {

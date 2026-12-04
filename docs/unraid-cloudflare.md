@@ -67,8 +67,10 @@ forwarded to Next.js for bounded shutdown. The app container is
 start is retried at most about once a minute and cannot fill the disk (see
 "Recovery" below).
 
-The runtime is the digest-pinned `node:22.23.1-alpine3.23` image from the
-`Dockerfile`, and cloudflared is pinned to `2026.7.0` by digest. The production
+The runtime is the digest-pinned `node:22` Alpine image named in the first
+`FROM` of the `Dockerfile`, and cloudflared is pinned by tag and digest in
+`docker-compose.yml`. Dependabot proposes updates to both weekly
+(`.github/dependabot.yml`); a release takes them like any other change. The production
 image has **no npm**: run scripts with
 `docker compose run --rm --no-deps app ./node_modules/.bin/tsx scripts/<name>.ts`.
 The root filesystem is read-only, so ad-hoc code is fed through

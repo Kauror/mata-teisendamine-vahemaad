@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './test';
+import { expect, isWebKitNavigationNoise, test, type Page } from './test';
 import { authenticateFamily } from './auth';
 import { navigateStable } from './navigation';
 
@@ -18,10 +18,15 @@ async function signInAsParent(page: Page) {
   await expect(page.getByRole('heading', { name: 'Seaded' })).toBeVisible();
 }
 
-test('the Eluka demo opens each child pet page for the parent only', async ({ page }) => {
+test('the Eluka demo opens each child pet page for the parent only', async ({ page, browserName }) => {
   const errors: string[] = [];
-  // Dev-server reload noise (hot-update, chunk loads) is not the demo's.
-  page.on('pageerror', (error) => { if (!/_next|webpack|ChunkLoadError|__nextjs/.test(error.message)) errors.push(error.message); });
+  // Dev-server reload noise (hot-update, chunk loads) is not the demo's, and
+  // neither is WebKit reporting a fetch the next navigation cancelled.
+  page.on('pageerror', (error) => {
+    if (/_next|webpack|ChunkLoadError|__nextjs/.test(error.message)) return;
+    if (isWebKitNavigationNoise(error.message, browserName) || isWebKitNavigationNoise(error.stack ?? '', browserName)) return;
+    errors.push(error.message);
+  });
   await authenticateFamily(page);
 
   // Without a parent session the pages only point to the parent area.

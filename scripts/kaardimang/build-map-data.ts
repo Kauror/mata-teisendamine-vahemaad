@@ -17,7 +17,6 @@ import path from 'node:path';
 import {
   geoArea,
   geoAzimuthalEqualArea,
-  geoBounds,
   geoCentroid,
   geoContains,
   geoDistance,

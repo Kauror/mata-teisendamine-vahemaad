@@ -11,6 +11,11 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Next.js sends anonymous usage telemetry from `next build` / `next dev` unless
+# told not to; nothing in CI should phone home.
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
 jobs:
   security:
     name: Production dependency, secret and configuration gates
@@ -57,20 +62,31 @@ jobs:
   # own dev server and its own empty database, exactly as the single job did.
   # Playwright shards by test count, not duration, so the one long test --
   # the @real-units smoke over every ready unit of the real course, which
-  # grows with each unit -- gets runner 3 of its own; runners 1 and 2 split
-  # everything else (the demo walkthrough included) between them.
+  # grows with each unit -- gets the last runner of its own; the others split
+  # everything else (the demo walkthrough included) between them. WebKit runs
+  # the same tests about twice as slowly as Chromium, so it gets three runners
+  # for the rest where Chromium gets two: with two each, the WebKit runners took
+  # about twice as long as Chromium's (audit 4.12 #34).
   # Every job is pinned to ubuntu-24.04, not ubuntu-latest: when GitHub moved
   # ubuntu-latest to 26.04 (Nov 2026), Playwright's WebKit build stopped launching
   # (libicudata.so.74 missing) and every WebKit shard failed on unchanged code.
   # Move to a newer image deliberately, together with a Playwright upgrade.
   e2e:
-    name: Browser E2E (${{ matrix.project }} ${{ matrix.shard }}/3)
+    name: Browser E2E (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.runners }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, webkit]
-        shard: [1, 2, 3]
+        # `runners` per browser: the last one is the @real-units runner, the
+        # ones before it shard the rest.
+        include:
+          - { project: chromium, shard: 1, runners: 3 }
+          - { project: chromium, shard: 2, runners: 3 }
+          - { project: chromium, shard: 3, runners: 3 }
+          - { project: webkit, shard: 1, runners: 4 }
+          - { project: webkit, shard: 2, runners: 4 }
+          - { project: webkit, shard: 3, runners: 4 }
+          - { project: webkit, shard: 4, runners: 4 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -93,12 +109,17 @@ jobs:
       - name: Install the system libraries for the cached browser
         if: steps.browser-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps ${{ matrix.project }}
+      # A test that passes only on its retry is reported as a warning annotation
+      # and in this job's summary (e2e/flaky-reporter.ts), not hidden by the
+      # green result.
       - name: Run the browser tests
+        env:
+          E2E_SHARD_LABEL: ${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.runners }}
         run: |
-          if [ "${{ matrix.shard }}" = 3 ]; then
+          if [ "${{ matrix.shard }}" = "${{ matrix.runners }}" ]; then
             npm run test:e2e -- --project=${{ matrix.project }} --grep @real-units
           else
-            npm run test:e2e -- --project=${{ matrix.project }} --grep-invert @real-units --shard=${{ matrix.shard }}/2
+            npm run test:e2e -- --project=${{ matrix.project }} --grep-invert @real-units --shard=${{ matrix.shard }}/$(( ${{ matrix.runners }} - 1 ))
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
@@ -182,8 +203,30 @@ jobs:
         # .git is excluded from the build context, so the calendar version is
         # computed on the runner and handed to the image as a build arg.
         run: APP_VERSION=$(npm run --silent version:print) docker compose build
+      # The vulnerability database download is rate limited (429 Too Many
+      # Requests from mirror.gcr.io turned whole runs red, audit 4.12). Trivy
+      # tries the listed repositories in order, so GitHub's own registry is the
+      # fallback; if the scan still fails, it runs once more after a pause. A
+      # real finding fails both attempts, so the gate is not weakened.
       - name: Fail on fixable high/critical production image vulnerabilities
+        id: image-scan
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2
+        with:
+          image-ref: pikkuste-harjutaja:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Pause before the second scan attempt
+        if: steps.image-scan.outcome == 'failure'
+        run: sleep 60
+      - name: Fail on fixable high/critical production image vulnerabilities (second attempt)
+        if: steps.image-scan.outcome == 'failure'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2
         with:
           image-ref: pikkuste-harjutaja:local
           severity: HIGH,CRITICAL
@@ -260,7 +303,9 @@ jobs:
           echo "published host ports: $COUNT"
           test "$COUNT" = "0" || { echo "the app must not publish a host port; traffic belongs on the edge network only"; exit 1; }
       - name: Tunnel-style probe reaches the app only over the named network
-        run: docker run --rm --network pikkuste-harjutaja-edge node:22.23.1-alpine3.23@sha256:8516dce0483394d5708d4b2ee6cacb79fb1d617ea4e2787c2120bcca92ce372e node -e "fetch('http://pikkuste-harjutaja:3000/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        # The probe runs the app image's own node, so no second Node pin has to
+        # follow the Dockerfile's.
+        run: docker run --rm --network pikkuste-harjutaja-edge --entrypoint node pikkuste-harjutaja:local -e "fetch('http://pikkuste-harjutaja:3000/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       - name: Mounted data survives container replacement
         run: |
           docker compose exec -T app node -e "require('fs').writeFileSync('/data/container-replacement-probe','persisted')"
