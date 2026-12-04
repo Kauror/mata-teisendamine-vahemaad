@@ -2,7 +2,7 @@
 
 import type { ClientQuestion, ObjectiveRef } from '@/lib/textbook/api';
 import type { AnswerResponse } from '@/lib/textbook/types';
-import { DiagramView } from '@/app/components/textbook/diagrams';
+import { DiagramView, useDiagramData } from '@/app/components/textbook/diagrams';
 import { describeResponse } from '@/app/components/textbook/responses';
 
 // What the child sees after answering in practice (and in the test review
@@ -20,6 +20,8 @@ export function AnswerFeedback({ question, response, correct, correctResponse, e
   compact?: boolean;
 }) {
   const view = question.answer;
+  // The region names come from the diagram's unit data, loaded with the unit (audit 4.12 #29).
+  useDiagramData(view.type === 'diagram_hotspot' ? view.diagramId : null);
   const correctLines = describeResponse(view, correctResponse);
   const ownLines = describeResponse(view, response);
   return (
