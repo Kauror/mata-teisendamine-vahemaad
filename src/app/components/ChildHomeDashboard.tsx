@@ -4,7 +4,8 @@ import DailyTasksPanel from '@/app/components/DailyTasksPanel';
 import NoticeBoard from '@/app/components/NoticeBoard';
 import YesterdayPointsPopup from '@/app/components/YesterdayPointsPopup';
 import ChildAvatarEasterEgg from '@/app/components/ChildAvatarEasterEgg';
-import ChildExerciseGrid from '@/app/components/ChildExerciseGrid';
+import TodayExerciseGrid from '@/app/components/TodayExerciseGrid';
+import ReservedHeight from '@/app/components/ReservedHeight';
 import ChildTimetableSection from '@/app/components/ChildTimetableSection';
 import SchoolAgenda from '@/app/components/SchoolAgenda';
 import KaardimangTile from '@/app/components/kaardimang/KaardimangTile';
@@ -12,6 +13,8 @@ import { KAARDIMANG_CHILD_ENABLED, KAARDIMANG_PAGES } from '@/lib/kaardimang/api
 import { ChildExerciseCard } from '@/lib/childExerciseCards';
 import { CHILD_PAGE_DATA_PRELOAD, childPageDataPreloads } from '@/lib/childPageData';
 import { getYesterdayPointsSummary } from '@/lib/dailyPointsSummary';
+import { todayDateString } from '@/lib/appDate';
+import { reserveStorageKey } from '@/lib/reservedHeight';
 import { Learner } from '@/lib/tasks';
 
 type ChildProfile = {
@@ -35,7 +38,11 @@ export default function ChildHomeDashboard({
   loodusopetusHref?: string;
   completedExerciseCounts?: Record<string, number>;
 }) {
-  const yesterdayPoints = getYesterdayPointsSummary(child.learner);
+  // The day the counts and the recap below are about. The service worker keeps
+  // this document as the offline shell, so the client checks them against its
+  // own today before showing them (audit 4.12 #16).
+  const renderedOn = todayDateString();
+  const yesterdayPoints = getYesterdayPointsSummary(child.learner, renderedOn);
   // Start the panel's and the notice board's reads while the JavaScript is
   // still loading; they pick the responses up after hydration. No data goes
   // into the (offline-cached) HTML — see childPageData.ts.
@@ -47,18 +54,24 @@ export default function ChildHomeDashboard({
       <section className='child-home-shell' data-accent={child.learner === 'kiur' ? 'blue' : 'pink'}>
         <Link className='child-home-back' href='/'>← Tagasi</Link>
 
-        {/* Identity, points, shop/history and achievements are one card now, and
-            the panel owns three of the four — so the header goes in as a slot
-            rather than sitting above as its own block. */}
-        <DailyTasksPanel
-          learner={child.learner}
-          identity={<ChildAvatarEasterEgg learner={child.learner} name={child.name} avatar={child.avatar} />}
-          afterIdentity={<ChildTimetableSection learner={child.learner} />}
-        />
+        {/* Everything above the grid arrives after the document; the space it
+            took last time is held from the first paint, so the grid does not
+            move under a finger (audit 4.12 #19). */}
+        <ReservedHeight storageKey={reserveStorageKey(child.learner)}>
+          {/* Identity, points, shop/history and achievements are one card now, and
+              the panel owns three of the four — so the header goes in as a slot
+              rather than sitting above as its own block. */}
+          <DailyTasksPanel
+            learner={child.learner}
+            identity={<ChildAvatarEasterEgg learner={child.learner} name={child.name} avatar={child.avatar} />}
+            afterIdentity={<ChildTimetableSection learner={child.learner} />}
+          />
 
-        <SchoolAgenda learner={child.learner} />
+          <SchoolAgenda learner={child.learner} />
+        </ReservedHeight>
 
-        <ChildExerciseGrid
+        <TodayExerciseGrid
+          renderedOn={renderedOn}
           learner={child.learner}
           initialExercises={exercises}
           remediationHref={remediationHref}

@@ -458,6 +458,8 @@ a.child-status:focus-visible{outline:3px solid var(--focus-ring);outline-offset:
 
 .child-home-page{max-width:940px}
 .child-home-shell{background:rgba(255,255,255,.96);border-radius:26px;padding:18px;display:grid;gap:16px;border:var(--card-border);box-shadow:var(--card-shadow)}
+/* The blocks above the exercise grid, wrapped to hold their remembered height (ReservedHeight.tsx). Same gaps as the shell; start-aligned so the inner box measures its own content, not the reservation. */
+.child-home-reserve,.child-home-reserve-content{display:grid;gap:inherit;align-content:start;min-width:0}
 .child-home-back{width:fit-content;display:inline-flex;align-items:center;min-height:44px;color:#4b5f99;text-decoration:underline;font-weight:850}
 /* Parent review mode: one slim bar pinned to the top of every child-facing
    page while a parent is signed in on this browser (PeekModeBanner, root
