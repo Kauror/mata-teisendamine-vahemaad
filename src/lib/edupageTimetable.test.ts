@@ -21,7 +21,7 @@ const answer = {
           { id: '3', period: '3', starttime: '09:50', endtime: '10:35' },
           { id: '4', period: '4', starttime: '10:50', endtime: '11:35' }
         ] },
-        { id: 'classes', data_rows: [{ id: 'c1', name: '1b', short: '1b' }, { id: 'c4', name: '4a', short: '4a' }] },
+        { id: 'classes', data_rows: [{ id: 'c1', name: '1b', short: '1b' }, { id: 'c4', name: '4c', short: '4c' }] },
         { id: 'groups', data_rows: [
           { id: 'g4all', classid: 'c4', name: 'Terve klass', entireclass: true },
           { id: 'g4p', classid: 'c4', name: 'Poisid', entireclass: false },
@@ -56,8 +56,8 @@ const tables = edupageTables(answer);
 describe('the EduPage timetable', () => {
   it('reads bells in order with zero-padded times', () => {
     expect(edupageBells(tables)).toEqual([['08:00', '08:45'], ['08:55', '09:40'], ['09:50', '10:35'], ['10:50', '11:35']]);
-    expect(classNames(tables)).toEqual(['1b', '4a']);
-    expect(groupNames(tables, '4A')).toEqual(['Poisid', 'Tüdrukud']);
+    expect(classNames(tables)).toEqual(['1b', '4c']);
+    expect(groupNames(tables, '4C')).toEqual(['Poisid', 'Tüdrukud']);
   });
 
   it('maps EduPage subject names onto the app subjects', () => {
@@ -71,11 +71,11 @@ describe('the EduPage timetable', () => {
   });
 
   it('asks for groups where the class splits, and follows the chosen group', () => {
-    expect(() => classWeek(tables, '4a')).toThrow(/Tuesday lesson 1 splits.*Poisid, Tüdrukud/);
-    expect(classWeek(tables, '4a', ['Poisid']).days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
-    expect(classWeek(tables, '4a', ['tüdrukud']).days[1]).toEqual(['Kehaline kasvatus', 'Inimeseõpetus']);
-    expect(() => classWeek(tables, '4a', ['Rühm 3'])).toThrow(/no group/);
-    expect(() => classWeek(tables, '9z')).toThrow(/Classes: 1b, 4a/);
+    expect(() => classWeek(tables, '4c')).toThrow(/Tuesday lesson 1 splits.*Poisid, Tüdrukud/);
+    expect(classWeek(tables, '4c', ['Poisid']).days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
+    expect(classWeek(tables, '4c', ['tüdrukud']).days[1]).toEqual(['Kehaline kasvatus', 'Inimeseõpetus']);
+    expect(() => classWeek(tables, '4c', ['Rühm 3'])).toThrow(/no group/);
+    expect(() => classWeek(tables, '9z')).toThrow(/Classes: 1b, 4c/);
   });
 
   it('merges into the timetable file and keeps clubs and what to bring', () => {

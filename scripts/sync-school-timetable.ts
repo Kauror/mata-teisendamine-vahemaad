@@ -1,28 +1,33 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import {
-  classNames,
-  edupageTables,
-  groupNames,
-  mergeIntoTimetableFile,
-  type ChildSource,
-  type EdupageTables
-} from '../src/lib/edupageTimetable';
-import { parseSchoolTimetable } from '../src/lib/schoolTimetable';
+import fs from 'node:fs';
+import { classNames, edupageTables, groupNames, type EdupageTables } from '../src/lib/edupageTimetable';
 import { schoolTimetableFile } from '../src/lib/server/schoolTimetableFile';
+import {
+  applyEdupageTimetable,
+  currentTimetableNumber,
+  fetchEdupageTables,
+  readSyncState,
+  timetableSyncStateFile,
+  writeSyncState,
+  type SyncSources
+} from '../src/lib/server/timetableSync';
+import { afterCheck } from '../src/lib/timetableSyncSchedule';
+import { todayDateString } from '../src/lib/appDate';
 
 // Pulls the children's lessons and the bell times from the school's public
 // EduPage timetable into school-timetable.json. Clubs and "what to bring"
 // stay as they are in the file. Run it where the file lives (the server).
 //
-//   npm run timetable:sync -- --list                    classes on EduPage
-//   npm run timetable:sync -- --list --kiur 4a          and that class's groups
-//   npm run timetable:sync -- --kiur 4a --kirsi 1b --dry-run
-//   npm run timetable:sync -- --kiur 4a --kiur-group "Poisid" --kirsi 1b
+//   tsx scripts/sync-school-timetable.ts --list                classes on EduPage
+//   tsx scripts/sync-school-timetable.ts --list --kiur 4c      and that class's groups
+//   tsx scripts/sync-school-timetable.ts --kiur 4c --kirsi 1b --dry-run
+//   tsx scripts/sync-school-timetable.ts --kiur 4c --kiur-group "Poisid" --kirsi 1b
 //
 // The file is SCHOOL_TIMETABLE_FILE (as for the app), or --file. The old file
 // is kept next to it as .bak. The running app picks the new file up by itself.
+// A real (not dry) run also remembers the classes in school-timetable.sync.json,
+// which turns on the server's automatic checks (lib/server/timetableSync.ts).
 
 const { values } = parseArgs({
   options: {
@@ -39,61 +44,22 @@ const { values } = parseArgs({
   }
 });
 
-async function call(func: string, script: string, args: unknown[]) {
-  const school = values.school!;
-  if (!/^[a-z0-9-]+$/.test(school)) throw new Error('--school: expected the EduPage subdomain, e.g. kristiine.');
-  const response = await fetch(`https://${school}.edupage.org/timetable/server/${script}?__func=${func}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json; charset=UTF-8', Referer: `https://${school}.edupage.org/timetable/` },
-    body: JSON.stringify({ __args: args, __gsh: '00000000' })
-  });
-  if (!response.ok) throw new Error(`EduPage ${func}: HTTP ${response.status}.`);
-  return response.json() as Promise<unknown>;
-}
-
-type ViewerTimetable = { tt_num?: unknown; text?: unknown; datefrom?: unknown; hidden?: unknown };
-
-// The timetable in force today: the newest published one that has started.
-async function currentTimetableNumber(): Promise<string> {
-  if (values.timetable) return values.timetable;
-  const now = new Date();
-  const schoolYear = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
-  const answer = await call('getTTViewerData', 'ttviewer.js', [null, schoolYear]) as {
-    r?: { regular?: { timetables?: ViewerTimetable[]; default_num?: unknown } };
-  };
-  const regular = answer.r?.regular;
-  const today = now.toISOString().slice(0, 10);
-  const published = (regular?.timetables ?? [])
-    .filter((tt) => tt.hidden !== true && tt.tt_num !== undefined)
-    .filter((tt) => typeof tt.datefrom !== 'string' || tt.datefrom <= today)
-    .sort((a, b) => String(a.datefrom ?? '').localeCompare(String(b.datefrom ?? '')));
-  const chosen = published.at(-1);
-  const number = chosen?.tt_num ?? regular?.default_num;
-  if (number === undefined || number === null) throw new Error(`EduPage lists no timetable for ${schoolYear}/${schoolYear + 1}.`);
-  console.log(`EduPage timetable ${String(number)}${chosen?.text ? ` (${String(chosen.text)})` : ''}.`);
-  return String(number);
-}
-
 async function loadTables(): Promise<EdupageTables> {
   if (values['from-json']) return edupageTables(JSON.parse(fs.readFileSync(values['from-json'], 'utf8')));
-  return edupageTables(await call('regularttGetData', 'regulartt.js', [null, await currentTimetableNumber()]));
+  const school = values.school!;
+  if (values.timetable) return fetchEdupageTables(school, values.timetable);
+  const current = await currentTimetableNumber(school);
+  console.log(`EduPage timetable ${current.number}${current.label ? ` (${current.label})` : ''}.`);
+  return fetchEdupageTables(school, current.number);
 }
 
-function readExisting(file: string): unknown {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
-    throw error;
-  }
-}
-
-function describe(json: ReturnType<typeof mergeIntoTimetableFile>) {
+function describe(children: Record<string, { className?: unknown; days?: unknown }>) {
   const weekdays = ['E', 'T', 'K', 'N', 'R'];
   for (const learner of ['kiur', 'kirsi'] as const) {
-    const child = json.children[learner] as { className?: string; days?: Array<{ lessons: Array<string | null> }> };
-    console.log(`\n${learner} ${child.className ?? ''}`);
-    (child.days ?? []).forEach((day, index) => console.log(`  ${weekdays[index]}: ${day.lessons.map((name) => name ?? '–').join(', ')}`));
+    const child = children[learner] ?? {};
+    console.log(`\n${learner} ${String(child.className ?? '')}`);
+    const days = Array.isArray(child.days) ? (child.days as Array<{ lessons: Array<string | null> }>) : [];
+    days.forEach((day, index) => console.log(`  ${weekdays[index]}: ${day.lessons.map((name) => name ?? '–').join(', ')}`));
   }
 }
 
@@ -107,24 +73,25 @@ async function main() {
     }
     return;
   }
-  const sources: Partial<Record<'kiur' | 'kirsi', ChildSource>> = {};
+  const sources: SyncSources = {};
   if (values.kiur) sources.kiur = { className: values.kiur, groups: values['kiur-group'] };
   if (values.kirsi) sources.kirsi = { className: values.kirsi, groups: values['kirsi-group'] };
-  if (!sources.kiur && !sources.kirsi) throw new Error('Name a class: --kiur 4a and/or --kirsi 1b (see --list).');
+  if (!sources.kiur && !sources.kirsi) throw new Error('Name a class: --kiur 4c and/or --kirsi 1b (see --list).');
 
   const file = values.file ? path.resolve(values.file) : schoolTimetableFile();
-  const json = mergeIntoTimetableFile(readExisting(file), tables, sources);
-  parseSchoolTimetable(json); // The app must be able to read what we write.
-  describe(json);
+  const result = applyEdupageTimetable(tables, sources, { file, dryRun: values['dry-run'] });
+  describe(result.json.children);
   if (values['dry-run']) {
     console.log(`\nDry run: ${file} not changed.`);
     return;
   }
-  if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.bak`);
-  const temp = `${file}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(json, null, 2)}\n`);
-  fs.renameSync(temp, file);
-  console.log(`\nWrote ${file}.`);
+  console.log(result.changed ? `\nWrote ${file}.` : `\n${file} already matches EduPage.`);
+  if (values['from-json']) return;
+  const stateFile = timetableSyncStateFile(file);
+  const state = readSyncState(stateFile);
+  const children = { ...(state.children ?? {}), ...sources };
+  writeSyncState({ ...afterCheck(state, todayDateString(), new Date(), result.hash), school: values.school, children }, stateFile);
+  console.log(`Automatic checks on for ${Object.entries(children).map(([learner, source]) => `${learner} ${source.className}`).join(', ')} (${stateFile}).`);
 }
 
 main().catch((error: unknown) => {

@@ -6,6 +6,7 @@ import { assertProductionAuthConfigured } from '../src/lib/appAccess';
 import { assertOfflineProtocolConsistent } from '../src/lib/offline/protocol';
 import { assertProductionParentAuthReady } from '../src/lib/server/auth/parentStartup';
 import { maxOfflineAttemptAgeDays } from '../src/lib/offline/server/attemptTiming';
+import { startTimetableSyncLoop } from '../src/lib/server/timetableSync';
 
 // tsx transforms this script as CommonJS, so top-level await is unavailable; the
 // verified startup sequence runs inside an async main() instead.
@@ -47,6 +48,9 @@ async function main() {
     if (signal) process.kill(process.pid, signal);
     process.exit(code ?? 1);
   });
+
+  // Re-reads the school timetable from EduPage around the school holidays.
+  startTimetableSyncLoop();
 
   child.once('error', (error) => {
     console.error(error);
