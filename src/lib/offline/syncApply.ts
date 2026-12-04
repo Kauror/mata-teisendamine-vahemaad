@@ -1,6 +1,7 @@
 import { offlineDb, withStorageHealth } from '@/lib/offline/db';
 import type { LocalAttempt, LocalRemediationAction, LocalTaskAction, PreparedRemediationBundle, TaskAssignmentRecord } from '@/lib/offline/records';
 import { historyEpochDecision } from '@/lib/offline/syncPolicy';
+import { ATTEMPT_HIDDEN_REASON } from '@/lib/shared/types';
 import type {
   AttemptResult,
   OfflineCatalogue,
@@ -220,7 +221,11 @@ export async function applySyncEnvelope(input: SyncApplyInput): Promise<SyncAppl
       if (acknowledgement.status === 'created' || acknowledgement.status === 'duplicate') {
         const canonical = acknowledgement.canonicalAttempt ?? pulledByClientId.get(acknowledgement.clientAttemptId);
         if (canonical) await putCanonical(canonical);
-        else if (local) {
+        else if (acknowledgement.reasonCode === ATTEMPT_HIDDEN_REASON) {
+          // The server holds this attempt but the parent has hidden it from
+          // history, so it must not come back here either.
+          await attempts.delete(acknowledgement.clientAttemptId);
+        } else if (local) {
           // Never remove the only durable copy. A retry is idempotent and should
           // return the missing canonical row on the next request.
           missingCanonicalAttemptIds.push(acknowledgement.clientAttemptId);

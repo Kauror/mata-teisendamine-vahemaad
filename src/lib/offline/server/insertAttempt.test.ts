@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe('insertAttempt', () => {
   it('is idempotent on clientAttemptId (retry returns the original, no duplicate)', () => {
-    const payload = v2Attempt(serveGrant(), 'idem-1', '2026-07-12T09:00:00.000Z');
+    const payload = v2Attempt(serveGrant(), 'idem-1', '2026-07-14T09:00:00.000Z');
     const first = insertAttempt(payload);
     expect(first.status).toBe('created');
 
@@ -43,8 +43,8 @@ describe('insertAttempt', () => {
 
   it('holds a reused clientAttemptId with different data for review', () => {
     const served = serveGrant();
-    const first = insertAttempt(v2Attempt(served, 'conflict-1', '2026-07-12T09:00:00.000Z', 14));
-    const changed = insertAttempt(v2Attempt(served, 'conflict-1', '2026-07-12T09:00:00.000Z', 10));
+    const first = insertAttempt(v2Attempt(served, 'conflict-1', '2026-07-14T09:00:00.000Z', 14));
+    const changed = insertAttempt(v2Attempt(served, 'conflict-1', '2026-07-14T09:00:00.000Z', 10));
     expect(changed).toMatchObject({ status: 'needs_review', serverAttemptId: first.serverAttemptId, reasonCode: 'attempt_id_conflict' });
   });
 
@@ -52,15 +52,15 @@ describe('insertAttempt', () => {
     // Two distinct same-day attempts on the same exercise: decay applies, but
     // the total must be order-independent.
     let served = serveGrant();
-    insertAttempt(v2Attempt(served, 'order-a', '2026-07-12T08:00:00.000Z'));
-    insertAttempt(v2Attempt(served, 'order-b', '2026-07-12T10:00:00.000Z'));
+    insertAttempt(v2Attempt(served, 'order-a', '2026-07-14T08:00:00.000Z'));
+    insertAttempt(v2Attempt(served, 'order-b', '2026-07-14T10:00:00.000Z'));
     const forward = getBalance('kiur');
 
     // Wipe and replay in the opposite order.
     resetData();
     served = serveGrant();
-    insertAttempt(v2Attempt(served, 'order-b', '2026-07-12T10:00:00.000Z'));
-    insertAttempt(v2Attempt(served, 'order-a', '2026-07-12T08:00:00.000Z'));
+    insertAttempt(v2Attempt(served, 'order-b', '2026-07-14T10:00:00.000Z'));
+    insertAttempt(v2Attempt(served, 'order-a', '2026-07-14T08:00:00.000Z'));
     const reverse = getBalance('kiur');
 
     expect(reverse).toBe(forward);
@@ -70,14 +70,14 @@ describe('insertAttempt', () => {
   it('keeps an attempt whose exercise the catalogue version no longer permits, without a reward', () => {
     // Captured while the exercise is active: accepted against that version.
     const before = serveGrant();
-    expect(insertAttempt(v2Attempt(before, 'review-1', '2026-07-12T09:00:00.000Z')).status).toBe('created');
+    expect(insertAttempt(v2Attempt(before, 'review-1', '2026-07-14T09:00:00.000Z')).status).toBe('created');
 
     // The parent hides it; a version served afterwards does not permit it.
     updateChildLearningExerciseStatus(EXERCISE, 'kiur', 'hidden');
     const after = serveGrant();
     expect(after.catalogue.version).not.toBe(before.catalogue.version);
     const balance = getBalance('kiur');
-    const reviewed = insertAttempt(v2Attempt({ ...after, catalogue: { ...after.catalogue, entries: before.catalogue.entries } }, 'review-2', '2026-07-12T10:00:00.000Z'));
+    const reviewed = insertAttempt(v2Attempt({ ...after, catalogue: { ...after.catalogue, entries: before.catalogue.entries } }, 'review-2', '2026-07-14T10:00:00.000Z'));
     expect(reviewed).toMatchObject({ status: 'needs_review', reasonCode: 'not_permitted' });
     const stored = db.prepare('SELECT rewardSettlementStatus, reviewReasonCode FROM attempts WHERE clientAttemptId = ?').get(cid('review-2'));
     expect(stored).toEqual({ rewardSettlementStatus: 'needs_review', reviewReasonCode: 'not_permitted' });
@@ -125,12 +125,27 @@ describe('a reward policy edit during a run', () => {
   });
 });
 
+// A phone set back a few days while offline dates its work to those days. The
+// attempt is kept, but its stars wait for the parent like a late task tick.
+describe('an attempt dated to an earlier day than its arrival', () => {
+  it('is stored but held for the parent as late_completion', () => {
+    const served = serveGrant();
+    const result = insertAttempt(v2Attempt(served, 'backdated-1', '2026-07-12T09:00:00.000Z', 15));
+    expect(result).toMatchObject({ status: 'needs_review', reasonCode: 'late_completion' });
+    const stored = db.prepare('SELECT id, rewardSettlementStatus, reviewReasonCode FROM attempts WHERE clientAttemptId = ?').get(cid('backdated-1')) as { id: number; rewardSettlementStatus: string; reviewReasonCode: string };
+    expect(stored).toMatchObject({ rewardSettlementStatus: 'needs_review', reviewReasonCode: 'late_completion' });
+    expect(getBalance('kiur')).toBe(0);
+    approveHeldRewardAttempt(stored.id);
+    expect(getBalance('kiur')).toBe(1);
+  });
+});
+
 // A perfect 15-question maths session cannot be done in a few seconds. Such an
 // attempt is kept but its stars wait for the parent (B3).
 describe('an implausibly fast attempt', () => {
   it('is stored but held for the parent as too_fast', () => {
     const served = serveGrant();
-    const payload = { ...v2Attempt(served, 'too-fast-1', '2026-07-12T09:00:00.000Z', 15), elapsedSeconds: 3 };
+    const payload = { ...v2Attempt(served, 'too-fast-1', '2026-07-14T09:00:00.000Z', 15), elapsedSeconds: 3 };
     const result = insertAttempt(payload);
     expect(result).toMatchObject({ status: 'needs_review', reasonCode: 'too_fast' });
     const stored = db.prepare('SELECT id, rewardSettlementStatus, reviewReasonCode FROM attempts WHERE clientAttemptId = ?').get(cid('too-fast-1')) as { id: number; rewardSettlementStatus: string; reviewReasonCode: string };
@@ -143,14 +158,14 @@ describe('an implausibly fast attempt', () => {
   it('does not hold a fast but humanly possible session', () => {
     const served = serveGrant();
     // 15 questions in 23 s: about 1.5 s each.
-    const payload = { ...v2Attempt(served, 'fast-ok-1', '2026-07-12T09:00:00.000Z', 15), elapsedSeconds: 23 };
+    const payload = { ...v2Attempt(served, 'fast-ok-1', '2026-07-14T09:00:00.000Z', 15), elapsedSeconds: 23 };
     expect(insertAttempt(payload).status).toBe('created');
     expect(getBalance('kiur')).toBe(1);
   });
 
   it('does not hold a fast session that earns nothing', () => {
     const served = serveGrant();
-    const payload = { ...v2Attempt(served, 'fast-wrong-1', '2026-07-12T09:00:00.000Z', 2), elapsedSeconds: 3 };
+    const payload = { ...v2Attempt(served, 'fast-wrong-1', '2026-07-14T09:00:00.000Z', 2), elapsedSeconds: 3 };
     expect(insertAttempt(payload).status).toBe('created');
   });
 });

@@ -37,7 +37,7 @@ function pendingAttempt(): LocalAttempt {
   };
 }
 
-function mockServer(pushStatus: number, options: { pingStatus?: number } = {}) {
+function mockServer(pushStatus: number, options: { pingStatus?: number; pushCode?: string } = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes('/api/offline/ping')) {
@@ -54,7 +54,7 @@ function mockServer(pushStatus: number, options: { pingStatus?: number } = {}) {
     }
     const body = JSON.parse(String(init?.body ?? '{}')) as { phase?: string };
     if (body.phase === 'push') {
-      return Response.json({ code: pushStatus === 422 ? 'invalid_request' : 'internal_error' }, { status: pushStatus });
+      return Response.json({ code: options.pushCode ?? (pushStatus === 422 ? 'invalid_request' : 'internal_error') }, { status: pushStatus });
     }
     return Response.json({
       protocolVersion: 2,
@@ -110,6 +110,31 @@ describe('sync HTTP failure handling', () => {
       expect(await attemptRepo.get(attempt.clientAttemptId)).toMatchObject({ status: 'pending' });
     }
   );
+});
+
+describe("a parent peeking on the child's phone (C3b)", () => {
+  it('keeps the results queued, still pulls, and does not ask for the PIN', async () => {
+    const attempt = pendingAttempt();
+    await attemptRepo.put(attempt);
+    const fetchMock = mockServer(403, { pushCode: 'peek_read_only' });
+
+    const outcome = await syncNow('interval');
+    expect(outcome).toMatchObject({ ok: true, pushed: 0 });
+    const phases = fetchMock.mock.calls
+      .filter(([url]) => String(url).includes('/api/offline/sync'))
+      .map(([, init]) => (JSON.parse(String(init?.body ?? '{}')) as { phase?: string }).phase);
+    expect(phases).toEqual(['push', 'pull']);
+    expect(await attemptRepo.get(attempt.clientAttemptId)).toMatchObject({ status: 'pending' });
+    expect(await metaRepo.get('syncRetryState', null)).not.toMatchObject({ status: 'auth_blocked' });
+  });
+
+  it('still blocks on any other 403', async () => {
+    const attempt = pendingAttempt();
+    await attemptRepo.put(attempt);
+    mockServer(403, { pushCode: 'invalid_origin' });
+    expect(await syncNow('interval')).toMatchObject({ ok: false, reason: 'auth_blocked' });
+    expect(await attemptRepo.get(attempt.clientAttemptId)).toMatchObject({ status: 'pending' });
+  });
 });
 
 describe('expired family session at ping (OFF-01)', () => {

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { insertAttempt } from '@/lib/offline/server/insertAttempt';
+import { runSyncPushV2 } from '@/lib/offline/server/syncService';
 import { getHistoryEpoch, getTombstonesAfter } from '@/lib/offline/server/tombstones';
 import { cid, FIXTURE_EXERCISE, resetAttemptData, serveGrant, v2Attempt } from '@/lib/offline/server/v2AttemptFixture';
 import { deleteAllHistory, deleteAttempt } from '@/lib/historyMaintenance';
@@ -24,7 +25,7 @@ function offlineAttempt(label: string, completedAt: string) {
 
 describe('tombstones + history epoch', () => {
   it('deleting an attempt writes a tombstone and preserves the balance', () => {
-    const created = offlineAttempt('t-1', '2026-07-12T09:00:00.000Z');
+    const created = offlineAttempt('t-1', '2026-07-14T09:00:00.000Z');
     const balanceBefore = getBalance('kiur');
     expect(balanceBefore).toBeGreaterThan(0);
 
@@ -40,9 +41,25 @@ describe('tombstones + history epoch', () => {
     expect(tombstones[0].clientAttemptId).toBe(cid('t-1'));
   });
 
+  it('tells a device retrying an attempt the parent has since hidden', () => {
+    // The first push was committed but its reply was lost; the parent then
+    // hid the attempt. The retry must not leave the device waiting for ever.
+    const payload = v2Attempt(serveGrant(), 't-hidden', '2026-07-14T09:00:00.000Z');
+    const created = insertAttempt(payload);
+    deleteAttempt(created.serverAttemptId!);
+    const device = { deviceId: payload.deviceId as string, appVersion: 'test', timeZone: 'Europe/Tallinn', clientNow: '2026-07-14T12:00:00.000Z' };
+    const response = runSyncPushV2({
+      protocolVersion: 2, phase: 'push', pushKind: 'attempts', device,
+      cursor: { lastServerAttemptId: 0, lastTombstoneId: 0, lastTaskChangeId: 0, lastRemediationChangeId: 0, lastAttemptChangeId: 0, historyEpoch: 0, catalogueVersions: {} },
+      pending: { attempts: [payload] }
+    } as unknown as Parameters<typeof runSyncPushV2>[0]);
+    expect(response.attemptResults[0]).toMatchObject({ status: 'duplicate', serverAttemptId: created.serverAttemptId, reasonCode: 'attempt_hidden' });
+    expect(response.attemptResults[0].canonicalAttempt).toBeUndefined();
+  });
+
   it('serves tombstones incrementally by cursor', () => {
-    const a = offlineAttempt('t-a', '2026-07-12T09:00:00.000Z');
-    const b = offlineAttempt('t-b', '2026-07-12T10:00:00.000Z');
+    const a = offlineAttempt('t-a', '2026-07-14T09:00:00.000Z');
+    const b = offlineAttempt('t-b', '2026-07-14T10:00:00.000Z');
     deleteAttempt(a.serverAttemptId!);
     const first = getTombstonesAfter(0);
     expect(first).toHaveLength(1);
@@ -53,7 +70,7 @@ describe('tombstones + history epoch', () => {
   });
 
   it('bumps the history epoch on delete-all', () => {
-    offlineAttempt('t-x', '2026-07-12T09:00:00.000Z');
+    offlineAttempt('t-x', '2026-07-14T09:00:00.000Z');
     const before = getHistoryEpoch();
     deleteAllHistory();
     expect(getHistoryEpoch()).toBe(before + 1);

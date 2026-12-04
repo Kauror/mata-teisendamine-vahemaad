@@ -1,3 +1,4 @@
+import { isoToAppDate } from '@/lib/appDate';
 import type { CatalogueGrantContract } from '@/lib/server/rewards/policy';
 
 // A completed offline exercise may arrive late, but its client clock must not be
@@ -8,10 +9,11 @@ export const DEFAULT_MAX_OFFLINE_ATTEMPT_AGE_DAYS = 14;
 const GRANT_CLOCK_TOLERANCE_MS = 5 * 60 * 1000;
 const GRANT_OFFLINE_GRACE_MS = 60 * 60 * 1000;
 const START_TOLERANCE_MS = 60 * 1000;
+export const LATE_SYNC_GRACE_MS = 30 * 60 * 1000;
 
 export type AttemptTimingVerdict =
   | { verdict: 'accept' }
-  | { verdict: 'review'; reasonCode: 'completion_before_grant' | 'completion_after_grant' | 'clock_drift' }
+  | { verdict: 'review'; reasonCode: 'completion_before_grant' | 'completion_after_grant' | 'late_completion' | 'clock_drift' }
   | { verdict: 'reject'; reasonCode: 'completion_too_old' | 'completion_before_start' | 'impossible_future_timestamp' };
 
 // Plausibility of an attempt's active time (B3). Generators ship to the browser,
@@ -60,6 +62,14 @@ export function validateAttemptTiming(input: {
   if (Number.isFinite(started) && completed < started - START_TOLERANCE_MS) return { verdict: 'reject', reasonCode: 'completion_before_start' };
   if (Number.isFinite(issued) && completed < issued - GRANT_CLOCK_TOLERANCE_MS) return { verdict: 'review', reasonCode: 'completion_before_grant' };
   if (Number.isFinite(validUntil) && completed > validUntil + GRANT_OFFLINE_GRACE_MS) return { verdict: 'review', reasonCode: 'completion_after_grant' };
+  // Work dated to an earlier app day than its arrival waits for the parent,
+  // like a late task tick (B2). Its date comes from the device clock, so a
+  // phone set back a few days offline would otherwise earn stars, cap room and
+  // a streak for days already past. A short grace lets an exercise finished
+  // just before midnight sync just after it without a hold.
+  if (completed < received - LATE_SYNC_GRACE_MS && isoToAppDate(input.clientCorrectedCompletedAt)! < isoToAppDate(input.serverReceivedAt)!) {
+    return { verdict: 'review', reasonCode: 'late_completion' };
+  }
   const offset = input.lastKnownServerOffsetMs;
   if (Math.abs(completed - raw) > 12 * 60 * 60 * 1000 || (typeof offset === 'number' && Math.abs((completed - raw) - offset) > 12 * 60 * 60 * 1000)) {
     return { verdict: 'review', reasonCode: 'clock_drift' };

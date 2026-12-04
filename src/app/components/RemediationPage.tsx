@@ -9,7 +9,9 @@ import { SCIENCE_EYEBROW, ScienceDataPanel } from '@/app/components/science/Scie
 import { formatStars } from '@/lib/formatStars';
 // Imported, not redeclared: a local copy of this contract is how the screen
 // silently falls behind the renderer types the server actually emits.
+import { textAnswerFields } from '@/lib/textAnswerFields';
 import {
+  asTextProblem,
   isRemediationAnswerCorrect,
   isTypedAnswerRenderer,
   ORDERING_SEPARATOR,
@@ -194,6 +196,10 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
   }, [learner]);
 
   const current = questions[index];
+  // A "number + unit" text problem shows its unit beside the box, as in the
+  // runner, so «27» is enough for «27 raamatut».
+  const textFields = current?.rendererType === 'math_text_answer' ? textAnswerFields(asTextProblem(current)) : null;
+  const textUnit = textFields?.length === 1 ? textFields[0].unit : null;
   const currentAnswer = answers.find((answer) => answer.sessionItemId === current?.sessionItemId);
   const answered = Boolean(currentAnswer);
   const currentIsCorrect = Boolean(currentAnswer?.isCorrect);
@@ -375,6 +381,7 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
                 placeholder='Sisesta vastus'
               />
               {current.expectedUnit ? <strong className='answer-unit-pill'>{current.expectedUnit}</strong> : null}
+              {!current.expectedUnit && textUnit ? <strong className='answer-unit-pill'>{textUnit}</strong> : null}
               <button type='button' className='start-button' disabled={!selectedAnswer.trim() || answered} onClick={() => chooseAnswer(selectedAnswer)}>Vasta</button>
             </div>
           ) : (

@@ -1,7 +1,8 @@
 import type { ScienceData, ScienceTaskType } from '@/lib/loodusopetus/types';
-import { normalizeMathAnswer } from '@/lib/shared/answerVerification';
+import { verifyMathTextAnswer } from '@/lib/shared/answerVerification';
 import { remediationAnswerMatches } from '@/lib/shared/remediationAnswer';
-import type { QuestionVisual } from '@/lib/types';
+import { composeTextAnswer, textAnswerFields } from '@/lib/textAnswerFields';
+import type { GeneratedQuestion, QuestionVisual, TextAnswerRules } from '@/lib/types';
 
 // The question contract between the Kordamine builder (server, needs `db`) and
 // the Kordamine screen (browser). Client-safe so the screen can import it
@@ -53,11 +54,36 @@ export function hasChoiceList(type: RemediationRendererType) {
 // getting it right first time. Everything else is a tap on a listed option,
 // where the forgiving text comparison is enough.
 export function isRemediationAnswerCorrect(question: RemediationQuestion, answer: unknown) {
+  if (question.rendererType === 'math_text_answer') return isTextProblemAnswerCorrect(question, answer);
   const accepted = question.acceptedAnswerLabels?.length ? question.acceptedAnswerLabels : [question.correctAnswerLabel];
-  const matches = question.rendererType === 'math_text_answer'
-    ? (label: string) => normalizeMathAnswer(answer) === normalizeMathAnswer(label)
-    : (label: string) => remediationAnswerMatches(answer, label);
-  return accepted.some(matches);
+  return accepted.some((label) => remediationAnswerMatches(answer, label));
+}
+
+// The text problem as the runner's checker sees it.
+export function asTextProblem(question: RemediationQuestion): GeneratedQuestion {
+  return {
+    id: `kordamine-${question.mistakeId}`,
+    question: question.promptText,
+    correctAnswer: 0,
+    correctAnswerText: question.correctAnswerLabel,
+    acceptedAnswers: question.acceptedAnswerLabels,
+    textAnswerRules: question.textAnswerRules,
+    kind: 'text'
+  } as GeneratedQuestion;
+}
+
+// The runner asks for "number + unit" answers ("27 raamatut") in number boxes
+// with the unit beside them, so the child learns to type just «27». Kordamine
+// has one box, so bare numbers are read into the same fields; the whole answer
+// (a sentence, «Eve», an expression) goes through the runner's own rules.
+function isTextProblemAnswerCorrect(question: RemediationQuestion, answer: unknown) {
+  const problem = asTextProblem(question);
+  if (verifyMathTextAnswer(problem, answer)) return true;
+  const raw = String(answer ?? '');
+  const fields = textAnswerFields(problem);
+  const numbers = raw.match(/\d+(?:[,.]\d+)?/g) ?? [];
+  if (!fields || /\p{L}/u.test(raw) || numbers.length !== fields.length) return false;
+  return verifyMathTextAnswer(problem, composeTextAnswer(fields, numbers));
 }
 
 export type RemediationQuestion = {
@@ -96,5 +122,9 @@ export type RemediationQuestion = {
   // were originally presented in. The answer is their labels joined with
   // ORDERING_SEPARATOR, which is also what correctAnswerLabel holds.
   orderingCards?: Array<{ id: string; label: string }>;
+  // 'math_text_answer' only: how far the runner's checker may read the answer
+  // (a whole sentence, a name, an expression). Looked up from the text problem
+  // bank by id when the session is built.
+  textAnswerRules?: TextAnswerRules;
   choices?: string[];
 };

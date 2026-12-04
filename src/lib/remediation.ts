@@ -3,6 +3,7 @@ import { ENGLISH_VOCABULARY } from '@/lib/englishVocabulary';
 import { isFairFirstSoundDistractor, KIRSI_FIRST_SOUND_TASKS } from '@/lib/kirsiFirstSoundTasks';
 import { generateSiblingQuestion, hasSiblingGenerator, questionContentKey } from '@/lib/exercises/siblingQuestion';
 import { KIRSI_READING_PAIRS } from '@/lib/kirsiReadingPairs';
+import { kiurTextProblemPoolV5 } from '@/lib/kiurTextProblems';
 import { isoToAppDate } from '@/lib/appDate';
 import { exerciseKeyForAttempt, getStudyReward } from '@/lib/learningPoints';
 import { recordDailyLeaderboard } from '@/lib/leaderboard';
@@ -121,17 +122,25 @@ type SessionItemRow = {
   isCorrect: number | null;
 };
 
-// Key/dedup normalization (no decimal-comma folding, so "1,5" and "1.5" stay
-// distinct prompts). Answer comparison lives in the shared module below so the
-// browser and the server agree; see remediationAnswerMatches.
+// Mistake-key normalization (no decimal-comma folding, so "1,5" and "1.5" stay
+// distinct prompts). It folds diacritics and must stay exactly as it is: keys
+// of mistakes already in the pool were built with it, and a changed key would
+// fork them instead of deduplicating. Answer comparison lives in the shared
+// module so the browser and the server agree; see remediationAnswerMatches.
 function normalize(value: unknown) {
   return String(value ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+}
+
+// Option identity for building a choice list: case and spacing only. "\u00c4" and
+// "A" are different options, so a first-sound task keeps both on screen.
+function optionKey(value: unknown) {
+  return String(value ?? '').normalize('NFC').trim().toLocaleLowerCase('et').replace(/\s+/g, ' ');
 }
 
 function unique(values: string[]) {
   const seen = new Set<string>();
   return values.filter((value) => {
-    const key = normalize(value);
+    const key = optionKey(value);
     if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -180,7 +189,7 @@ function choicesWithDistractors(snapshot: PromptSnapshot, seed: number, total = 
     snapshot.wrongAnswerLabel
   ].filter(fair));
   const base = unique([...required, ...(snapshot.choices ?? []).filter(fair)]);
-  const fillers = distractorsFor(snapshot.rendererType).filter((choice) => fair(choice) && !base.some((existing) => normalize(existing) === normalize(choice)));
+  const fillers = distractorsFor(snapshot.rendererType).filter((choice) => fair(choice) && !base.some((existing) => optionKey(existing) === optionKey(choice)));
   return shuffle(unique([...base, ...fillers]).slice(0, Math.max(total, required.length)), seed);
 }
 
@@ -469,7 +478,7 @@ function scienceQuestionForSnapshot(snapshot: PromptSnapshot, mistakeId: number,
   const choices = task.choices.map((choice) => cleanScienceAnswer(choice.text));
   const correctAnswerLabel = cleanScienceAnswer(task.correctAnswerText);
   if (unique(choices).length !== choices.length) return null;
-  if (!choices.some((choice) => normalize(choice) === normalize(correctAnswerLabel))) return null;
+  if (!choices.some((choice) => optionKey(choice) === optionKey(correctAnswerLabel))) return null;
 
   return {
     sessionItemId,
@@ -486,6 +495,8 @@ function scienceQuestionForSnapshot(snapshot: PromptSnapshot, mistakeId: number,
     choices: shuffle(choices, seed)
   };
 }
+
+const TEXT_PROBLEMS_BY_ID = new Map(kiurTextProblemPoolV5.map((task) => [task.id, task]));
 
 function questionForMistake(row: MistakeRow, position: number, sessionItemId = 0): RemediationQuestion | null {
   const snapshot = parseSnapshot(row.promptSnapshotJson);
@@ -536,8 +547,22 @@ function questionForSnapshot(snapshot: PromptSnapshot, mistakeId: number, positi
     // The figure's lettering decides which letter is right, so it travels with
     // the drawing; absent (v1/v2 questions) means the original lettering.
     promptVisualLabels: isFigureLabelling(original.visualLabels) ? original.visualLabels : isFigureLabelling(snapshot.promptVisualLabels) ? snapshot.promptVisualLabels : undefined,
+    ...textProblemRulesFor(snapshot),
     choices
   };
+}
+
+// A text problem is revised with today's reading of its answer: the current
+// bank's accepted forms and answer rules (generator v5), whichever version the
+// mistake was made with. Revision is a new session, so being as forgiving as
+// the runner is now never re-scores an old attempt.
+function textProblemRulesFor(snapshot: PromptSnapshot): Pick<RemediationQuestion, 'textAnswerRules' | 'acceptedAnswerLabels'> {
+  if (snapshot.rendererType !== 'math_text_answer') return {};
+  const taskId = String(snapshot.originalQuestionData?.id ?? '').replace(/-\d+$/, '');
+  const task = TEXT_PROBLEMS_BY_ID.get(taskId);
+  if (!task) return {};
+  const accepted = [...new Set([snapshot.correctAnswerLabel, ...(snapshot.acceptedAnswerLabels ?? []), task.answer, ...(task.acceptedAnswers ?? [])])];
+  return { textAnswerRules: task.textAnswerRules, acceptedAnswerLabels: accepted.length > 1 ? accepted : undefined };
 }
 
 // Explicit return type: `db` is untyped (better-sqlite3 ships no types here),
