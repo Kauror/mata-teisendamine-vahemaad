@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import db from '@/lib/db';
 import { generateKiurMathSession } from '@/lib/exercises/kiurMath';
-import { MATH_GENERATOR_VERSION, MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V2, MATH_GENERATOR_VERSION_V3, MATH_GENERATOR_VERSION_V4, MATH_GENERATOR_VERSION_V5 } from '@/lib/exercises/mathGeneratorVersion';
+import { MATH_GENERATOR_VERSION, MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V2, MATH_GENERATOR_VERSION_V3, MATH_GENERATOR_VERSION_V4, MATH_GENERATOR_VERSION_V5, MATH_GENERATOR_VERSION_V6 } from '@/lib/exercises/mathGeneratorVersion';
 import { updateChildLearningExerciseStatus } from '@/lib/learningExercises';
 import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
 import { runSyncPullV2, runSyncPushV2 } from '@/lib/offline/server/syncService';
@@ -108,12 +108,38 @@ function storedScore(attemptId: string) {
 
 describe('maths generator version across sync', () => {
   it('serves the new version in the grant and keeps verifying an old-version attempt', () => {
-    expect(getOfflineRunnerCapability('math')!.generatorVersion).toBe(MATH_GENERATOR_VERSION_V5);
+    expect(getOfflineRunnerCapability('math')!.generatorVersion).toBe(MATH_GENERATOR_VERSION_V6);
     const seed = 4242;
     const old = generateKiurMathSession(TOPIC, 'Segaharjutus', 'Lihtne', 15, seed, MATH_GENERATOR_VERSION_V1);
     const id = '018f47f6-9f2c-4b9a-8a2e-000000000001';
     expect(push(id, MATH_GENERATOR_VERSION_V1, old, seed)).toMatchObject({ status: 'created' });
     expect(storedScore(id)).toEqual({ score: 15, generatorVersion: MATH_GENERATOR_VERSION_V1 });
+  });
+
+  // Audit 2026-12-04 #11: the app starts maths runs with 15 questions (5 for
+  // word problems); a hand-made ?count= link could start a 1-question run.
+  it('holds a v6 run of a length the app never starts, and pays a standard one', () => {
+    const settlement = (id: string) => db.prepare('SELECT rewardSettlementStatus AS status, reviewReasonCode AS reason FROM attempts WHERE clientAttemptId = ?').get(id);
+    const short = generateKiurMathSession(TOPIC, 'Segaharjutus', 'Lihtne', 1, 4250, MATH_GENERATOR_VERSION_V6);
+    const shortId = '018f47f6-9f2c-4b9a-8a2e-000000000028';
+    expect(push(shortId, MATH_GENERATOR_VERSION_V6, short, 4250)).toMatchObject({ status: 'needs_review' });
+    expect(settlement(shortId)).toMatchObject({ reason: 'unexpected_length' });
+    const full = generateKiurMathSession(TOPIC, 'Segaharjutus', 'Lihtne', 15, 4251, MATH_GENERATOR_VERSION_V6);
+    const fullId = '018f47f6-9f2c-4b9a-8a2e-000000000029';
+    expect(push(fullId, MATH_GENERATOR_VERSION_V6, full, 4251)).toMatchObject({ status: 'created' });
+    expect(settlement(fullId)).toMatchObject({ status: 'eligible', reason: null });
+    // A short v5 run is not held (it already pays in proportion).
+    const oldShort = generateKiurMathSession(TOPIC, 'Segaharjutus', 'Lihtne', 1, 4252, MATH_GENERATOR_VERSION_V5);
+    const oldId = '018f47f6-9f2c-4b9a-8a2e-000000000030';
+    expect(push(oldId, MATH_GENERATOR_VERSION_V5, oldShort, 4252)).toMatchObject({ status: 'created' });
+  });
+
+  it('keeps verifying an attempt made on the previous version (v5)', () => {
+    const seed = 4249;
+    const previous = generateKiurMathSession(TOPIC, 'Segaharjutus', 'Lihtne', 15, seed, MATH_GENERATOR_VERSION_V5);
+    const id = '018f47f6-9f2c-4b9a-8a2e-000000000027';
+    expect(push(id, MATH_GENERATOR_VERSION_V5, previous, seed)).toMatchObject({ status: 'created' });
+    expect(storedScore(id)).toEqual({ score: 15, generatorVersion: MATH_GENERATOR_VERSION_V5 });
   });
 
   it('keeps verifying an attempt made on the previous version (v4)', () => {

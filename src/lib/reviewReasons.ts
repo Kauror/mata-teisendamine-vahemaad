@@ -26,7 +26,8 @@ const REASONS: Record<string, string> = {
   late_completion: 'tehtud varasemal päeval, jõudis hiljem',
   future_task_date: 'kuupäev on tulevikus',
   task_date_too_old: 'päev on liiga ammu möödas',
-  difficulty_below_level: 'tehtud kergemal tasemel, kui lubatud'
+  difficulty_below_level: 'tehtud kergemal tasemel, kui lubatud',
+  unexpected_length: 'küsimusi oli tavalisest erinev arv'
 };
 
 export function reviewReasonLabel(code: string | null | undefined): string {

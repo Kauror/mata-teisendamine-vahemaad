@@ -12,7 +12,7 @@ export const unit19: Unit = {
     "to": 73
   },
   "status": "ready",
-  "contentVersion": "2026-11-20.1",
+  "contentVersion": "2026-12-04.1",
   "objectives": [
     {
       "id": "lo-opik-u19-o1",
@@ -2112,7 +2112,7 @@ export const unit19: Unit = {
     {
       "id": "lo-opik-u19-q029",
       "unitId": "lo-opik-u19",
-      "stem": "Õige või vale: Maa keskel asub vahevöö.",
+      "stem": "Õige või vale: Maa keskel asub tuum.",
       "primaryObjectiveId": "lo-opik-u19-o2",
       "variantGroupId": "lo-opik-u19-g014",
       "cognitiveLevel": "understanding",
@@ -2121,7 +2121,7 @@ export const unit19: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Maa keskel asub tuum; vahevöö jääb sellest väljapoole.",
+      "explanation": "Tuum on Maa keskel. Vahevöö jääb tuuma ja maakoore vahele.",
       "sources": [
         {
           "kind": "textbook",
@@ -2140,7 +2140,7 @@ export const unit19: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "no",
+        "correctOptionId": "yes",
         "keepOptionOrder": true
       }
     },
@@ -2501,7 +2501,7 @@ export const unit19: Unit = {
     {
       "id": "lo-opik-u19-q038",
       "unitId": "lo-opik-u19",
-      "stem": "Õige või vale: maakoor on kõikjal Maa peal ühepaksune.",
+      "stem": "Õige või vale: mandrite all on maakoor keskmiselt paksem kui ookeanide all.",
       "primaryObjectiveId": "lo-opik-u19-o3",
       "variantGroupId": "lo-opik-u19-g021",
       "cognitiveLevel": "understanding",
@@ -2510,7 +2510,7 @@ export const unit19: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Maakoore paksus varieerub mandritel, ookeanide all ja mäestike piirkonnas.",
+      "explanation": "Õpiku järgi on maakoor mandrite all keskmiselt umbes 40 km ja ookeanide all umbes 7 km paks.",
       "sources": [
         {
           "kind": "textbook",
@@ -2529,7 +2529,7 @@ export const unit19: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "no",
+        "correctOptionId": "yes",
         "keepOptionOrder": true
       }
     },
@@ -3137,7 +3137,7 @@ export const unit19: Unit = {
     {
       "id": "lo-opik-u19-q053",
       "unitId": "lo-opik-u19",
-      "stem": "Õige või vale: kogu vahevöö koosneb vabalt loksuvast vedelast magmast.",
+      "stem": "Õige või vale: vahevöö on valdavalt tahke.",
       "primaryObjectiveId": "lo-opik-u19-o4",
       "variantGroupId": "lo-opik-u19-g026",
       "cognitiveLevel": "understanding",
@@ -3146,7 +3146,7 @@ export const unit19: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Enamik vahevööst on tahke. Kohati saab tekkida sulakivim.",
+      "explanation": "Vahevöö on valdavalt tahke kivim. Sulanud kivimit ehk magmat leidub vaid teatud kohtades.",
       "sources": [
         {
           "kind": "supplementary",
@@ -3167,7 +3167,7 @@ export const unit19: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "no",
+        "correctOptionId": "yes",
         "keepOptionOrder": true
       }
     },
@@ -4221,7 +4221,7 @@ export const unit19: Unit = {
     {
       "id": "lo-opik-u19-q078",
       "unitId": "lo-opik-u19",
-      "stem": "Õige või vale: sisetuum on tahke sellepärast, et Maa keskmes on väga külm.",
+      "stem": "Õige või vale: Maa tuum koosneb peamiselt rauast ja niklist.",
       "primaryObjectiveId": "lo-opik-u19-o5",
       "variantGroupId": "lo-opik-u19-g036",
       "cognitiveLevel": "understanding",
@@ -4230,7 +4230,7 @@ export const unit19: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Sisetuum on väga kuum, kuid tohutu rõhk hoiab selle tahkena.",
+      "explanation": "Maakera keskel asub peamiselt rauast ja niklist koosnev tuum.",
       "sources": [
         {
           "kind": "textbook",
@@ -4249,7 +4249,7 @@ export const unit19: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "no",
+        "correctOptionId": "yes",
         "keepOptionOrder": true
       }
     },
@@ -5129,7 +5129,7 @@ export const unit19: Unit = {
     {
       "id": "lo-opik-u19-q100",
       "unitId": "lo-opik-u19",
-      "stem": "Õige või vale: kõik laamad liiguvad alati ühesuguse kiirusega.",
+      "stem": "Õige või vale: eri laamade liikumise kiirus ja suund on erinevad.",
       "primaryObjectiveId": "lo-opik-u19-o7",
       "variantGroupId": "lo-opik-u19-g050",
       "cognitiveLevel": "understanding",
@@ -5138,7 +5138,7 @@ export const unit19: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Laamade kiirused ja suunad on erinevad.",
+      "explanation": "Laamad ei liigu kõik ühtemoodi: nende kiirus ja suund on erinevad.",
       "sources": [
         {
           "kind": "supplementary",
@@ -5159,7 +5159,7 @@ export const unit19: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "no",
+        "correctOptionId": "yes",
         "keepOptionOrder": true
       }
     },

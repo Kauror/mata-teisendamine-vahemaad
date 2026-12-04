@@ -2,7 +2,7 @@ import db, { stmt } from '@/lib/db';
 import { addAppDays } from '@/lib/appDate';
 import { getBalance, type Learner } from '@/lib/tasks';
 import { rebuildDailyLeaderboard, recordDailyLeaderboard } from '@/lib/leaderboard';
-import { REWARD_ENGINE_VERSION, rewardPolicyByVersion, studyValueFactor, type RewardPolicyV2 } from '@/lib/server/rewards/policy';
+import { isUncappedRunner, REWARD_ENGINE_VERSION, rewardPolicyByVersion, studyValueFactor, type RewardPolicyV2 } from '@/lib/server/rewards/policy';
 import { emitAttemptChange } from '@/lib/offline/server/attemptChanges';
 import { sprintAttemptQualifies } from '@/lib/sprintReward';
 import { recomputeSprintQualifications } from '@/lib/sprintQualification';
@@ -75,8 +75,12 @@ export function projectCanonicalRewardsPure(
       const remaining = Math.max(0, policy.learning.dailyCap - dailyAwarded);
       // The score tier and session length scale the decayed value (policy
       // versions without tiers give a factor of 1, as before).
-      const study = qualifies ? rounded(Math.min(base * studyValueFactor(policy, attempt), remaining)) : 0;
-      dailyAwarded = rounded(dailyAwarded + study);
+      // An uncapped runner (the kontrolltöö, audit 2026-12-04 #9) is paid in
+      // full and leaves the cap room to the day's other exercises.
+      const uncapped = isUncappedRunner(policy, attempt.runnerId);
+      const value = base * studyValueFactor(policy, attempt);
+      const study = qualifies ? rounded(uncapped ? value : Math.min(value, remaining)) : 0;
+      if (!uncapped) dailyAwarded = rounded(dailyAwarded + study);
       if (qualifies) qualified.push(attempt);
       components.push({
         attemptId: attempt.id,

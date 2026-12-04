@@ -35,11 +35,13 @@ function addTask(title: string, points: number, extra: Partial<{ assignmentMode:
 
 describe('Mille eest tähti saab', () => {
   it('describes exercises from the parent\'s learning-point settings', () => {
-    expect(lines('harjutused').slice(0, 4)).toEqual([
+    expect(lines('harjutused').slice(0, 6)).toEqual([
       'Iga tehtud harjutus annab 1,5 ⭐, kui vähemalt 75% vastustest on õiged.',
       'Kui õigeid on 50–74%, annab harjutus poole sellest. Alla 50% tähti ei anna.',
       'Sama harjutus samal päeval uuesti: iga kord 0,5 ⭐ vähem, aga vähemalt 0,5 ⭐.',
-      'Harjutustest saab päevas kokku kuni 8 ⭐.'
+      'Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem. Kordamine annab alati täie väärtuse.',
+      'Harjutustest saab päevas kokku kuni 8 ⭐.',
+      'Inglise kontrolltöö tähed tulevad sellele lisaks: need ei loe päevase piiri sisse.'
     ]);
   });
 

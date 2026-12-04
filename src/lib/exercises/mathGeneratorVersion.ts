@@ -39,11 +39,18 @@ export const MATH_GENERATOR_VERSION_V4 = 'math-2026-10c';
 // trivial Kirsi sums and equal pairs, close counting options, and text problems
 // that accept any valid tekst-026 expression and natural answer forms.
 export const MATH_GENERATOR_VERSION_V5 = 'math-2026-11';
+// Audit 2026-12-04 #6: in «Ligikaudne arvutus», «Ümardamine», «Vali jagatis»
+// and Kirsi's counting the right option was always the middle (or 2nd smallest)
+// value, so «pick the middle» scored ~90 %. v6 puts the right value at a
+// uniformly random rank among the options. Also: «Jaga sama arvuga» shows the
+// known division it builds on, Kirsi «Segaülesanded» are shuffled, and a
+// multiplication session never asks both 9 × 6 and 6 × 9.
+export const MATH_GENERATOR_VERSION_V6 = 'math-2026-12';
 
-export const MATH_GENERATOR_VERSIONS = [MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V2, MATH_GENERATOR_VERSION_V3, MATH_GENERATOR_VERSION_V4, MATH_GENERATOR_VERSION_V5] as const;
+export const MATH_GENERATOR_VERSIONS = [MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V2, MATH_GENERATOR_VERSION_V3, MATH_GENERATOR_VERSION_V4, MATH_GENERATOR_VERSION_V5, MATH_GENERATOR_VERSION_V6] as const;
 export type MathGeneratorVersion = (typeof MATH_GENERATOR_VERSIONS)[number];
 
-export const MATH_GENERATOR_VERSION: MathGeneratorVersion = MATH_GENERATOR_VERSION_V5;
+export const MATH_GENERATOR_VERSION: MathGeneratorVersion = MATH_GENERATOR_VERSION_V6;
 
 // True when `version` is `minimum` or a later version. New branches use this
 // rather than listing every older version.
