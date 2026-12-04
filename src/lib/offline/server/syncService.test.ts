@@ -94,7 +94,9 @@ describe('protocol-v2 attempt writes', () => {
     const entry = catalogue!.entries.find((candidate) => candidate.id === 'kiur.math.mootuhikud-pikkused');
     expect(entry).toBeTruthy();
 
-    const generated = generateKiurMathSession(entry!.topic, entry!.category, 'Lihtne', 1, 42);
+    // A full-length run: from generator v6 a 1-question run is held for the
+    // parent (audit 2026-12-04 #11), which this test is not about.
+    const generated = generateKiurMathSession(entry!.topic, entry!.category, 'Lihtne', 15, 42);
     const completedAt = new Date(Date.now() - 60_000).toISOString();
     const response = runSyncPushV2({
       protocolVersion: 2,
@@ -123,7 +125,7 @@ describe('protocol-v2 attempt writes', () => {
           clientCorrectedCompletedAt: completedAt,
           clientTimeZone: 'Europe/Tallinn',
           clientUtcOffsetMinutes: 180,
-          questionCount: 1,
+          questionCount: 15,
           score: 0,
           elapsedSeconds: 60,
           seed: 42,
@@ -137,7 +139,7 @@ describe('protocol-v2 attempt writes', () => {
     expect(response.attemptResults[0]).toMatchObject({ status: 'rejected' });
     expect(response.attemptResults[1]).toMatchObject({ status: 'created' });
     const stored = db.prepare('SELECT protocolVersion, score, questionCount FROM attempts').get() as { protocolVersion: number; score: number; questionCount: number };
-    expect(stored).toEqual({ protocolVersion: 2, score: 1, questionCount: 1 });
+    expect(stored).toEqual({ protocolVersion: 2, score: 15, questionCount: 15 });
   });
 
   it('accepts the picture-word runner payload through the full sync contract', () => {

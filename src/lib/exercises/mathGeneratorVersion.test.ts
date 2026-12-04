@@ -9,6 +9,7 @@ import {
   MATH_GENERATOR_VERSION_V3,
   MATH_GENERATOR_VERSION_V4,
   MATH_GENERATOR_VERSION_V5,
+  MATH_GENERATOR_VERSION_V6,
   MATH_GENERATOR_VERSIONS,
   isSupportedMathGeneratorVersion,
   type MathGeneratorVersion
@@ -110,7 +111,7 @@ function verify(questions: GeneratedQuestion[], seed: number, generatorVersion: 
 
 describe('maths generator versions', () => {
   it('starts new sessions on the current version, which the runner contract names', () => {
-    expect(MATH_GENERATOR_VERSION).toBe(MATH_GENERATOR_VERSION_V5);
+    expect(MATH_GENERATOR_VERSION).toBe(MATH_GENERATOR_VERSION_V6);
     expect(getOfflineRunnerCapability('math')?.generatorVersion).toBe(MATH_GENERATOR_VERSION);
     expect(generateKiurMathSession('ring-ja-ringjoon', 'Segaharjutus', 'Lihtne', 15, 7)).toEqual(generateKiurMathSession('ring-ja-ringjoon', 'Segaharjutus', 'Lihtne', 15, 7, MATH_GENERATOR_VERSION));
     expect(generateKirsiSession('Kellaaeg', 15, 7)).toEqual(generateKirsiSession('Kellaaeg', 15, 7, MATH_GENERATOR_VERSION));
@@ -120,7 +121,7 @@ describe('maths generator versions', () => {
     expect(MATH_GENERATOR_VERSIONS).toContain(MATH_GENERATOR_VERSION_V1);
     expect(MATH_GENERATOR_VERSION_V1).toBe('2026-07-1');
     expect(isSupportedMathGeneratorVersion('2026-07-1')).toBe(true);
-    expect(MATH_GENERATOR_VERSIONS).toEqual(['2026-07-1', 'math-2026-10', 'math-2026-10b', 'math-2026-10c', 'math-2026-11']);
+    expect(MATH_GENERATOR_VERSIONS).toEqual(['2026-07-1', 'math-2026-10', 'math-2026-10b', 'math-2026-10c', 'math-2026-11', 'math-2026-12']);
     expect(isSupportedMathGeneratorVersion('math-2026-10b')).toBe(true);
     expect(isSupportedMathGeneratorVersion('math-2026-10')).toBe(true);
     expect(isSupportedMathGeneratorVersion('math-1999')).toBe(false);
@@ -158,6 +159,16 @@ describe('maths generator versions', () => {
     const v4 = digest(session, MATH_GENERATOR_VERSION_V4);
     if (name === 'kirsi-kell') expect(digest(session, MATH_GENERATOR_VERSION_V5)).toBe(v4);
     else expect(digest(session, MATH_GENERATOR_VERSION_V5)).not.toBe(v4);
+  });
+
+  // v6 (audit 2026-12-04 #6) changes only the sessions with a middle-valued
+  // answer or the fixed wording: numbers (Ümardamine, Ligikaudne arvutus) and
+  // division (Vali jagatis, Jaga sama arvuga). The rest are v5's byte for byte;
+  // v5 itself is pinned in mathGeneratorFingerprints.test.ts.
+  it.each([...SESSIONS, ...UNBRANCHED_SESSIONS].map((session) => [session.name, session] as const))('v6 %s changes exactly the sessions it should', (name, session) => {
+    const v5 = digest(session, MATH_GENERATOR_VERSION_V5);
+    if (name === 'arvud' || name === 'jagamine') expect(digest(session, MATH_GENERATOR_VERSION_V6)).not.toBe(v5);
+    else expect(digest(session, MATH_GENERATOR_VERSION_V6)).toBe(v5);
   });
 
   it.each(SESSIONS.filter((session) => session.name !== 'jagamine').map((session) => [session.name, session] as const))('v2 %s differs from v1, so the version really selects the generator', (_name, session) => {
@@ -249,6 +260,15 @@ describe('server replay by version', () => {
         runnerId: 'math', learner: 'kiur', subject: 'matemaatika', topic: 'jagamine-kahekohaline-uhekohaline', category: 'Segaharjutus', difficulty: 'Raske',
         seed, generatorVersion: MATH_GENERATOR_VERSION_V4, questionIds: division.map((question) => question.id), questions: correctResults(division)
       }).score).toBe(15);
+    }
+  });
+
+  it('verifies an attempt generated with v5 after the v6 change', () => {
+    for (let seed = 1; seed <= 25; seed += 1) {
+      for (const topic of ['arvud-10000-piires', 'jagamine-kahekohaline-uhekohaline']) {
+        const v5 = generateKiurMathSession(topic, 'Segaharjutus', 'Lihtne', 15, seed, MATH_GENERATOR_VERSION_V5);
+        expect(verify(v5, seed, MATH_GENERATOR_VERSION_V5, topic).score).toBe(15);
+      }
     }
   });
 

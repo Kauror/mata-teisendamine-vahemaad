@@ -16,7 +16,7 @@ export const unit20: Unit = {
     "to": 77
   },
   "status": "ready",
-  "contentVersion": "2026-11-20.1",
+  "contentVersion": "2026-12-04.1",
   "objectives": [
     {
       "id": "lo-opik-u20-o1",
@@ -934,7 +934,7 @@ export const unit20: Unit = {
         "options": [
           {
             "id": "o1",
-            "text": "Jahtunud laavatükk"
+            "text": "Jahtunud ja tardunud laavatükk"
           },
           {
             "id": "o2",
@@ -1110,7 +1110,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "Tavalisest pinnasemullast"
+            "text": "Tavalisest pinnasemullast ja liivast"
           },
           {
             "id": "o4",
@@ -1239,7 +1239,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Kõik kivimid tõusevad ise pilvedesse"
+            "text": "Kõik maa-alused kivimid tõusevad aeg-ajalt ise pilvedesse"
           }
         ],
         "correctOptionId": "o3"
@@ -1671,7 +1671,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Vulkaani all asuv suur sula kivimi hoidla"
+            "text": "Vulkaani all sügaval asuv suur sula kivimi hoidla"
           }
         ],
         "correctOptionId": "o1"
@@ -1747,7 +1747,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o2",
-            "text": "Vulkaani kohale tekkinud tavaline vihmapilv"
+            "text": "Vulkaani kohale purske ajal tekkinud tavaline vihmapilv"
           },
           {
             "id": "o3",
@@ -1838,7 +1838,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "Kraater asub alati Maa keskpunktis"
+            "text": "Kraater asub alati Maa keskpunktis, lõõr aga vulkaani tipus"
           },
           {
             "id": "o4",
@@ -2274,7 +2274,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o2",
-            "text": "Puidu põletamise jääkidest"
+            "text": "Lõkkes põletatud puidu ja lehtede jääkidest"
           },
           {
             "id": "o3",
@@ -2396,7 +2396,7 @@ export const unit20: Unit = {
         "options": [
           {
             "id": "o1",
-            "text": "Pideval mäenõlva kulumisel"
+            "text": "Pideval mäenõlva kulumisel tuule ja vee mõjul"
           },
           {
             "id": "o2",
@@ -2459,7 +2459,7 @@ export const unit20: Unit = {
     {
       "id": "lo-opik-u20-q038",
       "unitId": "lo-opik-u20",
-      "stem": "Õige või vale: kõik vulkaanipursked on sama plahvatuslikud.",
+      "stem": "Õige või vale: ühel vulkaanil võivad eri aegadel olla erinevad pursked.",
       "primaryObjectiveId": "lo-opik-u20-o3",
       "variantGroupId": "lo-opik-u20-g020",
       "cognitiveLevel": "understanding",
@@ -2468,7 +2468,7 @@ export const unit20: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Purse võib olla rahulikum voolamine või plahvatuslik.",
+      "explanation": "Ühel vulkaanil võivad eri aegadel olla erinevad pursked: kord voolav, kord plahvatuslik.",
       "sources": [
         {
           "kind": "textbook",
@@ -2487,7 +2487,7 @@ export const unit20: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "o2",
+        "correctOptionId": "o1",
         "keepOptionOrder": true
       }
     },
@@ -2523,7 +2523,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "Kogu vulkaan tekib ühest vihmahoost"
+            "text": "Kogu vulkaan tekib ühe tugeva vihmahoo ajal korraga"
           },
           {
             "id": "o4",
@@ -2569,7 +2569,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Tuhk tekib pilvedes ja langeb siis vulkaanile"
+            "text": "Tuhk tekib kõrgel pilvedes ja langeb siis alla vulkaanile"
           }
         ],
         "correctOptionId": "o3"
@@ -3151,7 +3151,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o2",
-            "text": "Laamade piiridel on maakoor kõige paksem ja tugevam"
+            "text": "Laamade piiridel on maakoor kõige paksem ja tugevam ning ei liigu"
           },
           {
             "id": "o3",
@@ -3633,7 +3633,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o2",
-            "text": "Vulkaan, milles on ainult geisrid"
+            "text": "Vulkaan, mille kraatris on ainult kuumad geisrid"
           },
           {
             "id": "o3",
@@ -3683,7 +3683,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Iga vulkaan, millest täna suitsu ei tule"
+            "text": "Iga vulkaan, millest täna suitsu ega laavat ei tule"
           }
         ],
         "correctOptionId": "o1"
@@ -3888,7 +3888,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "See muutub kindlasti geisriks"
+            "text": "See muutub aja jooksul kindlasti geisriks"
           },
           {
             "id": "o4",
@@ -4047,7 +4047,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Ei, aga kaks vaikset fotot järjest tõestavad seda"
+            "text": "Ei, aga kaks vaikset fotot järjestikustel päevadel tõestavad seda"
           }
         ],
         "correctOptionId": "o1"
@@ -4239,7 +4239,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Vulkaan purskab tingimata tunni pärast"
+            "text": "Vulkaan purskab tingimata täpselt ühe tunni pärast"
           }
         ],
         "correctOptionId": "o2"
@@ -4585,7 +4585,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Tuhk on raske ja kukub alati kohe vulkaani lähedale maha"
+            "text": "Tuhk on raske ja kukub alati kohe vulkaani lähedale maha, kaugele see ei jõua"
           }
         ],
         "correctOptionId": "o2"
@@ -4633,7 +4633,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Need on alati tavalised aeglased laavavoolud"
+            "text": "Need on alati tavalised aeglased laavavoolud maapinnal"
           }
         ],
         "correctOptionId": "o3"
@@ -4663,7 +4663,7 @@ export const unit20: Unit = {
         "options": [
           {
             "id": "o1",
-            "text": "Sest siis saab vulkaani paremini pildistada"
+            "text": "Sest siis saab purskavat vulkaani lähemalt ja palju paremini pildistada"
           },
           {
             "id": "o2",
@@ -4821,7 +4821,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o4",
-            "text": "Purse toimub kindlasti täpselt kell 12"
+            "text": "Purse toimub kindlasti täpselt homme kell 12 päeval"
           }
         ],
         "correctOptionId": "o3"
@@ -5353,7 +5353,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "Seal ei kasva mitte kunagi ühtegi taime"
+            "text": "Vulkaani lähedal ei kasva mitte kunagi ühtegi taime ega puud"
           },
           {
             "id": "o4",
@@ -5417,7 +5417,7 @@ export const unit20: Unit = {
     {
       "id": "lo-opik-u20-q105",
       "unitId": "lo-opik-u20",
-      "stem": "Õige või vale: viljakas vulkaaniline muld muudab vulkaani ohutuks.",
+      "stem": "Õige või vale: vulkaani läheduses elamine võib olla ohtlik, kuid seal leidub ka häid elutingimusi.",
       "primaryObjectiveId": "lo-opik-u20-o7",
       "variantGroupId": "lo-opik-u20-g053",
       "cognitiveLevel": "understanding",
@@ -5426,7 +5426,7 @@ export const unit20: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Viljakas pinnas ei kõrvalda võimalikku vulkaanipurske ohtu.",
+      "explanation": "Vulkaani lähedal võib olla viljakas pinnas, kuid seal tuleb arvestada ka võimaliku purske ohuga.",
       "sources": [
         {
           "kind": "textbook",
@@ -5445,7 +5445,7 @@ export const unit20: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "o2",
+        "correctOptionId": "o1",
         "keepOptionOrder": true
       }
     },
@@ -5543,7 +5543,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "Põld on kindlasti purske suhtes immuunne"
+            "text": "Põld vana vulkaani jalamil on kindlasti purske suhtes immuunne"
           },
           {
             "id": "o4",
@@ -5792,11 +5792,11 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "Vulkaaniline muld võib olla viljakas, kuid purske korral tuleb järgida hoiatusi"
+            "text": "Muld võib olla viljakas, kuid purske korral tuleb järgida hoiatusi"
           },
           {
             "id": "o4",
-            "text": "Viljaka mulla tõttu on vulkaani lähedal elamine alati ohutu"
+            "text": "Viljaka mulla tõttu on vulkaani lähedal elamine alati täiesti ohutu"
           }
         ],
         "correctOptionId": "o3"
@@ -5830,7 +5830,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o2",
-            "text": "Külm allikas, mille vesi voolab ühtlaselt välja"
+            "text": "Külm allikas, mille vesi voolab kogu aeg ühtlaselt maa seest välja"
           },
           {
             "id": "o3",
@@ -6044,7 +6044,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "Geiser ja vulkaan on sama asi, ainult eri suurusega"
+            "text": "Geiser ja vulkaan on täpselt sama asi, ainult eri suuruse ja kujuga"
           },
           {
             "id": "o4",
@@ -6534,7 +6534,7 @@ export const unit20: Unit = {
     {
       "id": "lo-opik-u20-q130",
       "unitId": "lo-opik-u20",
-      "stem": "Õige või vale: iga maailma vulkaan peab olema ühesuguse kõrge koonuse kujuga.",
+      "stem": "Õige või vale: vulkaanid võivad olla eri kujuga, mitte ainult kõrge koonuse kujulised.",
       "primaryObjectiveId": "lo-opik-u20-o2",
       "variantGroupId": "lo-opik-u20-g064",
       "cognitiveLevel": "understanding",
@@ -6543,7 +6543,7 @@ export const unit20: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Vulkaane on eri kujuga; õpiku läbilõige kujutab üht levinud tüüpi.",
+      "explanation": "Kõik vulkaanid ei ole kõrge koonuse kujulised; õpiku läbilõige näitab üht levinud kuju.",
       "sources": [
         {
           "kind": "textbook",
@@ -6568,7 +6568,7 @@ export const unit20: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "o2",
+        "correctOptionId": "o1",
         "keepOptionOrder": true
       }
     },
@@ -6736,7 +6736,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o3",
-            "text": "Avada kõik aknad, et tuhk saaks toast välja tuulduda"
+            "text": "Avada kõik aknad ja uksed, et tuhk saaks toast kiiresti välja tuulduda"
           },
           {
             "id": "o4",
@@ -6749,7 +6749,7 @@ export const unit20: Unit = {
     {
       "id": "lo-opik-u20-q135",
       "unitId": "lo-opik-u20",
-      "stem": "Õige või vale: igas vulkaanilises piirkonnas on kohe pärast purset valmis viljakas põllumuld.",
+      "stem": "Õige või vale: viljaka mulla kujunemine vulkaanilisest kivimist võtab aega.",
       "primaryObjectiveId": "lo-opik-u20-o7",
       "variantGroupId": "lo-opik-u20-g069",
       "cognitiveLevel": "understanding",
@@ -6758,7 +6758,7 @@ export const unit20: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Mulla tekkeks on vaja aega ja sobivaid tingimusi; värske kuum laava ei ole muld.",
+      "explanation": "Kivimi murenemine ja mulla kujunemine võtab aega; kuumast värskest laavast ei teki viljakas muld kohe.",
       "sources": [
         {
           "kind": "textbook",
@@ -6783,7 +6783,7 @@ export const unit20: Unit = {
             "text": "Vale"
           }
         ],
-        "correctOptionId": "o2",
+        "correctOptionId": "o1",
         "keepOptionOrder": true
       }
     },
@@ -6821,7 +6821,7 @@ export const unit20: Unit = {
           },
           {
             "id": "o2",
-            "text": "Sest geiser saab vett ainult siis, kui vihma sajab"
+            "text": "Sest geiser saab vett ainult siis, kui parajasti tugevat vihma sajab"
           },
           {
             "id": "o3",
