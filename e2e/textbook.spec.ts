@@ -408,7 +408,8 @@ test('preview test: an answer given just before leaving is kept', async ({ page 
   await answerInUi(page, keys.get(await currentQuestionId(page))!, true);
   await page.getByRole('link', { name: '← Õppetükk' }).click();
   await saved;
-  await expect(page).toHaveURL(new RegExp(`${previewUnit(WATER)}$`));
+  // The back link keeps the preview session in its query (?session=…).
+  await expect(page).toHaveURL(new RegExp(`${previewUnit(WATER)}(\\?.*)?$`));
 
   await page.getByRole('link', { name: 'Jätka testi' }).first().click();
   await expect(page.locator('.tb-test-grid-button[data-answered="true"]')).toHaveCount(1);
