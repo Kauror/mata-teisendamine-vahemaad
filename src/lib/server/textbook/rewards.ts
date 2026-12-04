@@ -4,6 +4,7 @@ import { recordDailyLeaderboard } from '@/lib/leaderboard';
 import { ensureCurrentRewardPolicy, REWARD_ENGINE_VERSION } from '@/lib/server/rewards/policy';
 import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import type { RewardView } from '@/lib/textbook/api';
+import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import type { TestRunState } from '@/lib/textbook/testSession';
 import type { AnswerItem, AnswerResponse, AnswerSpec, Course, Question } from '@/lib/textbook/types';
 import { assertRealEffects, type TextbookContext } from '@/lib/server/textbook/context';
@@ -52,8 +53,13 @@ export function describeResponse(answer: AnswerSpec, response: AnswerResponse | 
     }
     case 'ordering':
       return (response as Extract<AnswerResponse, { type: 'ordering' }>).order.map((id) => itemText(answer.items, id)).join(' → ');
-    case 'diagram_hotspot':
-      return (response as Extract<AnswerResponse, { type: 'diagram_hotspot' }>).regionId;
+    case 'diagram_hotspot': {
+      // The region's letter and Estonian name ("D – Põhja-Ameerika"), as the
+      // feedback screen shows it, not its id ("north-america", audit 4.12).
+      const regionId = (response as Extract<AnswerResponse, { type: 'diagram_hotspot' }>).regionId;
+      const region = getDiagram(answer.diagramId)?.regions.find((item) => item.id === regionId);
+      return region ? `${region.marker} – ${region.label}` : regionId;
+    }
   }
 }
 

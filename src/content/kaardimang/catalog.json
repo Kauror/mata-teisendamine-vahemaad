@@ -1,5 +1,5 @@
 {
- "version": "2026-10-17.1",
+ "version": "2026-10-18.1",
  "builtFrom": {
   "countries": {
    "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_countries_deu.geojson",

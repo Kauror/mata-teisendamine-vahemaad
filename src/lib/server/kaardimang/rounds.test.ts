@@ -161,6 +161,16 @@ describe('Kaardimäng preview', () => {
     expect(summary.noCapitalQuestion.map((item) => item.nameEt)).toEqual(expect.arrayContaining(['Lõuna-Aafrika Vabariik', 'Boliivia', 'Vatikan']));
   });
 
+  it('shows the parent both children\'s progress, each from their own rounds (audit 4.12)', () => {
+    const kirsi: KaardimangContext = { scope: 'child', learner: 'kirsi' };
+    playAll(kirsi, startRound(kirsi, { actionId: aid(), viewId: 'europe-baltics', setId: null, level: 'explorer' }).roundId, 1);
+    const children = parentOverview().children;
+    expect(children.map((child) => [child.player, child.name, child.rounds])).toEqual([['kiur', 'Kiur', 0], ['kirsi', 'Kirsi', 1]]);
+    expect(children[0].practiced).toBe(0);
+    expect(children[1].practiced).toBeGreaterThan(0);
+    expect(children[1].practicedOf).toBe(194);
+  });
+
   it('opens the child routes for Kiur and Kirsi only, each to their own rounds', async () => {
     expect(KAARDIMANG_CHILD_ENABLED).toBe(true);
     const overview = (query: string) => kaardimangHandlers('child').overview.GET(new NextRequest(`https://example.test/api/kaardimang${query}`));

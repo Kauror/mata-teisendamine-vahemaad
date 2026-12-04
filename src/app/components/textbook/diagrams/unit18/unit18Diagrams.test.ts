@@ -9,7 +9,7 @@ import { unit18 } from '@/content/textbook/loodusopetus-opik/unit18';
 import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
 import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { CONTINENT_PATHS, EUROPE_COUNTRY_PATHS } from '@/app/components/textbook/diagrams/unit18/europeMap';
-import { U18_BORDERS_VIEW, U18_COUNTRIES_VIEW, U18_DIAGRAM_LAYOUTS, U18_WORLD_VIEW } from '@/app/components/textbook/diagrams/unit18/layouts';
+import { U18_BORDERS_VIEW, U18_COUNTRIES_VIEW, U18_DIAGRAM_FILES, U18_DIAGRAM_LAYOUTS, U18_WORLD_VIEW } from '@/app/components/textbook/diagrams/unit18/layouts';
 import { U18_AREA_COUNTRIES } from '@/app/components/textbook/diagrams/unit18/EuropeAreaDiagram';
 import { U18_POPULATION_COUNTRIES } from '@/app/components/textbook/diagrams/unit18/EuropePopulationDiagram';
 import { U18_EUROPE_CLIP, U18_GUIANA_BOX } from '@/app/components/textbook/diagrams/unit18/EuropeWorldDiagram';
@@ -168,6 +168,31 @@ describe('Unit 18 diagrams', () => {
       }
     }
   });
+
+  it('no tap area reaches over another region\'s country, so a tap meant for Ukraine or Germany is never taken by a neighbour (audit 4.12)', () => {
+    const countryOf: Record<string, Record<string, string>> = { 'u18-europe-area': U18_AREA_COUNTRIES, 'u18-europe-population': U18_POPULATION_COUNTRIES };
+    for (const [diagramId, countries] of Object.entries(countryOf)) {
+      const source = readFileSync(path.join(__dirname, '..', U18_DIAGRAM_FILES[diagramId]), 'utf8');
+      const hits = [...source.matchAll(/regionId='([a-z0-9-]+)' props=\{props\} hit=\{\{ x: (\d+), y: (\d+), width: (\d+), height: (\d+) \}\}/g)]
+        .map((match) => ({ regionId: match[1], x: Number(match[2]), y: Number(match[3]), width: Number(match[4]), height: Number(match[5]) }));
+      expect(hits.map((hit) => hit.regionId).sort()).toEqual(Object.keys(countries).sort());
+      for (const hit of hits) {
+        let samples = 0;
+        const covered: Record<string, number> = {};
+        for (let x = hit.x + 0.5; x < hit.x + hit.width; x += 2) {
+          for (let y = hit.y + 0.5; y < hit.y + hit.height; y += 2) {
+            samples += 1;
+            const point = toData(U18_COUNTRIES_VIEW, { x, y });
+            for (const [regionId, country] of Object.entries(countries)) {
+              if (regionId !== hit.regionId && inPath(point, EUROPE_COUNTRY_PATHS[country])) covered[regionId] = (covered[regionId] ?? 0) + 1;
+            }
+          }
+        }
+        // Within 0.5 % (a border pixel of the generalised outlines), never the 5–8 % it was.
+        for (const [regionId, count] of Object.entries(covered)) expect(count / samples, `${diagramId}: ${regionId} inside ${hit.regionId}'s tap area`).toBeLessThan(0.005);
+      }
+    }
+  }, 20_000);
 
   it('world map: six continents; Europe is the west of Eurasia, Asia the rest; French Guiana is no part of either', () => {
     expect(Object.keys(CONTINENT_PATHS).sort()).toEqual(['africa', 'antarctica', 'australia', 'eurasia', 'north-america', 'south-america']);

@@ -1,6 +1,6 @@
 # Kaardimäng – andmeaudit
 
-Andmeversioon **2026-10-17.1**, ehitatud 2026-10-17. EKI loendi seis: 21. august 2026.
+Andmeversioon **2026-10-18.1**, ehitatud 2026-10-17. EKI loendi seis: 21. august 2026.
 
 **Kõik kohustuslikud kontrollid läbitud.**
 

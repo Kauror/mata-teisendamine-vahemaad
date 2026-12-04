@@ -165,7 +165,7 @@ export default function KaardimangApp({ scope, backHref, backLabel, player = nul
             <h1>🗺️ Kaardimäng</h1>
             <p className='tb-muted'>Vali, millist maailma osa täna uurid. Vajab internetiühendust.</p>
           </header>
-          {scope === 'preview' ? <p className='km-preview-note'>Eelvaade: siin mängitud voorud ei muuda Kiuri andmeid.</p> : null}
+          {scope === 'preview' ? <p className='km-preview-note'>Eelvaade: siin mängitud voorud ei muuda laste andmeid.</p> : null}
           {scope === 'parent' && player ? <p className='km-preview-note'>Mängid kui {PLAYER_NAMES[player]}.</p> : null}
           {problem}
           {overview?.player && scope !== 'preview' ? <KaardimangNotices notices={overview.notices} player={overview.player} scope={scope} client={client} /> : null}

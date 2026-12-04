@@ -53,6 +53,10 @@ export type RoundView = {
   status: 'active' | 'completed' | 'abandoned';
   revision: number;
   cursor: number;
+  // Questions in the round. `questions` may hold fewer: a counted competition
+  // round (audit 4.12 #13) sends only those already answered plus the current
+  // one once POST …/shown has handed it out — never one ahead.
+  total: number;
   questions: ClientQuestion[];
   summary: RoundSummary | null;
   // Set when the round counts for the open competition.
@@ -104,6 +108,10 @@ export type CompetitionSummary = {
   countedLeftToday: number | null;
 };
 
+// POST …/shown: the question is on screen. Returns the round, with the current
+// question in it (a counted round hands it out only here and starts its clock).
+export type ShownResponse = { ok: true; round: RoundView };
+
 export type StartRoundRequest = { actionId: string; viewId: string; setId: WorldSetId | null; level: LevelId };
 export type AnswerRequest = { actionId: string; revision: number; questionIndex: number; answerId: string };
 
@@ -115,8 +123,11 @@ export type ParentKaardimangResponse = {
   countries: number;
   exploreOnly: string[];
   noCapitalQuestion: Array<{ nameEt: string; reasonEt: string }>;
-  kiur: { rounds: number; practiced: number; practicedOf: number; toReview: string[] };
+  // Each child's own progress, Kiur then Kirsi (both play since 23.10).
+  children: ParentChildProgress[];
 };
+
+export type ParentChildProgress = { player: KaardimangPlayer; name: string; rounds: number; practiced: number; practicedOf: number; toReview: string[] };
 
 function base(scope: KaardimangScope) {
   if (scope === 'child') return '/api/kaardimang';

@@ -15,7 +15,14 @@ export type CapitalRole = 'official' | 'administrative' | 'legislative' | 'judic
 export type Subregion = { id: string; nameEt: string };
 export type WorldPart = { id: WorldPartId; nameEt: string; icon: string; subregions: Subregion[] };
 
-export const DATA_VERSION = '2026-10-17.1';
+// The world map files' version: part of their URL, so a changed file is a
+// new URL and no phone or proxy can keep the old one. Any change to a file in
+// public/kaardimang/maps/ needs a new version (mapData.test.ts pins each
+// version's content). 2026-10-18.1 is 2026-10-17.1 with the South Pole's
+// 44 px tap circle, which had been patched in place (audit 4.12). Rounds keep
+// the version they started with; it is a record only, so an open round goes
+// on over the new files.
+export const DATA_VERSION = '2026-10-18.1';
 // The Eesti map is built separately (scripts/kaardimang/build-estonia.ts), so
 // adding it did not rebuild, and cannot invalidate, the world maps above.
 export const ESTONIA_DATA_VERSION = '2026-10-23.1';
