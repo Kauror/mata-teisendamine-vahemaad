@@ -18,8 +18,8 @@ import {
   type TargetStat,
   type ViewGeometry
 } from '@/lib/kaardimang/engine';
-import type { AnswerResponse, CompetitionSummary, KaardimangErrorCode, KaardimangScope, OverviewResponse, ParentKaardimangResponse, RoundSummary, RoundView } from '@/lib/kaardimang/api';
-import { daysLeftEt, masteryOf, scoreAnswer, viewOpen, type KaardimangPlayer, type Mastery } from '@/lib/kaardimang/competition';
+import type { AnswerResponse, CompetitionSummary, KaardimangErrorCode, KaardimangScope, OverviewResponse, ParentChildProgress, ParentKaardimangResponse, RoundSummary, RoundView } from '@/lib/kaardimang/api';
+import { CHILD_PLAYERS, daysLeftEt, masteryOf, PLAYER_NAMES, scoreAnswer, viewOpen, type KaardimangPlayer, type Mastery } from '@/lib/kaardimang/competition';
 import { todayDateString } from '@/lib/appDate';
 import { seededRng } from '@/lib/random';
 import { kaardimangAchievements } from '@/lib/server/kaardimang/achievements';
@@ -392,17 +392,23 @@ export function resetPreview(): { deletedRounds: number } {
   }).immediate();
 }
 
-// The parent's read-only summary: data coverage and Kiur's progress.
-export function parentOverview(): ParentKaardimangResponse {
-  const stats = loadStats('kiur');
-  const targets = CATALOG.countries.filter((country) => country.target);
+// One child's progress for the parent: finished rounds, countries met, and
+// the places missed more often than known.
+function childProgress(player: KaardimangPlayer, targets: typeof CATALOG.countries): ParentChildProgress {
+  const stats = loadStats(player);
   const practiced = targets.filter((country) => (stats.get(`country:${country.id}`)?.seen ?? 0) + (stats.get(`capital:${country.id}`)?.seen ?? 0) > 0);
   const toReview = [...stats.entries()]
     .filter(([key, stat]) => stat.missCount > stat.firstTryCorrect && (key.startsWith('country:') || key.startsWith('capital:')))
     .sort((left, right) => right[1].missCount - left[1].missCount)
     .slice(0, 10)
     .map(([key]) => nameOf(key.split(':')[1]));
-  const rounds = (db.prepare("SELECT COUNT(*) AS count FROM kaardimang_rounds WHERE learner = 'kiur' AND status = 'completed'").get() as { count: number }).count;
+  const rounds = (db.prepare("SELECT COUNT(*) AS count FROM kaardimang_rounds WHERE learner = ? AND status = 'completed'").get(player) as { count: number }).count;
+  return { player, name: PLAYER_NAMES[player], rounds, practiced: practiced.length, practicedOf: targets.length, toReview: [...new Set(toReview)] };
+}
+
+// The parent's read-only summary: data coverage and both children's progress.
+export function parentOverview(): ParentKaardimangResponse {
+  const targets = CATALOG.countries.filter((country) => country.target);
   return {
     dataVersion: DATA_VERSION,
     ekiAsOf: CATALOG.ekiAsOf,
@@ -414,6 +420,6 @@ export function parentOverview(): ParentKaardimangResponse {
         ? `Mitu pealinna: ${country.capitals.map((capital) => `${capital.nameEt} (${capital.roleLabelEt})`).join(', ')}.`
         : (country.capitals[0].noteEt ?? 'Pealinna staatus vajab selgitust.')
     })),
-    kiur: { rounds, practiced: practiced.length, practicedOf: targets.length, toReview: [...new Set(toReview)] }
+    children: CHILD_PLAYERS.map((player) => childProgress(player, targets))
   };
 }

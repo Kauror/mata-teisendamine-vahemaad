@@ -115,8 +115,11 @@ export type ParentKaardimangResponse = {
   countries: number;
   exploreOnly: string[];
   noCapitalQuestion: Array<{ nameEt: string; reasonEt: string }>;
-  kiur: { rounds: number; practiced: number; practicedOf: number; toReview: string[] };
+  // Each child's own progress, Kiur then Kirsi (both play since 23.10).
+  children: ParentChildProgress[];
 };
+
+export type ParentChildProgress = { player: KaardimangPlayer; name: string; rounds: number; practiced: number; practicedOf: number; toReview: string[] };
 
 function base(scope: KaardimangScope) {
   if (scope === 'child') return '/api/kaardimang';
