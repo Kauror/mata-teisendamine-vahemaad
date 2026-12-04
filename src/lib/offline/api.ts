@@ -437,8 +437,8 @@ export async function getDailyTasksOffline(learner: Learner, date = todayDateStr
 
 export type CompleteTaskOfflineResult = { clientActionId: string; queued: boolean };
 
-// Queue an offline task completion (idempotent per template/date/learner) and try
-// a best-effort sync. Never mints stars locally — the server settles on sync.
+// Queue an offline task completion (idempotent per template/date/learner) and start
+// a best-effort background sync. Never mints stars locally — the server settles on sync.
 // A task action whose latest state still occupies the slot (queued, done, or
 // under approval). A 'returned'/'rejected' action has freed the slot, so the
 // child may queue a fresh completion (RTM2-H05).
@@ -482,11 +482,11 @@ export async function completeTaskOffline(input: { learner: Learner; templateId:
     createdLocallyAt: new Date().toISOString()
   };
   await taskActionRepo.put(action);
-  try {
-    await syncNow('task-complete');
-  } catch {
-    /* stays pending */
-  }
+  // Storing the action is the commit point, as for an exercise: the sync runs
+  // detached so a slow or unreachable server (up to 30 s of reachability
+  // timeouts) never holds the confirmation. The panel reloads when the cycle
+  // announces itself (SYNC_COMPLETE_EVENT). Audit 4.12 #26.
+  void syncNow('task-complete').catch(() => { /* stays pending */ });
   return { clientActionId, queued: true };
 }
 

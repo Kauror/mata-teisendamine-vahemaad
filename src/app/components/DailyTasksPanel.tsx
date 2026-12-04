@@ -6,6 +6,7 @@ import { formatStars } from '@/lib/formatStars';
 import { exerciseWord, trophyWord } from '@/lib/history';
 import { freezeWord, streakFreezeNotice } from '@/lib/streakFreezeNotice';
 import { completeTaskOffline, getDailyTasksOffline, getDashboardSnapshot } from '@/lib/offline/api';
+import { SYNC_COMPLETE_EVENT, type SyncCompleteDetail } from '@/lib/offline/syncEngine';
 import { useOffline } from '@/app/components/offline/OfflineProvider';
 import MetricTooltip from '@/app/components/MetricTooltip';
 import { readPeekMode, usePeekMode } from '@/app/components/usePeekMode';
@@ -157,6 +158,16 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
   useEffect(() => {
     load();
   }, [load, online]);
+
+  // An offline completion returns as soon as it is stored and syncs in the
+  // background; once that cycle has run, show what the server settled.
+  useEffect(() => {
+    const onSyncComplete = (event: Event) => {
+      if ((event as CustomEvent<SyncCompleteDetail>).detail?.reason === 'task-complete') load();
+    };
+    window.addEventListener(SYNC_COMPLETE_EVENT, onSyncComplete);
+    return () => window.removeEventListener(SYNC_COMPLETE_EVENT, onSyncComplete);
+  }, [load]);
 
   const completeTask = async () => {
     if (!confirmTask) return;
