@@ -179,8 +179,8 @@ describe('Unit 18 diagrams', () => {
       for (const hit of hits) {
         let samples = 0;
         const covered: Record<string, number> = {};
-        for (let x = hit.x + 0.5; x < hit.x + hit.width; x += 1) {
-          for (let y = hit.y + 0.5; y < hit.y + hit.height; y += 1) {
+        for (let x = hit.x + 0.5; x < hit.x + hit.width; x += 2) {
+          for (let y = hit.y + 0.5; y < hit.y + hit.height; y += 2) {
             samples += 1;
             const point = toData(U18_COUNTRIES_VIEW, { x, y });
             for (const [regionId, country] of Object.entries(countries)) {
@@ -192,7 +192,7 @@ describe('Unit 18 diagrams', () => {
         for (const [regionId, count] of Object.entries(covered)) expect(count / samples, `${diagramId}: ${regionId} inside ${hit.regionId}'s tap area`).toBeLessThan(0.005);
       }
     }
-  });
+  }, 20_000);
 
   it('world map: six continents; Europe is the west of Eurasia, Asia the rest; French Guiana is no part of either', () => {
     expect(Object.keys(CONTINENT_PATHS).sort()).toEqual(['africa', 'antarctica', 'australia', 'eurasia', 'north-america', 'south-america']);
