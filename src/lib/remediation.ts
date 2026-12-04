@@ -23,6 +23,7 @@ import { getCanonicalRewardSummary } from '@/lib/server/rewards/projection';
 import { getBalance, Learner, nowIso } from '@/lib/tasks';
 import { isQuestionVisual } from '@/lib/types';
 import { isFigureLabelling } from '@/lib/visualLabels';
+import { lcgRng, shuffleWithRng } from '@/lib/random';
 
 export { REMEDIATION_RENDERER_TYPES } from '@/lib/shared/remediationQuestion';
 export type { RemediationQuestion, RemediationRendererType } from '@/lib/shared/remediationQuestion';
@@ -147,17 +148,7 @@ function unique(values: string[]) {
 }
 
 function shuffle<T>(values: T[], seed: number) {
-  const copy = [...values];
-  let state = seed || 1;
-  const next = () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(next() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
+  return shuffleWithRng(lcgRng(seed), values);
 }
 
 function distractorsFor(type: RemediationRendererType) {

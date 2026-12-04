@@ -4,6 +4,7 @@ import { isoToAppDate } from '@/lib/appDate';
 import { hasActiveLearningExercise } from '@/lib/learningExercises';
 import { nowIso, type Learner } from '@/lib/tasks';
 import { insertServerSettledAttempt } from '@/lib/server/attempts/attemptRow';
+import { seedFromString } from '@/lib/random';
 import { getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import {
   applyPracticeAction,
@@ -351,11 +352,8 @@ export function activeSessionIds(learner: Learner): Array<{ id: string; unitId: 
   return db.prepare("SELECT id, unitId, mode FROM english_vocab_sessions WHERE learner = ? AND status = 'active'").all(learner) as Array<{ id: string; unitId: string | null; mode: VocabMode }>;
 }
 
-function seedFor(id: string) {
-  let hash = 2166136261;
-  for (const char of id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
-  return hash;
-}
+// The session's seed from its id (vs_<uuid>, ASCII), stored with the session.
+const seedFor = seedFromString;
 
 // Starts a session, or returns the one already in progress for this unit and
 // mode. Every access rule is checked here, so a direct URL or API call cannot
