@@ -119,13 +119,23 @@ export default function TextbookTest({ scope, courseId, unitId }: { scope: Textb
     ).then(() => undefined);
   }, [act, client]);
 
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const pendingQuestion = useRef<string | null>(null);
+
+  // Sends the answer still waiting for its autosave timer, if any.
+  const flushPending = useCallback(() => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    const questionId = pendingQuestion.current;
+    pendingQuestion.current = null;
+    return questionId ? saveRef.current(questionId) : Promise.resolve();
+  }, []);
+
   const flushCurrent = useCallback(() => {
-    if (timer.current !== null) {
-      window.clearTimeout(timer.current);
-      timer.current = null;
-    }
+    void flushPending();
     return current ? save(current.id) : Promise.resolve();
-  }, [current, save]);
+  }, [current, flushPending, save]);
 
   const change = (next: AnswerDraft) => {
     if (!current) return;
@@ -133,15 +143,28 @@ export default function TextbookTest({ scope, courseId, unitId }: { scope: Textb
     setDrafts((all) => ({ ...all, [questionId]: next }));
     draftsRef.current = { ...draftsRef.current, [questionId]: next };
     if (timer.current !== null) window.clearTimeout(timer.current);
+    pendingQuestion.current = questionId;
     timer.current = window.setTimeout(() => {
       timer.current = null;
+      pendingQuestion.current = null;
       void save(questionId);
     }, AUTOSAVE_MS);
   };
 
-  useEffect(() => () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-  }, []);
+  // Leaving within the autosave delay ("← Õppetükk", browser back, the app
+  // going to the background) used to drop the last answer: unmounting only
+  // cleared the timer. The waiting answer is sent instead; the request is not
+  // tied to this component, so it completes after the page has moved on.
+  useEffect(() => {
+    const onHidden = () => { if (document.visibilityState === 'hidden') void flushPending(); };
+    window.addEventListener('pagehide', flushPending);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.removeEventListener('pagehide', flushPending);
+      document.removeEventListener('visibilitychange', onHidden);
+      void flushPending();
+    };
+  }, [flushPending]);
 
   const goTo = (target: number) => {
     void flushCurrent();

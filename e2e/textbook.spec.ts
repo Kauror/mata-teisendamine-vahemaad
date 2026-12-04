@@ -391,6 +391,29 @@ test('preview test: pause and resume, 18/20 fails, targeted practice, 19/20 pass
   await expect(page.locator(`.tb-unit-card[data-unit-id="${PLANT}"]`)).toHaveAttribute('data-status', 'start_learning');
 });
 
+test('preview test: an answer given just before leaving is kept', async ({ page }) => {
+  // Audit 4.12, item 4: "← Õppetükk" right after answering, inside the
+  // autosave delay, used to drop that answer.
+  test.setTimeout(150_000);
+  await signInAsParent(page);
+  await resetPreview(page);
+  const detail = await unitKeys(page, WATER);
+  const keys = new Map(detail.questions.map((question) => [question.id, question]));
+  await readAllViaApi(page, detail);
+  await practiseViaApi(page, detail);
+
+  await openSessionPage(page, `${previewUnit(WATER)}/test`);
+  await expect(page.locator('.tb-question-eyebrow')).toHaveText('Küsimus 1/20');
+  const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/answer') && response.ok());
+  await answerInUi(page, keys.get(await currentQuestionId(page))!, true);
+  await page.getByRole('link', { name: '← Õppetükk' }).click();
+  await saved;
+  await expect(page).toHaveURL(new RegExp(`${previewUnit(WATER)}$`));
+
+  await page.getByRole('link', { name: 'Jätka testi' }).first().click();
+  await expect(page.locator('.tb-test-grid-button[data-answered="true"]')).toHaveCount(1);
+});
+
 test('preview test: an ordering row can be dragged into a new place', async ({ page }) => {
   test.setTimeout(150_000);
   await signInAsParent(page);
