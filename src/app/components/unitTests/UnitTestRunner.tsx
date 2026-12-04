@@ -9,17 +9,17 @@ import { formatPoints } from '@/lib/unitTests/grading';
 import type { Answers, Mark } from '@/lib/unitTests/types';
 import { VOCAB_HOME_ROUTE } from '@/lib/vocabulary/constants';
 import { sheetSlots, UnitTestSheet } from './UnitTestSheet';
+import { UnitTestAnswerSaver, type SaveTransport } from './answerSaver';
 
 // The child's side of an English unit test (kontrolltöö): answer, save as you
 // go, hand in; then wait for the parent, fix what was sent back, and see the
 // grade with the right answers. The server owns every rule; this page only
 // shows and sends.
 //
-// Saving: changes are collected and sent one request at a time (never two in
-// flight), so a slow answer can never make the next save look stale. If the
-// server still answers "stale" (another tab), the page takes the server's
-// revision and sends its own unsaved changes again instead of throwing them
-// away. Leaving the page (back, closing, switching apps) sends what is left.
+// Saving lives in answerSaver.ts: one request at a time, a stale answer from
+// another tab is retried with the server's revision, and leaving the page
+// (back, closing, switching apps) sends what is left behind any save that is
+// still in flight.
 
 type Problem = { message: string; retry?: () => void };
 
@@ -48,6 +48,12 @@ async function post(url: string, body: unknown, keepalive = false) {
   }
 }
 
+// Every save is keepalive: a save in flight when the page closes still lands.
+const saveTransport: SaveTransport = async (attemptId, payload) => {
+  const response = await post(`/api/english/unit-tests/${encodeURIComponent(attemptId)}`, payload, true);
+  return { ok: response.ok, status: response.status, body: await readJson(response) };
+};
+
 export default function UnitTestRunner({ unitId, attemptId }: { unitId: string; attemptId: string | null }) {
   const [view, setView] = useState<ChildAttemptView | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
@@ -55,23 +61,44 @@ export default function UnitTestRunner({ unitId, attemptId }: { unitId: string; 
   const [saving, setSaving] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'failed'>('idle');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const dirty = useRef<Answers>({});
-  const revision = useRef(0);
-  const viewRef = useRef<ChildAttemptView | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
   const topRef = useRef<HTMLDivElement>(null);
   const shownStatus = useRef<string | null>(null);
   const fixCursor = useRef(-1);
+  const saverRef = useRef<UnitTestAnswerSaver | null>(null);
 
   const accept = useCallback((next: ChildAttemptView, keepLocal = false) => {
-    viewRef.current = next;
+    const saver = saverRef.current;
+    const unsaved = saver?.unsaved ?? {};
+    saver?.adopt(next, keepLocal);
     setView(next);
-    revision.current = next.revision;
     // While answering, edits the server has not seen yet stay on screen.
-    setAnswers(keepLocal ? { ...next.answers, ...dirty.current } : next.answers);
-    if (!keepLocal) dirty.current = {};
+    setAnswers(keepLocal ? { ...next.answers, ...unsaved } : next.answers);
   }, []);
+
+  if (!saverRef.current) {
+    saverRef.current = new UnitTestAnswerSaver(saveTransport, {
+      saving: () => setSaving('saving'),
+      saved: (next, previous, submit) => {
+        if (submit || next.status !== previous.status) accept(next);
+        setSaving(saverRef.current?.hasUnsaved() ? 'pending' : 'saved');
+        setProblem(null);
+      },
+      conflict: (state, message) => {
+        accept(state);
+        setSaving('idle');
+        setProblem({ message });
+      },
+      failed: (message, retry) => {
+        setSaving('failed');
+        setProblem({
+          message: message ?? 'Vastuseid ei saanud salvestada. Kontrolli internetiühendust — vastused on alles ja salvestuvad, kui ühendus tuleb tagasi.',
+          retry
+        });
+      }
+    });
+  }
+  const saver = saverRef.current;
 
   const load = useCallback(() => {
     setProblem(null);
@@ -89,88 +116,29 @@ export default function UnitTestRunner({ unitId, attemptId }: { unitId: string; 
 
   useEffect(load, [load]);
 
-  // One request: the collected changes (and, with submit, handing in).
-  const sendNow = useCallback(async (submit: boolean, attempt = 0): Promise<boolean> => {
-    const current = viewRef.current;
-    if (!current) return false;
-    const changes = dirty.current;
-    if (!submit && Object.keys(changes).length === 0) return true;
-    dirty.current = {};
-    setSaving('saving');
-    try {
-      const response = await post(`/api/english/unit-tests/${encodeURIComponent(current.id)}`, { revision: revision.current, answers: changes, submit });
-      const body = await readJson(response);
-      if (response.ok) {
-        const next = body as unknown as ChildAttemptView;
-        revision.current = next.revision;
-        if (submit || next.status !== current.status) accept(next);
-        else viewRef.current = next;
-        setSaving(Object.keys(dirty.current).length > 0 ? 'pending' : 'saved');
-        setProblem(null);
-        return true;
-      }
-      dirty.current = { ...changes, ...dirty.current };
-      const state = body.state as ChildAttemptView | undefined;
-      if (response.status === 409 && state && state.status === current.status && attempt < 2) {
-        // Another tab saved in between: take its revision and send ours again.
-        revision.current = state.revision;
-        viewRef.current = state;
-        return sendNow(submit, attempt + 1);
-      }
-      if (response.status === 409 && state) {
-        accept(state);
-        setSaving('idle');
-        setProblem({ message: typeof body.message === 'string' ? body.message : 'Kontrolltöö on vahepeal muutunud.' });
-        return false;
-      }
-      setSaving('failed');
-      setProblem({ message: typeof body.message === 'string' ? body.message : 'Vastuseid ei saanud salvestada. Proovi uuesti.', retry: () => void enqueue(submit) });
-      return false;
-    } catch {
-      dirty.current = { ...changes, ...dirty.current };
-      setSaving('failed');
-      setProblem({ message: 'Vastuseid ei saanud salvestada. Kontrolli internetiühendust — vastused on alles ja salvestuvad, kui ühendus tuleb tagasi.', retry: () => void enqueue(submit) });
-      return false;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accept]);
-
-  // Requests go out one after another, never in parallel.
   const enqueue = useCallback((submit: boolean) => {
     if (timer.current) clearTimeout(timer.current);
-    const run = queue.current.then(() => sendNow(submit), () => sendNow(submit));
-    queue.current = run;
-    return run;
-  }, [sendNow]);
+    return saver.enqueue(submit);
+  }, [saver]);
 
   const change = useCallback((key: string, value: string) => {
     setAnswers((current) => ({ ...current, [key]: value }));
-    dirty.current = { ...dirty.current, [key]: value };
+    saver.change(key, value);
     setSaving('pending');
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void enqueue(false), SAVE_DELAY_MS);
-  }, [enqueue]);
+  }, [enqueue, saver]);
 
   // Leaving the page, hiding it or losing the connection must not lose the
-  // last answers: send them right away (keepalive survives the page closing).
+  // last answers: send them right away, behind any save already in flight.
   useEffect(() => {
     const flush = () => {
-      const current = viewRef.current;
-      if (!current || Object.keys(dirty.current).length === 0) return;
+      if (!saver.hasUnsaved()) return;
       if (timer.current) clearTimeout(timer.current);
-      const changes = dirty.current;
-      void post(`/api/english/unit-tests/${encodeURIComponent(current.id)}`, { revision: revision.current, answers: changes, submit: false }, true)
-        .then(async (response) => {
-          if (!response.ok) return;
-          const next = await readJson(response) as unknown as ChildAttemptView;
-          revision.current = next.revision;
-          for (const [key, value] of Object.entries(changes)) if (dirty.current[key] === value) delete dirty.current[key];
-          setSaving(Object.keys(dirty.current).length > 0 ? 'pending' : 'saved');
-        })
-        .catch(() => undefined);
+      void saver.flush();
     };
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
-    const onOnline = () => { if (Object.keys(dirty.current).length > 0) void enqueue(false); };
+    const onOnline = () => { if (saver.hasUnsaved()) void enqueue(false); };
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('online', onOnline);
@@ -181,7 +149,7 @@ export default function UnitTestRunner({ unitId, attemptId }: { unitId: string; 
       flush();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [enqueue]);
+  }, [enqueue, saver]);
 
   // A new state (handed in, sent back, graded) is announced at the top of the
   // page, where the child cannot see it from the bottom of a long test.
