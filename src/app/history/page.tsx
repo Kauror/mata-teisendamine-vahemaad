@@ -237,9 +237,13 @@ export default function HistoryPage() {
       if (!readDates(timelines).some((iso) => appDateOf(iso) >= start)) {
         const older = nextWindowStart(start, readDates(timelines));
         if (older) {
-          start = older;
-          ({ timelines } = await extendAll(timelines, start));
+          const wider = await extendAll(timelines, older);
           if (!active) return;
+          // Only a complete read widens the window (no half-filled month).
+          if (wider.allOk) {
+            start = older;
+            timelines = wider.timelines;
+          }
         }
       }
       timelinesRef.current = timelines;
