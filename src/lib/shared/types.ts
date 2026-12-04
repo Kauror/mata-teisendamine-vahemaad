@@ -171,7 +171,7 @@ export type ServerAttempt = {
   // Reward settlement so a held (withheld / needs_review) attempt is not shown as
   // an ordinary confirmed history item once the outbox row is cleared (RTM2-H03).
   // Absent/'eligible' for legacy v1 rows and normal v2 rows.
-  rewardSettlementStatus?: 'eligible' | 'withheld' | 'needs_review' | null;
+  rewardSettlementStatus?: 'eligible' | 'withheld' | 'needs_review' | 'declined' | null;
   reviewReasonCode?: string | null;
   // Compact but complete review payload, retained by IndexedDB after sync so a
   // confirmed result remains reviewable without a network route.

@@ -284,7 +284,7 @@ export type OfflineHistoryItem = {
   // Preserved so a reward-held attempt is not shown as an ordinary confirmed
   // item once its outbox row is cleared (RTM2-H03), and so cached offline history
   // can explain why the stars are held (RTM3-H02).
-  rewardSettlementStatus?: 'eligible' | 'withheld' | 'needs_review' | null;
+  rewardSettlementStatus?: 'eligible' | 'withheld' | 'needs_review' | 'declined' | null;
   reviewReasonCode?: string | null;
   pending?: boolean;
   localStatus?: 'pending' | 'syncing' | 'rejected' | 'needs_review';

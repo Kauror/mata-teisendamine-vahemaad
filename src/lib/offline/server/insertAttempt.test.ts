@@ -6,7 +6,7 @@ import { cid, FIXTURE_DEVICE_ID, FIXTURE_EXERCISE as EXERCISE, resetAttemptData 
 import { getBalance } from '@/lib/tasks';
 import { getLearningPointSettings, updateLearningPointSettings } from '@/lib/learningPoints';
 import { runSyncPullV2 } from '@/lib/offline/server/syncService';
-import { approveHeldRewardAttempt } from '@/lib/server/rewards/projection';
+import { approveHeldRewardAttempt, declineHeldRewardAttempt, listHeldRewardAttempts } from '@/lib/server/rewards/projection';
 
 // insertAttempt only ever writes protocol-v2 attempts (its one production
 // caller is the v2 sync push), so every case here is a real v2 submission.
@@ -136,6 +136,33 @@ describe('an attempt dated to an earlier day than its arrival', () => {
     expect(stored).toMatchObject({ rewardSettlementStatus: 'needs_review', reviewReasonCode: 'late_completion' });
     expect(getBalance('kiur')).toBe(0);
     approveHeldRewardAttempt(stored.id);
+    expect(getBalance('kiur')).toBe(1);
+  });
+
+  it('can be declined: no stars, off the review list, devices told to refresh', () => {
+    const served = serveGrant();
+    insertAttempt(v2Attempt(served, 'backdated-2', '2026-07-12T09:00:00.000Z', 15));
+    const { id } = db.prepare('SELECT id FROM attempts WHERE clientAttemptId = ?').get(cid('backdated-2')) as { id: number };
+    expect(listHeldRewardAttempts().map((item) => item.id)).toContain(id);
+    const changesBefore = (db.prepare("SELECT COUNT(*) AS n FROM server_change_log WHERE stream = 'attemptChanges'").get() as { n: number }).n;
+
+    expect(declineHeldRewardAttempt(id)).toBe(true);
+
+    expect(db.prepare('SELECT rewardSettlementStatus FROM attempts WHERE id = ?').get(id)).toEqual({ rewardSettlementStatus: 'declined' });
+    expect(listHeldRewardAttempts().map((item) => item.id)).not.toContain(id);
+    expect(getBalance('kiur')).toBe(0);
+    expect((db.prepare("SELECT COUNT(*) AS n FROM server_change_log WHERE stream = 'attemptChanges'").get() as { n: number }).n).toBe(changesBefore + 1);
+    // A second decline is a no-op.
+    expect(declineHeldRewardAttempt(id)).toBe(false);
+  });
+
+  it('cannot decline an attempt that already paid out', () => {
+    const served = serveGrant();
+    insertAttempt(v2Attempt(served, 'paid-1', '2026-07-14T09:00:00.000Z', 15));
+    const { id } = db.prepare('SELECT id FROM attempts WHERE clientAttemptId = ?').get(cid('paid-1')) as { id: number };
+    expect(getBalance('kiur')).toBe(1);
+    expect(declineHeldRewardAttempt(id)).toBe(false);
+    expect(db.prepare('SELECT rewardSettlementStatus FROM attempts WHERE id = ?').get(id)).toEqual({ rewardSettlementStatus: 'eligible' });
     expect(getBalance('kiur')).toBe(1);
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dayWord, entryWord, exerciseWord, groupHistoryByMonth, itemWord, prizeWord, questionWord, starWord, subjectLabel, todayStandings, taskWord, todayStandingsSummary, trophyWord } from '@/lib/history';
+import { DECLINED_REWARD_MESSAGE, dayWord, HELD_REWARD_MESSAGE, rewardStatusMessage, entryWord, exerciseWord, groupHistoryByMonth, itemWord, prizeWord, questionWord, starWord, subjectLabel, todayStandings, taskWord, todayStandingsSummary, trophyWord } from '@/lib/history';
 import { LEARNING_EXERCISE_SUBJECT_LABELS } from '@/lib/shared/types';
 
 // Estonian takes the nominative after exactly 1 and the partitive after every
@@ -134,5 +134,15 @@ describe('history month groups', () => {
     const { recentDays, months } = groupHistoryByMonth(['2026-09-30T22:30:00Z'], (item) => item, '2026-10-12');
     expect([...recentDays.keys()]).toEqual(['1.10.2026']);
     expect(months).toEqual([]);
+  });
+});
+
+describe('rewardStatusMessage', () => {
+  it('explains a held, a declined and a normal exercise', () => {
+    expect(rewardStatusMessage('needs_review')).toBe(HELD_REWARD_MESSAGE);
+    expect(rewardStatusMessage('withheld')).toBe(HELD_REWARD_MESSAGE);
+    expect(rewardStatusMessage('declined')).toBe(DECLINED_REWARD_MESSAGE);
+    expect(rewardStatusMessage('eligible')).toBeNull();
+    expect(rewardStatusMessage(null)).toBeNull();
   });
 });

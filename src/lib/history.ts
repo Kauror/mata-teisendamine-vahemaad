@@ -92,6 +92,20 @@ export function isHeldReward(status?: string | null): boolean {
 // detail whenever an attempt is held for parent approval (RTM3-H02).
 export const HELD_REWARD_MESSAGE = 'Tulemus on salvestatud. Tähed ootavad vanema kinnitust.';
 
+// The parent looked at a held attempt and decided it earns no stars.
+export function isDeclinedReward(status?: string | null): boolean {
+  return status === 'declined';
+}
+
+export const DECLINED_REWARD_MESSAGE = 'Tulemus on salvestatud. Vanem otsustas, et selle eest tähti ei tule.';
+
+// The one line shown under a held or declined exercise, or null for a normal one.
+export function rewardStatusMessage(status?: string | null): string | null {
+  if (isHeldReward(status)) return HELD_REWARD_MESSAGE;
+  if (isDeclinedReward(status)) return DECLINED_REWARD_MESSAGE;
+  return null;
+}
+
 
 // Today's row out of the stored daily standings (/api/leaderboard). Kept pure
 // and separate from the fetch so the "which row is today, and what if there
