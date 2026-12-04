@@ -4,7 +4,7 @@
 // actionId), so the server applies it at most once.
 
 import { csrfHeaders } from '@/lib/auth/client';
-import { ACTION_ID_PATTERN } from '@/lib/textbook/api';
+import { newActionId, RETRY_DELAYS_MS, sendWithRetry } from '@/lib/clientRequest';
 import { mapUrl, seasPath, type LevelId } from '@/content/kaardimang/regions';
 import type { KaardimangPlayer } from '@/lib/kaardimang/competition';
 import type { MapViewData, SeasOverlay } from '@/content/kaardimang/types';
@@ -30,41 +30,24 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: ClientError 
 
 export const OFFLINE_MESSAGE = 'Kaardimäng vajab internetiühendust. Kontrolli ühendust ja proovi uuesti.';
 
-export function newActionId(): string {
-  const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
-  return ACTION_ID_PATTERN.test(id) ? id : `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
-}
-
-const RETRY_DELAYS_MS = [400, 900];
+export { newActionId };
 
 async function send<T>(scope: KaardimangScope | 'parent', url: string, init: RequestInit, retries: number): Promise<Result<T>> {
   const headers = csrfHeaders(init.headers, scope === 'child' ? 'app_csrf' : 'parent_csrf');
-  for (let attempt = 0; ; attempt += 1) {
-    let response: Response;
-    try {
-      response = await fetch(url, { ...init, headers });
-    } catch {
-      if (attempt < retries) {
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt] ?? 1200));
-        continue;
-      }
-      return { ok: false, error: { code: 'offline', status: 0, message: OFFLINE_MESSAGE } };
+  const outcome = await sendWithRetry((input, options) => fetch(input, options), url, { ...init, headers }, retries);
+  if (outcome.kind === 'offline') return { ok: false, error: { code: 'offline', status: 0, message: OFFLINE_MESSAGE } };
+  const { response, body } = outcome;
+  if (response.ok) return { ok: true, data: body as T };
+  const record = (body && typeof body === 'object' ? body : {}) as Partial<KaardimangErrorResponse>;
+  return {
+    ok: false,
+    error: {
+      code: typeof record.code === 'string' ? record.code : 'unknown',
+      status: response.status,
+      message: typeof record.message === 'string' && record.message ? record.message : 'Midagi läks valesti. Proovi uuesti.',
+      ...(record.round ? { round: record.round } : {})
     }
-    const body = await response.json().catch(() => null) as unknown;
-    if (response.ok) return { ok: true, data: body as T };
-    const record = (body && typeof body === 'object' ? body : {}) as Partial<KaardimangErrorResponse>;
-    return {
-      ok: false,
-      error: {
-        code: typeof record.code === 'string' ? record.code : 'unknown',
-        status: response.status,
-        message: typeof record.message === 'string' && record.message ? record.message : 'Midagi läks valesti. Proovi uuesti.',
-        ...(record.round ? { round: record.round } : {})
-      }
-    };
-  }
+  };
 }
 
 const get = <T,>(scope: KaardimangScope | 'parent', url: string) => send<T>(scope, url, { method: 'GET', cache: 'no-store' }, 0);

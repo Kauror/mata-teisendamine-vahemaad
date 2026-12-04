@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { parentFetch } from '@/app/components/parent/parentApi';
+import { useParentApi } from '@/app/components/parent/useParentApi';
 import type { ParentUnitSummary, ParentWordDetail } from '@/lib/server/vocabulary/overview';
 import type { ImportCell, ImportMapping, ImportMode, ImportPlan, ImportTable } from '@/lib/vocabulary/importPlan';
 
@@ -19,6 +20,19 @@ async function request<T>(input: string, init: RequestInit = {}): Promise<T> {
 
 function json(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
+// A write goes through the hub's one-at-a-time save guard like every other
+// parent panel (useParentApi().guarded); a refusal shows the server's message.
+function useGuardedWrite(setError: (value: string) => void) {
+  const api = useParentApi();
+  return useCallback((work: () => Promise<void>, fallback: string) => api.guarded(async () => {
+    try {
+      await work();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : fallback);
+    }
+  }), [api, setError]);
 }
 
 function unitWord(count: number) {
@@ -71,6 +85,7 @@ function columnLetter(index: number) {
 }
 
 function VocabularyImport({ onImported, setNotice, setError }: { onImported: () => void; setNotice: (value: string) => void; setError: (value: string) => void }) {
+  const api = useParentApi();
   const [fileName, setFileName] = useState('');
   const [sheets, setSheets] = useState<ParsedSheet[]>([]);
   const [sheetIndex, setSheetIndex] = useState(0);
@@ -157,7 +172,7 @@ function VocabularyImport({ onImported, setNotice, setError }: { onImported: () 
     }
   };
 
-  const commit = async () => {
+  const commit = () => api.guarded(async () => {
     if (!sheet || !mapping || !preview) return;
     setBusy(true);
     try {
@@ -173,7 +188,7 @@ function VocabularyImport({ onImported, setNotice, setError }: { onImported: () 
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const errors = preview?.plan.issues.filter((issue) => issue.severity === 'error') ?? [];
   const warnings = preview?.plan.issues.filter((issue) => issue.severity === 'warning') ?? [];
@@ -286,6 +301,7 @@ function toPayload(form: WordForm) {
 }
 
 function UnitWords({ unit, setError, onChanged }: { unit: ParentUnitSummary; setError: (value: string) => void; onChanged: () => void }) {
+  const write = useGuardedWrite(setError);
   const [data, setData] = useState<{ words: ParentWordDetail[]; mostMissed: Array<{ id: string; english: string; estonian: string; mistakes: number }> } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<WordForm>(emptyWordForm);
@@ -297,34 +313,28 @@ function UnitWords({ unit, setError, onChanged }: { unit: ParentUnitSummary; set
   useEffect(load, [load, unit.contentVersion]);
 
   const save = async (wordId: string) => {
-    try {
+    await write(async () => {
       await request(`/api/parent/english-vocabulary/words/${wordId}`, json('PATCH', toPayload(form)));
       setEditing(null);
       onChanged();
       load();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Sõna ei saanud salvestada.');
-    }
+    }, 'Sõna ei saanud salvestada.');
   };
   const setRetired = async (wordId: string, retired: boolean) => {
-    try {
+    await write(async () => {
       await request(`/api/parent/english-vocabulary/words/${wordId}`, json('PATCH', { retired }));
       onChanged();
       load();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Sõna ei saanud muuta.');
-    }
+    }, 'Sõna ei saanud muuta.');
   };
   const add = async (event: FormEvent) => {
     event.preventDefault();
-    try {
+    await write(async () => {
       await request(`/api/parent/english-vocabulary/units/${unit.id}/words`, json('POST', toPayload(newWord)));
       setNewWord(emptyWordForm);
       onChanged();
       load();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Sõna ei saanud lisada.');
-    }
+    }, 'Sõna ei saanud lisada.');
   };
 
   if (!data) return <p>Laadin sõnu…</p>;
@@ -387,30 +397,27 @@ function UnitWords({ unit, setError, onChanged }: { unit: ParentUnitSummary; set
 }
 
 function UnitRow({ unit, onChanged, setError, setNotice }: { unit: ParentUnitSummary; onChanged: () => void; setError: (value: string) => void; setNotice: (value: string) => void }) {
+  const write = useGuardedWrite(setError);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(unit.title);
   const [unitNumber, setUnitNumber] = useState(String(unit.unitNumber));
 
   const patch = async (body: Record<string, unknown>, notice: string) => {
-    try {
+    await write(async () => {
       await request(`/api/parent/english-vocabulary/units/${unit.id}`, json('PATCH', body));
       setNotice(notice);
       setEditing(false);
       onChanged();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Õppetükki ei saanud muuta.');
-    }
+    }, 'Õppetükki ei saanud muuta.');
   };
   const remove = async () => {
     if (!window.confirm(`Kustutada ${unit.label}?`)) return;
-    try {
+    await write(async () => {
       await request(`/api/parent/english-vocabulary/units/${unit.id}`, { method: 'DELETE' });
       setNotice('Õppetükk kustutatud.');
       onChanged();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Õppetükki ei saanud kustutada.');
-    }
+    }, 'Õppetükki ei saanud kustutada.');
   };
 
   const access = accessLabel(unit);
@@ -467,6 +474,7 @@ function UnitRow({ unit, onChanged, setError, setNotice }: { unit: ParentUnitSum
 }
 
 export default function ParentEnglishVocabulary({ setNotice, setError }: { setNotice: (value: string) => void; setError: (value: string) => void }) {
+  const write = useGuardedWrite(setError);
   const [units, setUnits] = useState<ParentUnitSummary[] | null>(null);
   const [unitNumber, setUnitNumber] = useState('');
   const [title, setTitle] = useState('');
@@ -480,15 +488,13 @@ export default function ParentEnglishVocabulary({ setNotice, setError }: { setNo
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
-    try {
+    await write(async () => {
       await request('/api/parent/english-vocabulary/units', json('POST', { unitNumber: Number(unitNumber), title }));
       setUnitNumber('');
       setTitle('');
       setNotice('Õppetükk loodud.');
       load();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Õppetükki ei saanud luua.');
-    }
+    }, 'Õppetükki ei saanud luua.');
   };
 
   return (
