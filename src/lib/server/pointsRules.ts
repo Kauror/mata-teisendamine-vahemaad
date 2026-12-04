@@ -65,7 +65,7 @@ function learningSection(): PointsRuleSection {
     lines.push(`Sama harjutus samal päeval uuesti: iga kord ${stars(learning.decayStep)} vähem${learning.minimumValue > 0 ? `, aga vähemalt ${stars(learning.minimumValue)}` : ''}.`);
   }
   if (learning.expectedQuestionCounts) {
-    lines.push('Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem.');
+    lines.push('Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem. Kordamine annab alati täie väärtuse.');
   }
   lines.push(`Harjutustest saab päevas kokku kuni ${stars(learning.dailyCap)}.`);
   if (learning.uncappedRunnerIds?.length) {

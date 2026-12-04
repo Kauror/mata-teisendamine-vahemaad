@@ -8,7 +8,7 @@ import {
 } from '@/lib/server/rewards/policy';
 import { projectCanonicalRewardsPure, type ProjectionAttempt } from '@/lib/server/rewards/projection';
 import { UNIT_TEST_RUNNER_ID } from '@/lib/server/unitTests/store';
-import { REMEDIATION_RUNNER_ID, REMEDIATION_QUESTION_COUNT } from '@/lib/remediation';
+import { REMEDIATION_RUNNER_ID } from '@/lib/remediation';
 
 // Audit 2026-12-04:
 // #9  a kontrolltöö is back-dated to its hand-in time and used to take that
@@ -16,8 +16,9 @@ import { REMEDIATION_RUNNER_ID, REMEDIATION_QUESTION_COUNT } from '@/lib/remedia
 //     child saw "+1 ⭐" and the balance did not move). It is now paid outside
 //     the daily cap.
 // #10 Loodusõpetus with 10 instead of 25 tasks and a Kordamine round of 5
-//     instead of 15 paid a full star; a session shorter than the runner's
-//     standard length now pays in proportion.
+//     instead of 15 paid a full star. A Loodusõpetus session shorter than 10
+//     now pays in proportion; Kordamine keeps a full value (its length
+//     follows the child's open mistakes; parent's decision).
 // Both live in a new reward policy version; attempts stamped with an older one
 // keep exactly the stars they had.
 
@@ -82,8 +83,8 @@ describe('kontrolltöö stars outside the daily cap (#9)', () => {
 });
 
 describe('short sessions pay in proportion (#10)', () => {
-  it('scales Loodusõpetus below 10 tasks and Kordamine below a full round', () => {
-    expect(CURRENT_EXPECTED_QUESTION_COUNTS).toMatchObject({ math: 15, 'math:tekstulesanded': 5, 'kiur-science': 10, [REMEDIATION_RUNNER_ID]: REMEDIATION_QUESTION_COUNT });
+  it('scales Loodusõpetus below 10 tasks and leaves a short Kordamine round at full value', () => {
+    expect(CURRENT_EXPECTED_QUESTION_COUNTS).toEqual({ math: 15, 'math:tekstulesanded': 5, 'kiur-science': 10 });
     const rows = [
       attempt(1, 9, { runnerId: 'kiur-science', exerciseId: 'kiur.science.loodusopetus', score: 10, questionCount: 10, topic: 'segaharjutus' }),
       attempt(2, 9, { runnerId: 'kiur-science', exerciseId: 'science-b', score: 25, questionCount: 25, topic: 'segaharjutus' }),
@@ -98,7 +99,7 @@ describe('short sessions pay in proportion (#10)', () => {
     expect(study(2)).toBe(1);
     expect(study(3)).toBe(0.1);
     expect(study(4)).toBe(1);
-    expect(study(5)).toBe(0.33);
+    expect(study(5)).toBe(1);
   });
 
   it('keeps the full value for attempts stamped with the previous policy', () => {

@@ -53,10 +53,11 @@ export type RewardScoreTiers = {
 export const CURRENT_SCORE_TIERS: RewardScoreTiers = { fullValueScorePercent: 0.75, partialValueFactor: 0.5 };
 // Maths sessions are 15 questions; Kiur's word problems (tekstülesanded) are 5.
 // Audit 2026-12-04 #10: Loodusõpetus (the mixed science runner) starts with 10
-// tasks (25 is the long option, and pays the same as 10), and a Kordamine round
-// is up to 15 questions; a shorter one pays in proportion. Other runners have
-// their own fixed sizes or are timed, and are not scaled.
-export const CURRENT_EXPECTED_QUESTION_COUNTS: Record<string, number> = { math: 15, 'math:tekstulesanded': 5, 'kiur-science': 10, remediation: 15 };
+// tasks (25 is the long option, and pays the same as 10); a shorter one pays
+// in proportion. Kordamine is deliberately NOT scaled: a round is short because
+// the child has few open mistakes, not by choice (parent's decision 4.12).
+// Other runners have their own fixed sizes or are timed, and are not scaled.
+export const CURRENT_EXPECTED_QUESTION_COUNTS: Record<string, number> = { math: 15, 'math:tekstulesanded': 5, 'kiur-science': 10 };
 // The kontrolltöö (English unit test, server/unitTests/store.ts) is approved
 // by the parent and back-dated to the day it was handed in (B6). Its stars sit
 // outside the daily cap (audit 2026-12-04 #9). Kept as a literal so this module

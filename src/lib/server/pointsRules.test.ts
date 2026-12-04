@@ -39,7 +39,7 @@ describe('Mille eest tähti saab', () => {
       'Iga tehtud harjutus annab 1,5 ⭐, kui vähemalt 75% vastustest on õiged.',
       'Kui õigeid on 50–74%, annab harjutus poole sellest. Alla 50% tähti ei anna.',
       'Sama harjutus samal päeval uuesti: iga kord 0,5 ⭐ vähem, aga vähemalt 0,5 ⭐.',
-      'Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem.',
+      'Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem. Kordamine annab alati täie väärtuse.',
       'Harjutustest saab päevas kokku kuni 8 ⭐.',
       'Inglise kontrolltöö tähed tulevad sellele lisaks: need ei loe päevase piiri sisse.'
     ]);

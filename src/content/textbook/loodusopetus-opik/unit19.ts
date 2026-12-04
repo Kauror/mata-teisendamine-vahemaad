@@ -4221,7 +4221,7 @@ export const unit19: Unit = {
     {
       "id": "lo-opik-u19-q078",
       "unitId": "lo-opik-u19",
-      "stem": "Õige või vale: sisetuum on väga kuum, kuid püsib tohutu rõhu tõttu tahkena.",
+      "stem": "Õige või vale: Maa tuum koosneb peamiselt rauast ja niklist.",
       "primaryObjectiveId": "lo-opik-u19-o5",
       "variantGroupId": "lo-opik-u19-g036",
       "cognitiveLevel": "understanding",
@@ -4230,7 +4230,7 @@ export const unit19: Unit = {
         "practice": true,
         "test": true
       },
-      "explanation": "Sisetuum võib olla ligikaudu 6000 °C kuum, kuid tohutu rõhk hoiab selle tahkena.",
+      "explanation": "Maakera keskel asub peamiselt rauast ja niklist koosnev tuum.",
       "sources": [
         {
           "kind": "textbook",
