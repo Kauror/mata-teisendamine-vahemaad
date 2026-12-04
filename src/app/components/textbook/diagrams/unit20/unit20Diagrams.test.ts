@@ -1,15 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT20_DIAGRAMS } from '@/lib/textbook/diagrams/unit20';
 import { unit20 } from '@/content/textbook/loodusopetus-opik/unit20';
-import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { U20_DIAGRAM_FILES, U20_DIAGRAM_LAYOUTS } from '@/app/components/textbook/diagrams/unit20/layouts';
 import { U20_HOT_X, U20_SEAM_X } from '@/app/components/textbook/diagrams/unit20/VolcanoLocationsDiagram';
+import { drawnText, render } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 20 "Vulkaanid": the seven pictures rendered in every mode. The generic
 // checks (label fit, 44 px tap areas at 360 px, no overlaps) are in
@@ -18,20 +15,6 @@ import { U20_HOT_X, U20_SEAM_X } from '@/app/components/textbook/diagrams/unit20
 // the science depends on (magma below the ground, lava on it; the geyser
 // throws water, not lava; the location picture's volcanoes on the seam and
 // inside a plate).
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
-
-const strip = (markup: string, tag: string) => markup.replace(new RegExp(`<${tag}[^>]*>[\\s\\S]*?</${tag}>`, 'g'), '');
-
-// Text nodes of the drawing (title and description aside), plus every aria-label.
-function drawnText(markup: string) {
-  const body = strip(strip(markup, 'title'), 'desc');
-  const texts = [...body.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
-  const labels = [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1]);
-  return [...texts, ...labels];
-}
 
 function source(diagramId: string) {
   return readFileSync(path.join(__dirname, '..', U20_DIAGRAM_FILES[diagramId]), 'utf8');

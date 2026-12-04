@@ -1,17 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT17_DIAGRAMS } from '@/lib/textbook/diagrams/unit17';
 import { unit17 } from '@/content/textbook/loodusopetus-opik/unit17';
-import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { CONTINENT_PATHS, COUNTRY_PATHS, REGION_COUNTRY } from '@/app/components/textbook/diagrams/unit17/geometry';
 import {
   BALTIC_MAP, HIIUMAA, PEIPUS, SAAREMAA, U17_DIAGRAM_LAYOUTS, WATERS_MAP, WORLD_ESTONIA, WORLD_MAP, type MapTransform
 } from '@/app/components/textbook/diagrams/unit17/layouts';
+import { render } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 17 "Eesti geograafiline asend": the hemisphere schematics and the three
 // Natural Earth maps rendered in every mode. The generic checks (label fit,
@@ -20,10 +17,6 @@ import {
 // ../hotspotNeutrality.test.ts; this file adds the unit's own answer words and
 // proves the geography: which half is which, where Estonia and its
 // neighbours and waters are, and that every marker sits on its own place.
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
 
 const stripTitle = (markup: string) => markup.replace(/<title[^>]*>[\s\S]*?<\/title>/g, '');
 // Text nodes (drawn or read out, the title excluded) plus every aria-label.

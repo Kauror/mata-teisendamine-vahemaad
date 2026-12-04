@@ -1,15 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { UNIT21_DIAGRAMS } from '@/lib/textbook/diagrams/unit21';
 import { unit21 } from '@/content/textbook/loodusopetus-opik/unit21';
-import type { DiagramMode } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/components';
 import { U21_DIAGRAM_FILES, U21_DIAGRAM_LAYOUTS } from '@/app/components/textbook/diagrams/unit21/layouts';
 import { U21_WORLD_POINTS } from '@/app/components/textbook/diagrams/unit21/WorldLocationsDiagram';
+import { drawnText, render } from '@/app/components/textbook/diagrams/diagramTests.testutil';
 
 // Unit 21 "Maavärinad": the nine pictures rendered in every mode. The generic
 // checks (label fit, 44 px tap areas at 360 px, no overlaps) are in
@@ -17,20 +14,6 @@ import { U21_WORLD_POINTS } from '@/app/components/textbook/diagrams/unit21/Worl
 // that every hotspot question points at a drawn region, and the geometry the
 // science depends on (epicentre straight above the focus, map points where
 // the places are).
-
-function render(diagramId: string, mode: DiagramMode, extra: Record<string, unknown> = {}) {
-  return renderToStaticMarkup(createElement(DIAGRAM_COMPONENTS[diagramId], { mode, onSelectRegion: () => undefined, ...extra }));
-}
-
-const strip = (markup: string, tag: string) => markup.replace(new RegExp(`<${tag}[^>]*>[\\s\\S]*?</${tag}>`, 'g'), '');
-
-// Text nodes of the drawing (title and description aside), plus every aria-label.
-function drawnText(markup: string) {
-  const body = strip(strip(markup, 'title'), 'desc');
-  const texts = [...body.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim()).filter(Boolean);
-  const labels = [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1]);
-  return [...texts, ...labels];
-}
 
 function hits(diagramId: string) {
   const source = readFileSync(path.join(__dirname, '..', U21_DIAGRAM_FILES[diagramId]), 'utf8');
