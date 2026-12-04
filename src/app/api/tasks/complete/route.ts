@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { assertDeviceMayActAs } from '@/lib/server/deviceAccess';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
-import { completeTaskAssignment, Learner } from '@/lib/tasks';
+import { parseLearner, publicErrorResponse } from '@/lib/server/http/responses';
+import { completeTaskAssignment } from '@/lib/tasks';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-
-function parseLearner(value: unknown): Learner | null {
-  return value === 'kiur' || value === 'kirsi' ? value : null;
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,6 +21,6 @@ export async function POST(req: NextRequest) {
     if (deviceDenied) return deviceDenied;
     return NextResponse.json(completeTaskAssignment(assignmentId, learner));
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Tegevust ei saanud märkida.') }, { status: 409 });
+    return publicErrorResponse(error, 'Tegevust ei saanud märkida.', 409);
   }
 }

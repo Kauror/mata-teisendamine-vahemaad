@@ -1,18 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { assertDeviceMayActAs } from '@/lib/server/deviceAccess';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
-import { Learner } from '@/lib/tasks';
+import { parseLearner, publicErrorResponse } from '@/lib/server/http/responses';
 import { purchaseStoreItem } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function parseLearner(value: unknown): Learner | null {
-  return value === 'kiur' || value === 'kirsi' ? value : null;
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,6 +25,6 @@ export async function POST(req: NextRequest) {
     if (deviceDenied) return deviceDenied;
     return NextResponse.json(purchaseStoreItem(learner, itemId, undefined, clientPurchaseId));
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Ostu ei saanud teha.') }, { status: 409 });
+    return publicErrorResponse(error, 'Ostu ei saanud teha.', 409);
   }
 }

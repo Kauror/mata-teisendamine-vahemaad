@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { publicErrorMessage } from '@/lib/server/http/requestValidation';
+import { publicErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
 import { createStoreItem, getParentStoreDashboard, StoreStockType, StoreVisibility } from '@/lib/store';
 
@@ -38,6 +38,6 @@ export async function POST(req: NextRequest) {
     const id = createStoreItem(parseBody(jsonBody));
     return NextResponse.json({ id }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ message: publicErrorMessage(error, 'Poe eset ei saanud salvestada.') }, { status: 400 });
+    return publicErrorResponse(error, 'Poe eset ei saanud salvestada.', 400);
   }
 }
