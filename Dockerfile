@@ -8,7 +8,13 @@ RUN npm ci
 FROM ${NODE_IMAGE} AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev && npm cache clean --force
+# Audit 4.12 #32: the lockfile carries no libc field for Next's SWC binaries or
+# sharp's, so npm installs the glibc builds next to the musl ones this Alpine
+# image runs. The glibc SWC builds alone are over 100 MB each. `next start`
+# still needs the musl SWC binary (it compiles next.config.ts), so the build
+# stops if that is ever missing. sharp only serves next/image optimisation,
+# which the app does not use (no next/image anywhere), so it goes entirely.
+RUN npm ci --omit=dev && npm cache clean --force     && rm -rf node_modules/@next/swc-linux-x64-gnu node_modules/@next/swc-linux-arm64-gnu               node_modules/sharp node_modules/@img     && (test -d node_modules/@next/swc-linux-x64-musl || test -d node_modules/@next/swc-linux-arm64-musl)
 
 FROM ${NODE_IMAGE} AS builder
 WORKDIR /app
@@ -20,7 +26,9 @@ ENV APP_VERSION=${APP_VERSION}
 ENV MATHS_GAME_DB_FILE=:memory:
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+# .next/cache is the build's own webpack cache (hundreds of MB); the runtime
+# never reads it, and the runner copies .next whole (audit 4.12 #32).
+RUN npm run build && rm -rf .next/cache
 
 FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
