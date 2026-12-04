@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDailyStandings } from '@/lib/leaderboard';
 import { getActiveLearningStreak } from '@/lib/learningPoints';
 import { ensureMonthlyPrizeAwarded, getMonthlyTrophies } from '@/lib/monthlyCompetition';
@@ -9,6 +9,7 @@ import { queryLearningActivity } from '@/lib/server/learningActivity';
 import { homeCompetition } from '@/lib/server/kaardimang/competition';
 import { daysLeftEt } from '@/lib/kaardimang/competition';
 import { parentDecisionCount } from '@/lib/server/parentPending';
+import { isPeekingRequest } from '@/lib/server/peekRequest';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -30,14 +31,19 @@ const LEARNERS: Learner[] = ['kiur', 'kirsi'];
 // - recent attempts are /api/history rows with its learner rule;
 // - latestActivity is the newest star-free English or Loodusõpetus work
 //   (/api/learning-activity), so "Viimati" also shows practice and reading.
-export async function GET() {
+//
+// Peek mode is read-only for the children's data, as on /api/child-dashboard
+// (C3b, audit 4.12): a parent's request settles neither the monthly prize nor a
+// held streak freeze. Both are idempotent and happen on a child's next visit.
+export async function GET(req: NextRequest) {
   const today = todayDateString();
   const standings = getDailyStandings(today);
-  ensureMonthlyPrizeAwarded(today);
+  const peeking = await isPeekingRequest(req);
+  if (!peeking) ensureMonthlyPrizeAwarded(today);
 
   const children = {} as Record<Learner, { streak: number; balance: number; trophies: number; recent: unknown[]; latestActivity: unknown }>;
   for (const learner of LEARNERS) {
-    settleStreakFreezes(learner, today);
+    if (!peeking) settleStreakFreezes(learner, today);
     children[learner] = {
       streak: getActiveLearningStreak(learner, today),
       balance: getBalance(learner),

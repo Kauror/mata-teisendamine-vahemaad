@@ -5,7 +5,10 @@ import type { DeviceBinding } from '@/lib/auth/deviceBinding';
 // The parent's list of bound devices. The binding itself is the signed cookie
 // on the device (src/lib/auth/deviceBinding.ts); this list is what lets the
 // parent see which phones are bound, and remove one. A cookie whose device id
-// is no longer here counts as unbound (src/lib/server/deviceAccess.ts).
+// is no longer here counts as removed: it may act for no child until the
+// parent binds the device again (src/lib/server/deviceAccess.ts, audit 4.12 #22).
+// Note the list keeps the MAX_DEVICES most recently seen; a device that falls
+// off the end is treated as removed too.
 // One JSON row in parent_settings, like the family notice: no migration.
 
 const REGISTRY_KEY = 'device_registry';

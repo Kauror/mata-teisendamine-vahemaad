@@ -108,6 +108,16 @@ test('a failed session becomes a Kordamine round that can be answered', async ({
   await expect(page).toHaveURL(/\/kiur\/kordamine/);
   await expect(page.getByText(`1 / ${REMEDIATION_QUESTION_COUNT}`)).toBeVisible();
 
+  // The top "Tagasi" drops the round, so it asks first (audit 4.12 #18), and
+  // "Jätka kordamist" carries on where the child was.
+  await page.locator('.remediation-shell button.practice-back-button').click();
+  const stopConfirm = page.getByRole('alertdialog', { name: /Kas katkestad kordamise/ });
+  await expect(stopConfirm).toBeVisible();
+  await expect(page).toHaveURL(/\/kiur\/kordamine/);
+  await stopConfirm.getByRole('button', { name: 'Jätka kordamist' }).click();
+  await expect(stopConfirm).toHaveCount(0);
+  await expect(page.getByText(`1 / ${REMEDIATION_QUESTION_COUNT}`)).toBeVisible();
+
   // Walk the whole round. Every question must offer a way to answer, and at
   // least one must bring its drawing with it.
   let sawShape = false;

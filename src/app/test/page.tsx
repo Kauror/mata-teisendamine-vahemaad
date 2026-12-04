@@ -15,6 +15,7 @@ import {
   getCatalogueExercise,
   getLocalAttempt,
   loadRunnerSession,
+  RunnerNeedsNetworkError,
   runnerStorageFailure
 } from '@/lib/offline/api';
 import type { CatalogueContract } from '@/lib/offline/api';
@@ -172,7 +173,7 @@ function TestPageContent() {
         return;
       }
       const contract = learnerId ? await getCatalogueContract(learnerId) : null;
-      if (learnerId && !contract) throw new Error('Ühenda seade internetiga, et matemaatikaharjutused ette valmistada.');
+      if (learnerId && !contract) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et matemaatikaharjutused ette valmistada.');
       const catalogueExercise = learnerId
         ? await getCatalogueExercise(learnerId, { exerciseId: exerciseIdParam, subject, topic, category: categoryParam })
         : null;

@@ -41,4 +41,22 @@ describe('family login throttling', () => {
     expect((await POST(request('a longer family passphrase'))).status).toBe(200);
     expect((db.prepare('SELECT COUNT(*) AS count FROM auth_login_limits').get() as { count: number }).count).toBe(1);
   });
+
+  // Audit 4.12 #30: the check and the count used to be separated by the hash,
+  // so twenty parallel guesses all passed the check before any was counted.
+  it('refuses a parallel burst past the five free failures', async () => {
+    const responses = await Promise.all(Array.from({ length: 20 }, (_, index) => POST(request('wrong', `burst-${index}`))));
+    const statuses = responses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(15);
+  });
+
+  it('counts only the wrong guess when the right PIN arrives in the same burst', async () => {
+    const [wrong, right] = await Promise.all([POST(request('wrong')), POST(request('a longer family passphrase'))]);
+    expect(wrong.status).toBe(401);
+    expect(right.status).toBe(200);
+    // The right PIN hands back its reserved failure: only the wrong one counts.
+    const global = db.prepare("SELECT failureCount FROM auth_login_limits").all() as Array<{ failureCount: number }>;
+    expect(global).toEqual([{ failureCount: 1 }]);
+  });
 });

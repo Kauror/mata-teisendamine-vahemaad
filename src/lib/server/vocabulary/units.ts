@@ -260,6 +260,11 @@ export function deleteUnit(unitId: string) {
     if (unitHasHistory(unitId) || progress) {
       throw new VocabConflictError('Seda õppetükki on juba kasutatud. Kustutamise asemel peida see (eemalda avaldamine).');
     }
+    // A started kontrolltöö points at the unit (foreign key): deleting it used
+    // to fail as a 500 (audit 4.12). It is the child's work, so it is kept.
+    if (db.prepare('SELECT 1 FROM english_unit_test_attempts WHERE unitId = ? LIMIT 1').get(unitId)) {
+      throw new VocabConflictError('Selle õppetüki kontrolltööd on juba alustatud. Kustutamise asemel peida see (eemalda avaldamine).');
+    }
     db.prepare('DELETE FROM english_vocab_progress WHERE unitId = ?').run(unitId);
     db.prepare('DELETE FROM english_vocab_word_revisions WHERE wordId IN (SELECT id FROM english_vocab_words WHERE unitId = ?)').run(unitId);
     db.prepare('DELETE FROM english_vocab_words WHERE unitId = ?').run(unitId);

@@ -93,8 +93,12 @@ function StatsContent({ overview }: { overview: StatsOverview }) {
   </div>;
 }
 
-export default function HistoryStats() {
-  const [open, setOpen] = useState(false);
+// startOpen: opened from the history page's 📊 button, which is already the
+// child's "show statistics" tap; a second tap on the accordion was needed
+// (audit 4.12). The 📊 button has its own class now: sharing
+// .history-stats-toggle with this accordion header gave it two CSS rules.
+export default function HistoryStats({ startOpen = false }: { startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   const [overview, setOverview] = useState<StatsOverview | null>(null);
   const [error, setError] = useState(false);
 

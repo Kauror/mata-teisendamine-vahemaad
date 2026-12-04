@@ -12,6 +12,7 @@ import {
   getCatalogueContract,
   getLocalAttempt,
   loadRunnerSession,
+  RunnerNeedsNetworkError,
   runnerStorageFailure
 } from '@/lib/offline/api';
 import type { CatalogueContract } from '@/lib/offline/api';
@@ -131,7 +132,7 @@ export default function KirsiFirstSoundPage() {
       const orderedOptions = Object.fromEntries(questions.map((task, taskIndex) => [task.id, getChoiceOptions(task, nextSeed + taskIndex * 1777)]));
       const contract = await getCatalogueContract('kirsi');
       const capability = getOfflineRunnerCapability('kirsi-first-sound');
-      if (!contract || !capability) throw new Error('Ühenda seade internetiga, et harjutus ette valmistada.');
+      if (!contract || !capability) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et harjutus ette valmistada.');
       const startedAt = new Date().toISOString();
       // Returns the stored session when an overlapping start already wrote one
       // for this run id; the screen must show that session, not this one.
