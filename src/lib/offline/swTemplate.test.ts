@@ -131,6 +131,47 @@ describe('service worker navigation caching (OFF-03, OFF-08)', () => {
     expect(await (await response).text()).toBe('cached-shell');
   });
 
+  it.each([502, 503, 530])('shows the cached shell when the home server answers %i through the tunnel', async (status) => {
+    const worker = loadWorker(async () => new Response('Bad gateway', { status }));
+    (await worker.shell()).entries.set('/kiur', page('/kiur', BUILD, 'cached-shell'));
+
+    expect(await (await worker.navigate('/kiur').response).text()).toBe('cached-shell');
+  });
+
+  it('shows the offline page, not the tunnel error page, for a path without a shell', async () => {
+    const worker = loadWorker(async () => new Response('Bad gateway', { status: 502 }));
+    (await worker.shell()).entries.set('/offline', page('/offline', BUILD, 'offline-page'));
+
+    expect(await (await worker.navigate('/history').response).text()).toBe('offline-page');
+  });
+
+  it("passes the app's own 500 through", async () => {
+    const worker = loadWorker(async () => new Response('app error', { status: 500 }));
+    (await worker.shell()).entries.set('/kiur', page('/kiur', BUILD, 'cached-shell'));
+
+    expect(await (await worker.navigate('/kiur').response).text()).toBe('app error');
+  });
+
+  it('gives way to the cached shell on a slow network and refreshes it when the page arrives', async () => {
+    vi.useFakeTimers();
+    try {
+      let arrive!: (response: Response) => void;
+      const worker = loadWorker(() => new Promise<Response>((resolve) => { arrive = resolve; }));
+      const cache = await worker.shell();
+      cache.entries.set('/kiur', page('/kiur', BUILD, 'cached-shell'));
+
+      const { response, waits } = worker.navigate('/kiur');
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(await (await response).text()).toBe('cached-shell');
+
+      arrive(page('/kiur', BUILD, 'fresh-shell'));
+      await Promise.all(waits);
+      expect(await cache.entries.get('/kiur')?.text()).toBe('fresh-shell');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not cache paths outside the shell manifest', async () => {
     const worker = loadWorker(async (url) => page(new URL(url, ORIGIN).pathname, BUILD));
     const { response, waits } = worker.navigate('/parent');

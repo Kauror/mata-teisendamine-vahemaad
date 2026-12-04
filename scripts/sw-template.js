@@ -49,6 +49,11 @@ async function fetchRequired(cache, path, kind) {
 // and cached is reused instead of downloaded again on every deploy.
 const STATIC_CACHE_PREFIX = 'harjutaja-static-';
 const INSTALL_CONCURRENCY = 5;
+// How long a navigation waits for the network before a cached shell is shown.
+const NAVIGATION_TIMEOUT_MS = 4000;
+// Gateway answers meaning the app server itself cannot be reached (the
+// Cloudflare tunnel's 52x/530 included). A plain 500 is the app's own answer.
+const SERVER_UNREACHABLE_STATUSES = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530]);
 
 async function staticCachesNewestFirst() {
   const keys = await caches.keys();
@@ -183,33 +188,44 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
-      let response;
-      try {
-        response = await fetch(request);
-      } catch {
-        response = null;
-      }
-      if (response) {
-        // Refresh the shell only with HTML from this worker's own build: while
-        // a new worker waits, the server already renders the new build, whose
-        // chunks this worker's static cache does not hold (no hydration
-        // offline). The copy is stored in the background so the page streams.
+      const shellCache = await caches.open(SHELL_CACHE);
+      const cachedShell = ALLOWED_SHELL_PATHS.has(url.pathname) ? await shellCache.match(url.pathname) : undefined;
+      // Refresh the shell only with HTML from this worker's own build: while
+      // a new worker waits, the server already renders the new build, whose
+      // chunks this worker's static cache does not hold (no hydration
+      // offline). The copy is stored in the background so the page streams.
+      const keepShell = (response) => {
         if (
-          ALLOWED_SHELL_PATHS.has(url.pathname) &&
-          validResponse(response, url.pathname, 'shell') &&
-          shellBuildId(response) === BUILD_ID
-        ) {
-          const copy = response.clone();
-          event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.put(url.pathname, copy)).catch(() => {}));
-        }
+          !response ||
+          !ALLOWED_SHELL_PATHS.has(url.pathname) ||
+          !validResponse(response, url.pathname, 'shell') ||
+          shellBuildId(response) !== BUILD_ID
+        ) return null;
+        const copy = response.clone();
+        return shellCache.put(url.pathname, copy).catch(() => {});
+      };
+      const network = fetch(request).catch(() => null);
+      // On a weak signal the browser can wait half a minute before giving up.
+      // With a shell to show, a slow network gives way to it after a few
+      // seconds; the late response still refreshes the shell.
+      let timedOut = false;
+      const response = cachedShell
+        ? await Promise.race([network, new Promise((resolve) => setTimeout(() => { timedOut = true; resolve(null); }, NAVIGATION_TIMEOUT_MS))])
+        : await network;
+      if (timedOut) {
+        event.waitUntil(network.then(keepShell).catch(() => {}));
+        return cachedShell;
+      }
+      // The home server being down (reboot, deploy, power cut) is not the
+      // internet being down: the tunnel answers 502/503/530 with its own error
+      // page. The child gets the cached app instead, as when offline.
+      if (response && !SERVER_UNREACHABLE_STATUSES.has(response.status)) {
+        const stored = keepShell(response);
+        if (stored) event.waitUntil(stored);
         return response;
       }
-      const shellCache = await caches.open(SHELL_CACHE);
-      if (ALLOWED_SHELL_PATHS.has(url.pathname)) {
-        const cached = await shellCache.match(url.pathname);
-        if (cached) return cached;
-      }
-      return (await shellCache.match('/offline')) || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+      if (cachedShell) return cachedShell;
+      return (await shellCache.match('/offline')) || response || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
     })());
     return;
   }
