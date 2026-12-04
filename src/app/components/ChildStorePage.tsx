@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatStars } from '@/lib/formatStars';
 import { starWord } from '@/lib/history';
 import { useOffline } from '@/app/components/offline/OfflineProvider';
 import { readPeekMode } from '@/app/components/usePeekMode';
 import { PEEK_READ_ONLY_ACTION_MESSAGE } from '@/lib/peekMode';
 import { createRunId } from '@/lib/offline/runnerSession';
+import { retryKeyFor, type RetryKey } from '@/lib/retryKey';
 
 // Buying, freezes and gifts spend the child's stars, so a peeking parent is
 // stopped before the request (the server refuses it as well).
@@ -81,6 +82,10 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
   const [giftSuccess, setGiftSuccess] = useState<{ amount: number; balanceAfter: number } | null>(null);
   const [giftBusy, setGiftBusy] = useState(false);
   const [freezeBusy, setFreezeBusy] = useState(false);
+  // Retry keys for a gift and a freeze (audit 4.12 #14): kept until the action
+  // succeeds, so a re-tap after a lost response cannot transfer twice.
+  const giftKey = useRef<RetryKey | null>(null);
+  const freezeKey = useRef<RetryKey | null>(null);
 
   const load = useCallback(() => {
     setError('');
@@ -133,14 +138,16 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
     }
     setFreezeBusy(true);
     setError('');
+    freezeKey.current = retryKeyFor(freezeKey.current, `freeze:${learner}`, createRunId);
     try {
       const res = await fetch('/api/store/freeze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ learner })
+        body: JSON.stringify({ learner, clientPurchaseId: freezeKey.current.key })
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.message || 'Ostu ei saanud teha.');
+      freezeKey.current = null;
       setSuccess({ title: 'Külmutus ❄️', price: freeze?.price ?? 0, balanceAfter: body.balance });
       load();
     } catch (err) {
@@ -162,14 +169,16 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
     }
     setGiftBusy(true);
     setError('');
+    giftKey.current = retryKeyFor(giftKey.current, `gift:${learner}:${recipient}:${giftValue}`, createRunId);
     try {
       const res = await fetch('/api/store/gift', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: learner, to: recipient, amount: giftValue })
+        body: JSON.stringify({ from: learner, to: recipient, amount: giftValue, clientGiftId: giftKey.current.key })
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.message || 'Kinkimine ebaõnnestus.');
+      giftKey.current = null;
       setGiftSuccess({ amount: giftValue, balanceAfter: body.balance });
       setConfirmGift(false);
       setGiftAmount('1');
