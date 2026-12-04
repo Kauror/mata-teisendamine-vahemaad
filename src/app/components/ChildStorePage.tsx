@@ -9,6 +9,8 @@ import { readPeekMode } from '@/app/components/usePeekMode';
 import { PEEK_READ_ONLY_ACTION_MESSAGE } from '@/lib/peekMode';
 import { createRunId } from '@/lib/offline/runnerSession';
 import { retryKeyFor, type RetryKey } from '@/lib/retryKey';
+import { getDashboardSnapshot } from '@/lib/offline/api';
+import { METRIC_PLACEHOLDER } from '@/lib/metricDisplay';
 
 // Buying, freezes and gifts spend the child's stars, so a peeking parent is
 // stopped before the request (the server refuses it as well).
@@ -82,6 +84,10 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
   const [giftSuccess, setGiftSuccess] = useState<{ amount: number; balanceAfter: number } | null>(null);
   const [giftBusy, setGiftBusy] = useState(false);
   const [freezeBusy, setFreezeBusy] = useState(false);
+  // Offline: the balance from the last synced dashboard snapshot, if any, so
+  // the shop shows the child's real stars rather than ⭐ 0 (audit 4.12 #20).
+  const [lastKnownBalance, setLastKnownBalance] = useState<number | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Retry keys for a gift and a freeze (audit 4.12 #14): kept until the action
   // succeeds, so a re-tap after a lost response cannot transfer twice.
   const giftKey = useRef<RetryKey | null>(null);
@@ -91,8 +97,15 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
     setError('');
     fetch(`/api/store/child?learner=${learner}`)
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then(setData)
-      .catch(() => setError('Pood on võrguühenduseta ainult vaatamiseks. Ostu või kingituse tegemiseks taasta internetiühendus.'));
+      .then((next: StoreData) => {
+        setData(next);
+        setLoadFailed(false);
+      })
+      .catch(() => {
+        setLoadFailed(true);
+        setError('Pood on võrguühenduseta ainult vaatamiseks. Ostu või kingituse tegemiseks taasta internetiühendus.');
+        void getDashboardSnapshot(learner).then((snapshot) => setLastKnownBalance(snapshot?.balance ?? null)).catch(() => {});
+      });
   }, [learner]);
 
   useEffect(() => {
@@ -191,7 +204,10 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
     }
   };
 
-  const balance = data?.balance ?? 0;
+  // The server's balance; offline, the last synced one. Unknown is null and
+  // reads as a dash, never as 0.
+  const shownBalance = data?.balance ?? (loadFailed ? lastKnownBalance : null);
+  const balance = shownBalance ?? 0;
   const freeze = data?.streakFreeze ?? null;
   const recipientName = childName(recipient);
   const giftValue = Math.floor(Number(giftAmount)) || 0;
@@ -205,7 +221,15 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
         <div className='store-top'>
           <Link className='practice-back-button store-back' href={dashboardHref(learner)}>← {childName(learner)}</Link>
           <h1>Pood</h1>
-          <span className='store-balance' aria-label={`Sul on ${formatStars(balance)} ${starWord(formatStars(balance))}`}>⭐ {formatStars(balance)}</span>
+          {shownBalance === null ? (
+            <span className='store-balance' aria-label={loadFailed ? 'Tähtede seisu ei saanud laadida' : 'Laadin tähtede seisu'}>⭐ {METRIC_PLACEHOLDER}</span>
+          ) : (
+            <span
+              className='store-balance'
+              aria-label={`Sul on ${formatStars(shownBalance)} ${starWord(formatStars(shownBalance))}${data ? '' : ' (viimase sünkroonimise seis)'}`}
+              title={data ? undefined : 'Viimase sünkroonimise seis'}
+            >⭐ {formatStars(shownBalance)}</span>
+          )}
         </div>
 
         {!online && <p className='offline-warning' role='status'>Poe andmed võivad olla viimase sünkroonimise seisuga. Ostmine ja kinkimine on võrguühenduseta keelatud.</p>}
