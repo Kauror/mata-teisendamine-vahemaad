@@ -4,7 +4,9 @@ import path from 'node:path';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    // e2e/*.test.ts: unit tests of the browser suite's own helpers (the
+    // browser specs are *.spec.ts and run under Playwright).
+    include: ['src/**/*.test.ts', 'e2e/**/*.test.ts', 'scripts/**/*.test.ts'],
     // Each test file runs in its own fork with a fresh in-memory SQLite DB, so
     // integration tests never touch a real database file.
     env: { MATHS_GAME_DB_FILE: ':memory:' },

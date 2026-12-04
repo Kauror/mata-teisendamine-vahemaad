@@ -14,6 +14,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   generateBuildId: async () => process.env.OFFLINE_BUILD_ID || null,
+  // Browser e2e only (playwright.config.ts sets the switch; `next dev` only).
+  // The e2e pages never reach the dev server's HMR socket (e2e/test.ts), so
+  // they never ping it that a route is still open; by default a route nobody
+  // pinged for a minute is thrown away and compiled again on its next request.
+  // Keep everything compiled for the length of a run instead.
+  ...(process.env.HARJUTAJA_E2E_DEV === '1' ? { onDemandEntries: { maxInactiveAge: 60 * 60 * 1000, pagesBufferLength: 500 } } : {}),
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
