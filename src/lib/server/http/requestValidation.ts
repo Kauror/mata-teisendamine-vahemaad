@@ -70,12 +70,15 @@ export function isIanaTimeZone(value: unknown): value is string {
   }
 }
 
-export async function readJsonBody(request: Request, maxBytes = MAX_MUTATION_BODY_BYTES): Promise<unknown> {
+// Reads a request body, stopping as soon as it passes maxBytes — also when
+// the client sent no Content-Length (chunked upload), so an oversized body is
+// never buffered whole. Throws a 413 PublicRequestError; null when no body.
+export async function readLimitedBody(request: Request, maxBytes: number): Promise<Uint8Array | null> {
   const declared = Number(request.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) {
     throw new PublicRequestError(413, 'body_too_large', 'Request body is too large.');
   }
-  if (!request.body) throw new PublicRequestError(400, 'malformed_json', 'JSON body is required.');
+  if (!request.body) return null;
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -98,6 +101,12 @@ export async function readJsonBody(request: Request, maxBytes = MAX_MUTATION_BOD
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  return bytes;
+}
+
+export async function readJsonBody(request: Request, maxBytes = MAX_MUTATION_BODY_BYTES): Promise<unknown> {
+  const bytes = await readLimitedBody(request, maxBytes);
+  if (!bytes) throw new PublicRequestError(400, 'malformed_json', 'JSON body is required.');
   try {
     return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
   } catch {
