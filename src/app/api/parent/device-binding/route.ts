@@ -18,7 +18,7 @@ export const runtime = 'nodejs';
 // POST { binding: 'kiur' | 'kirsi' | 'both' | null, app?: boolean } binds (null unbinds) this device;
 //      app = the page runs as the installed home-screen app (on iPhone it keeps its own cookies).
 // POST { required: boolean } switches "nõua sidumist" for every device.
-// POST { remove: '<device id>' } takes a device off the list: its binding stops counting.
+// POST { remove: '<device id>' } takes a device off the list: it may act for no child until bound again.
 async function state(req: NextRequest, binding?: Awaited<ReturnType<typeof readDeviceBinding>>, thisDevice?: string | null) {
   const token = await readDeviceToken(req);
   const current = binding !== undefined ? binding : await readDeviceBinding(req);

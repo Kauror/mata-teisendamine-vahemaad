@@ -11,6 +11,7 @@ import {
 import { issueSession } from '@/lib/auth/session';
 import { APP_ACCESS_COOKIE, PARENT_SESSION_COOKIE } from '@/lib/auth/constants';
 import { setDeviceBindingRequired } from '@/lib/server/deviceAccess';
+import { registerDevice, removeDevice } from '@/lib/server/deviceRegistry';
 import { middleware } from '@/middleware';
 import { POST as purchase } from '@/app/api/store/purchase/route';
 import { POST as freeze } from '@/app/api/store/freeze/route';
@@ -56,6 +57,14 @@ describe('device binding decision', () => {
   it('keeps unbound devices working until the parent requires binding', () => {
     expect(deviceMayActAs(null, 'kirsi', false)).toEqual({ ok: true });
     expect(deviceMayActAs(null, 'kirsi', true)).toMatchObject({ ok: false, code: 'device_not_bound' });
+  });
+
+  it('lets a removed device act for nobody, with or without "nõua sidumist"', () => {
+    for (const required of [false, true]) {
+      for (const learner of ['kiur', 'kirsi'] as const) {
+        expect(deviceMayActAs('removed', learner, required)).toMatchObject({ ok: false, code: 'device_removed' });
+      }
+    }
   });
 
   it('names the bound child in Estonian', () => {
@@ -152,6 +161,17 @@ describe.each(routes)('$name', ({ call, fixedLearner }) => {
     }
   });
 
+  // Audit 4.12 #22: removing Kiur's phone from the list used to make it
+  // unbound, and an unbound device may act for both children.
+  it('refuses a device the parent removed from the list, for either child', async () => {
+    const id = registerDevice({ id: null, binding: other, device: 'iPhone', app: 'app' });
+    const cookie = `${DEVICE_BINDING_COOKIE}=${await signDeviceBinding(other, Date.now(), id)}`;
+    removeDevice(id);
+    const response = await call(learner, cookie);
+    expect(response.status).toBe(403);
+    expect(await message(response)).toContain('Vanem eemaldas selle seadme');
+  });
+
   it('keeps an unbound device working until binding is required', async () => {
     const before = await call(learner, '');
     expect(await code(before)).not.toBe('device_not_bound');
@@ -189,6 +209,17 @@ describe('offline/sync push on a bound device', () => {
   it('lets a parent device push for both children', async () => {
     const { results } = await push(await cookieFor('both'));
     for (const id of [own, foreign]) expect(['device_other_child', 'device_not_bound']).not.toContain(results.get(id)?.reasonCode);
+  });
+
+  it("refuses a removed device's records for both children", async () => {
+    const id = registerDevice({ id: null, binding: 'kiur', device: 'iPhone', app: 'app' });
+    const cookie = `${DEVICE_BINDING_COOKIE}=${await signDeviceBinding('kiur', Date.now(), id)}`;
+    expect((await push(cookie)).results.get(own)?.reasonCode).not.toBe('device_removed');
+    removeDevice(id);
+    const { status, results } = await push(cookie);
+    expect(status).toBe(200);
+    expect(results.get(own)).toMatchObject({ status: 'rejected', reasonCode: 'device_removed' });
+    expect(results.get(foreign)).toMatchObject({ status: 'rejected', reasonCode: 'device_removed' });
   });
 
   it("refuses an unbound device's records only once binding is required", async () => {
