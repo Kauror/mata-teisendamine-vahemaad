@@ -46,42 +46,63 @@ type SourceRow = {
   points: number | null;
 };
 
-// Every source as one newest-first list. A vocabulary session that produced
-// an attempt (a passed test) and a textbook test with an attempt are left out:
-// those are already in /api/history with their stars.
-const SOURCES_SQL = `
-  SELECT s.rowid * 5 + 0 AS id, COALESCE(s.completedAt, s.updatedAt) AS at, 'vocab' AS source, s.learner, s.status, s.mode,
+// Every source, each arm with its own timestamp (`at`) and rowid. A vocabulary
+// session that produced an attempt (a passed test) and a textbook test with an
+// attempt are left out: those are already in /api/history with their stars.
+//
+// Audit 4.12 #28: this used to be one UNION ALL of all five tables, filtered,
+// sorted and limited only on the outside, so the home page's "Viimati" (one
+// row) read every row of every table, including each vocabulary session's
+// whole stateJson. Now every arm applies the learner and cursor filters and
+// its own ORDER BY … LIMIT, and walks the matching `at` index (migration 22)
+// newest first, so a page of n rows reads about n rows per table. Within one
+// arm `id` is rowid × 5 + k, so ordering by rowid is ordering by id.
+type Arm = { alias: string; at: string; rowid: string; k: number; sql: string };
+const ARMS: Arm[] = [
+  {
+    alias: 's', at: 'COALESCE(s.completedAt, s.updatedAt)', rowid: 's.rowid', k: 0,
+    sql: `SELECT s.rowid * 5 + 0 AS id, COALESCE(s.completedAt, s.updatedAt) AS at, 'vocab' AS source, s.learner, s.status, s.mode,
          u.title AS unitTitle, NULL AS courseId, s.unitId, NULL AS lessonId, NULL AS correct, NULL AS total, NULL AS passed, s.stateJson,
          NULL AS points
-    FROM english_vocab_sessions s LEFT JOIN english_vocab_units u ON u.id = s.unitId
-   WHERE s.attemptId IS NULL
-  UNION ALL
-  SELECT p.rowid * 5 + 1, COALESCE(p.completedAt, p.updatedAt), 'tbPractice', p.learner, p.status, p.mode,
-         NULL, p.courseId, p.unitId, NULL, NULL, NULL, NULL, NULL, NULL
-    FROM textbook_practice_sessions p
-   WHERE p.learner IN ('kiur', 'kirsi') AND p.status IN ('active', 'completed')
-  UNION ALL
-  SELECT t.rowid * 5 + 2, t.submittedAt, 'tbTest', t.learner, t.status, NULL,
-         NULL, t.courseId, t.unitId, NULL, t.correct, t.total, t.passed, NULL, NULL
-    FROM textbook_test_sessions t
-   WHERE t.learner IN ('kiur', 'kirsi') AND t.status = 'submitted' AND t.attemptId IS NULL
-  UNION ALL
-  SELECT r.rowid * 5 + 3, r.lastCompletedAt, 'tbRead', r.learner, NULL, NULL,
-         NULL, r.courseId, r.unitId, r.lessonId, NULL, NULL, NULL, NULL, NULL
-    FROM textbook_lesson_reads r
-   WHERE r.learner IN ('kiur', 'kirsi')
-  UNION ALL
-  -- Kaardimäng: finished rounds, and rounds left unfinished after at least one
-  -- right answer (starting a new round abandons the open one). Map view in
-  -- unitTitle, learning set in courseId, level in mode. The parent preview and
-  -- the parents' own competition rounds are not a child's history.
-  SELECT k.rowid * 5 + 4, COALESCE(k.completedAt, k.updatedAt), 'map', k.learner, k.status, k.level,
-         k.viewId, k.setId, NULL, NULL, k.correct, k.total, NULL, NULL,
+    FROM english_vocab_sessions s INDEXED BY idx_english_vocab_sessions_activity_at LEFT JOIN english_vocab_units u ON u.id = s.unitId
+   WHERE s.attemptId IS NULL`
+  },
+  {
+    alias: 'p', at: 'COALESCE(p.completedAt, p.updatedAt)', rowid: 'p.rowid', k: 1,
+    sql: `SELECT p.rowid * 5 + 1 AS id, COALESCE(p.completedAt, p.updatedAt) AS at, 'tbPractice' AS source, p.learner, p.status, p.mode,
+         NULL AS unitTitle, p.courseId, p.unitId, NULL AS lessonId, NULL AS correct, NULL AS total, NULL AS passed, NULL AS stateJson, NULL AS points
+    FROM textbook_practice_sessions p INDEXED BY idx_textbook_practice_activity_at
+   WHERE p.learner IN ('kiur', 'kirsi') AND p.status IN ('active', 'completed')`
+  },
+  {
+    alias: 't', at: 't.submittedAt', rowid: 't.rowid', k: 2,
+    sql: `SELECT t.rowid * 5 + 2 AS id, t.submittedAt AS at, 'tbTest' AS source, t.learner, t.status, NULL AS mode,
+         NULL AS unitTitle, t.courseId, t.unitId, NULL AS lessonId, t.correct, t.total, t.passed, NULL AS stateJson, NULL AS points
+    FROM textbook_test_sessions t INDEXED BY idx_textbook_test_activity_at
+   WHERE t.learner IN ('kiur', 'kirsi') AND t.status = 'submitted' AND t.attemptId IS NULL`
+  },
+  {
+    alias: 'r', at: 'r.lastCompletedAt', rowid: 'r.rowid', k: 3,
+    sql: `SELECT r.rowid * 5 + 3 AS id, r.lastCompletedAt AS at, 'tbRead' AS source, r.learner, NULL AS status, NULL AS mode,
+         NULL AS unitTitle, r.courseId, r.unitId, r.lessonId, NULL AS correct, NULL AS total, NULL AS passed, NULL AS stateJson, NULL AS points
+    FROM textbook_lesson_reads r INDEXED BY idx_textbook_lesson_reads_activity_at
+   WHERE r.learner IN ('kiur', 'kirsi')`
+  },
+  // Kaardimäng: finished rounds, and rounds left unfinished after at least one
+  // right answer (starting a new round abandons the open one). Map view in
+  // unitTitle, learning set in courseId, level in mode. The parent preview and
+  // the parents' own competition rounds are not a child's history.
+  {
+    alias: 'k', at: 'COALESCE(k.completedAt, k.updatedAt)', rowid: 'k.rowid', k: 4,
+    sql: `SELECT k.rowid * 5 + 4 AS id, COALESCE(k.completedAt, k.updatedAt) AS at, 'map' AS source, k.learner, k.status, k.level AS mode,
+         k.viewId AS unitTitle, k.setId AS courseId, NULL AS unitId, NULL AS lessonId, k.correct, k.total, NULL AS passed, NULL AS stateJson,
          CASE WHEN k.competitionId IS NULL THEN NULL
-              ELSE (SELECT COALESCE(SUM(pt.points + pt.speedBonus), 0) FROM kaardimang_points pt WHERE pt.roundId = k.id) END
-    FROM kaardimang_rounds k
-   WHERE k.learner IN ('kiur', 'kirsi') AND (k.status = 'completed' OR (k.status = 'abandoned' AND k.correct > 0))
-`;
+              ELSE (SELECT COALESCE(SUM(pt.points + pt.speedBonus), 0) FROM kaardimang_points pt WHERE pt.roundId = k.id) END AS points
+    FROM kaardimang_rounds k INDEXED BY idx_kaardimang_rounds_activity_at
+   WHERE k.learner IN ('kiur', 'kirsi') AND (k.status = 'completed' OR (k.status = 'abandoned' AND k.correct > 0))`
+  }
+];
+
 
 function vocabDetail(row: SourceRow): { kind: LearningActivityKind; detail: string } {
   let state: { words?: unknown[]; rounds?: Array<{ correct: number; total: number }> } = {};
@@ -140,17 +161,31 @@ export function describeActivity(row: SourceRow): LearningActivity {
   return { ...base, subject: 'loodusopetus', kind: 'test', title: `${unitTitle} · test`, detail: [score, note].filter(Boolean).join(' · ') };
 }
 
-// Newest first; `limit` < 1 returns every row (the unpaged legacy form).
-export function queryLearningActivity({ learner, limit, before }: { learner?: Learner | null; limit: number; before?: TimelineCursor | null }): LearningActivity[] {
-  const clauses = ['at IS NOT NULL'];
+// The SQL and parameters for one page (exported for the query-plan test).
+export function learningActivityQuery({ learner, limit, before }: { learner?: Learner | null; limit: number; before?: TimelineCursor | null }) {
   const params: Array<string | number> = [];
-  if (learner) { clauses.push('learner = ?'); params.push(learner); }
-  if (before) { clauses.push('(at < ? OR (at = ? AND id < ?))'); params.push(before.at, before.at, before.id); }
-  const rows = db.prepare(`
-    SELECT * FROM (${SOURCES_SQL})
-    WHERE ${clauses.join(' AND ')}
-    ORDER BY at DESC, id DESC
-    ${limit > 0 ? 'LIMIT ?' : ''}
-  `).all(...params, ...(limit > 0 ? [limit] : [])) as SourceRow[];
-  return rows.map(describeActivity);
+  const arms = ARMS.map((arm) => {
+    const clauses = [`${arm.at} IS NOT NULL`];
+    if (learner) { clauses.push(`${arm.alias}.learner = ?`); params.push(learner); }
+    if (before) {
+      // (at, id) < cursor, written with a plain `at <= ?` range so the index
+      // seek stays one ordered range (an OR splits it and forces a sort).
+      clauses.push(`${arm.at} <= ? AND (${arm.at} < ? OR ${arm.rowid} * 5 + ${arm.k} < ?)`);
+      params.push(before.at, before.at, before.id);
+    }
+    if (limit > 0) params.push(limit);
+    return `SELECT * FROM (${arm.sql} AND ${clauses.join(' AND ')}
+   ORDER BY ${arm.at} DESC, ${arm.rowid} DESC${limit > 0 ? ' LIMIT ?' : ''})`;
+  });
+  if (limit > 0) params.push(limit);
+  return {
+    sql: `${arms.join(' UNION ALL ')} ORDER BY at DESC, id DESC${limit > 0 ? ' LIMIT ?' : ''}`,
+    params
+  };
+}
+
+// Newest first; `limit` < 1 returns every row (the unpaged legacy form).
+export function queryLearningActivity(options: { learner?: Learner | null; limit: number; before?: TimelineCursor | null }): LearningActivity[] {
+  const { sql, params } = learningActivityQuery(options);
+  return (db.prepare(sql).all(...params) as SourceRow[]).map(describeActivity);
 }
