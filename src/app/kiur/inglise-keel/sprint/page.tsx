@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import EnglishMatchingBoard, { type EnglishMatchingBoardState } from '@/app/components/EnglishMatchingBoard';
 import Celebration from '@/app/components/Celebration';
+import { useRevealStopConfirm } from '@/app/components/useRevealStopConfirm';
 import { ENGLISH_PACKS, pickSprintBoardWords, shuffle } from '@/lib/englishGame';
 import { fetchBestEnglishSprintScore } from '@/lib/englishHistory';
 import type { EnglishVocabularyWord } from '@/lib/englishVocabulary';
@@ -83,6 +84,8 @@ export default function SprintPage() {
   const [mistakes, setMistakes] = useState(0);
   const [boardState, setBoardState] = useState<EnglishMatchingBoardState>({ boardKey: '', selectedEnglishId: null, selectedEstonianId: null, completedIds: [], feedback: '' });
   const [reviewItems, setReviewItems] = useState<SprintReviewItem[]>([]);
+  const [showStopConfirm, setShowStopConfirm] = useState(false);
+  const stopConfirmRef = useRevealStopConfirm(showStopConfirm);
   const endedRef = useRef(false);
   const savedHistoryRef = useRef(false);
   const startedAtRef = useRef(new Date().toISOString());
@@ -339,7 +342,8 @@ export default function SprintPage() {
   }
 
   return <main className='container english-page'><section className='practice-shell english-shell'>
-    <Link className='practice-back-button' href='/kiur'>← Katkesta sprint</Link>
+    {/* Leaving drops the sprint, so it asks first (audit 4.12 #18). */}
+    <button type='button' className='practice-back-button' onClick={() => setShowStopConfirm(true)}>← Katkesta sprint</button>
     <div className='matching-hud'><strong>Sprint</strong><span>Skoor: {score}</span><span>Jada: {streak}</span><span>Aeg: {timeLeft}s</span><span>Parim: {best}</span></div>
     <EnglishMatchingBoard words={boardWords} layoutSeed={boardLayoutSeed} state={boardState} onStateChange={setBoardState} onPair={(ok, word, chosenOption) => {
       if (endedRef.current || storageError) return;
@@ -377,5 +381,16 @@ export default function SprintPage() {
       setTimeLeft((v) => Math.min(16, 12 + Math.min(v, 4)));
       setBoardSeed((v) => v + 1);
     }} showFeedback={false} />
+    {showStopConfirm ? (
+      <footer className='test-actions-panel'>
+        <div ref={stopConfirmRef} className='stop-confirm-panel' role='alertdialog' aria-labelledby='sprint-stop-title'>
+          <p id='sprint-stop-title'>Kas katkestad sprindi? Selle sprindi tulemust ei salvestata.</p>
+          <div className='stop-confirm-actions'>
+            <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka sprinti</button>
+            <Link className='stop-confirm-button' href='/kiur'>Jah, katkesta</Link>
+          </div>
+        </div>
+      </footer>
+    ) : null}
   </section></main>;
 }
