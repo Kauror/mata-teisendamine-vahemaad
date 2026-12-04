@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import db from '@/lib/db';
-import { hashSecret, verifySecretHash } from '@/lib/auth/password';
+import { hashSecret, verifySecretHash, verifySecretHashAsync } from '@/lib/auth/password';
 import { configuredAppOrigin, hasExactOrigin, issueSession, verifySession } from '@/lib/auth/session';
-import { assertLoginAllowed, cleanupLoginLimits, clearLoginFailures, globalSlowdownMs, loginIdentity, recordLoginFailure, sourceBlockMs } from '@/lib/auth/rateLimit';
+import { assertLoginAllowed, cleanupLoginLimits, clearLoginFailures, globalSlowdownMs, loginIdentity, recordLoginFailure, reserveLoginAttempt, sourceBlockMs } from '@/lib/auth/rateLimit';
 
 const previous = { ...process.env };
 
@@ -28,6 +28,20 @@ describe('authentication primitives', () => {
     expect(left).not.toBe(right);
     expect(verifySecretHash('correct horse battery staple', left)).toBe(true);
     expect(verifySecretHash('wrong', left)).toBe(false);
+  });
+
+  // Audit 4.12 #30: the sign-in check must not hold the event loop for the
+  // 30-60 ms of scrypt, or a burst of guesses freezes the app for everyone.
+  it('checks a secret off the event loop', async () => {
+    const hash = hashSecret('correct horse battery staple');
+    let otherWorkRan = false;
+    setImmediate(() => { otherWorkRan = true; });
+    const check = verifySecretHashAsync('correct horse battery staple', hash);
+    expect(otherWorkRan).toBe(false);
+    expect(await check).toBe(true);
+    expect(otherWorkRan).toBe(true);
+    expect(await verifySecretHashAsync('wrong', hash)).toBe(false);
+    expect(await verifySecretHashAsync('x', 'not-a-hash')).toBe(false);
   });
 
   it('signs expiring scoped sessions and accepts the previous rotation key', async () => {
@@ -156,6 +170,24 @@ describe('authentication primitives', () => {
       now += 1000;
     }
     expect(guesses).toBeLessThanOrEqual(15);
+  });
+
+  // Audit 4.12 #30: counted before the hash is checked, atomically.
+  it('reserves each attempt as a failure up front and hands it back on success', () => {
+    const identity = 'source:203.0.113.99';
+    const now = 20_000_000;
+    for (let attempt = 0; attempt < 5; attempt += 1) reserveLoginAttempt('family_login', identity, now + attempt);
+    // Five attempts still in flight are already five failures: the sixth is refused.
+    expect(() => reserveLoginAttempt('family_login', identity, now + 10)).toThrow(/Too many/);
+
+    const other = 'source:203.0.113.100';
+    const right = reserveLoginAttempt('family_login', other, now);
+    right.succeeded();
+    right.succeeded();
+    expect(() => assertLoginAllowed('family_login', other, now + 1)).not.toThrow();
+    // Left: the blocked source's five and the global five; the right one's row is gone.
+    const counts = db.prepare("SELECT failureCount FROM auth_login_limits WHERE scope = 'family_login'").all() as Array<{ failureCount: number }>;
+    expect(counts.map((row) => row.failureCount)).toEqual([5, 5]);
   });
 
   it('cleans expired limiter rows without touching current blocks', () => {

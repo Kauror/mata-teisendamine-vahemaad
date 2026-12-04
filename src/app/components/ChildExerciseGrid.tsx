@@ -7,18 +7,22 @@ import { questionWord } from '@/lib/history';
 import type { Learner } from '@/lib/shared/types';
 import { getTodaysExercisesOffline } from '@/lib/offline/api';
 import { useOffline } from '@/app/components/offline/OfflineProvider';
+import { todayDateString } from '@/lib/appDate';
+import { prefersStoredCatalogue } from '@/lib/exerciseGridSource';
 
 // Exercises that only work with a connection (their sessions live on the
 // server). Offline, their cards say so instead of opening a dead end.
 const ONLINE_ONLY_ROUTES = ['/kiur/inglise-keel', '/kiur/loodusopetus/opik', '/kiur/kordamine', '/kirsi/kordamine'];
 const needsNetwork = (href: string) => ONLINE_ONLY_ROUTES.some((route) => href === route || href.startsWith(`${route}/`));
 
-// Renders the child's exercise cards. Server-rendered props are the initial view;
-// on the client it recomputes today's cards from the cached catalogue so a new
-// Tallinn day (or an offline launch of a stale cached shell) still shows the
-// correct deterministic rotation.
+// Renders the child's exercise cards. Server-rendered props are the initial view
+// and, online on the day they were rendered, the final one. Offline, or when the
+// document is a cached shell from another Tallinn day, the client recomputes
+// today's cards from the cached catalogue so the deterministic rotation is still
+// right (see exerciseGridSource.ts).
 export default function ChildExerciseGrid({
   learner,
+  renderedDate,
   initialExercises,
   remediationHref,
   remediationCount,
@@ -27,6 +31,8 @@ export default function ChildExerciseGrid({
   completedExerciseCounts
 }: {
   learner: Learner;
+  // The Tallinn day the server rendered initialExercises for.
+  renderedDate?: string;
   initialExercises: ChildExerciseCard[];
   remediationHref?: string;
   remediationCount?: number;
@@ -44,13 +50,17 @@ export default function ChildExerciseGrid({
     ?? Object.fromEntries((completedExerciseIds ?? []).map((id) => [id, 1]));
 
   useEffect(() => {
+    if (!prefersStoredCatalogue({ online, renderedDate, today: todayDateString() })) {
+      setExercises(initialExercises);
+      return;
+    }
     let cancelled = false;
     void getTodaysExercisesOffline(learner).then((result) => {
       if (cancelled || !result || result.cards.length === 0) return;
       setExercises(result.cards);
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [learner]);
+  }, [initialExercises, learner, online, renderedDate]);
 
   return (
     <section className='child-exercise-section' aria-labelledby={`${learner}-exercise-title`}>

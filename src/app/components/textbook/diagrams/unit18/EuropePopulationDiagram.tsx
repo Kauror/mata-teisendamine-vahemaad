@@ -14,9 +14,10 @@ export const U18_POPULATION_COUNTRIES = { russia: 'Russia', germany: 'Germany', 
 // and crop as the area map. A location map, not population figures (the
 // textbook's numbers date with time). The four western neighbours are close
 // together, so their 56-unit tap areas are offset around them (UK up-left,
-// Germany right, France down-left, Italy below) and never overlap; France is
-// drawn last so that its own outline wins where Germany's area reaches over
-// the border.
+// Germany right, France down-left, Italy below) and never overlap. No tap area
+// reaches over another region's country either (audit 4.12): a region drawn
+// later would otherwise take those taps, so a tap meant for Germany could
+// pick France.
 export default function EuropePopulationDiagram(props: DiagramProps) {
   const hotspot = props.mode === 'hotspot';
   return (
@@ -28,16 +29,16 @@ export default function EuropePopulationDiagram(props: DiagramProps) {
         <DiagramRegion diagramId={ID} regionId='russia' props={props} hit={{ x: 250, y: 76, width: 56, height: 56 }}>
           <EuropeCountry view={VIEW} name={U18_POPULATION_COUNTRIES.russia} tint={1} hotspot={hotspot} />
         </DiagramRegion>
-        <DiagramRegion diagramId={ID} regionId='uk' props={props} hit={{ x: 8, y: 89, width: 56, height: 56 }}>
+        <DiagramRegion diagramId={ID} regionId='uk' props={props} hit={{ x: 9, y: 86, width: 56, height: 56 }}>
           <EuropeCountry view={VIEW} name={U18_POPULATION_COUNTRIES.uk} tint={4} hotspot={hotspot} />
         </DiagramRegion>
-        <DiagramRegion diagramId={ID} regionId='germany' props={props} hit={{ x: 84, y: 108, width: 56, height: 56 }}>
+        <DiagramRegion diagramId={ID} regionId='germany' props={props} hit={{ x: 97, y: 104, width: 56, height: 56 }}>
           <EuropeCountry view={VIEW} name={U18_POPULATION_COUNTRIES.germany} tint={5} hotspot={hotspot} />
         </DiagramRegion>
-        <DiagramRegion diagramId={ID} regionId='italy' props={props} hit={{ x: 92, y: 164, width: 56, height: 56 }}>
+        <DiagramRegion diagramId={ID} regionId='italy' props={props} hit={{ x: 105, y: 165, width: 56, height: 56 }}>
           <EuropeCountry view={VIEW} name={U18_POPULATION_COUNTRIES.italy} tint={2} hotspot={hotspot} />
         </DiagramRegion>
-        <DiagramRegion diagramId={ID} regionId='france' props={props} hit={{ x: 28, y: 146, width: 56, height: 56 }}>
+        <DiagramRegion diagramId={ID} regionId='france' props={props} hit={{ x: 28, y: 145, width: 56, height: 56 }}>
           <EuropeCountry view={VIEW} name={U18_POPULATION_COUNTRIES.france} tint={3} hotspot={hotspot} />
         </DiagramRegion>
       </g>

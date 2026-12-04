@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { AnswerReviewCard, ClockFace, CountingObjects } from '@/app/components/AnswerReview';
 import Celebration from '@/app/components/Celebration';
+import { useRevealStopConfirm } from '@/app/components/useRevealStopConfirm';
 import { NamedShapeVisual } from '@/app/components/visuals/CircleVisual';
 import { SCIENCE_EYEBROW, ScienceDataPanel } from '@/app/components/science/ScienceTaskPresentation';
 import { formatStars } from '@/lib/formatStars';
@@ -159,6 +160,7 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [saveError, setSaveError] = useState('');
   const [showStopConfirm, setShowStopConfirm] = useState(false);
+  const stopConfirmRef = useRevealStopConfirm(showStopConfirm);
   const startedAtRef = useRef(Date.now());
   // The finished run, frozen at the first save. A retry re-sends exactly this:
   // the server returns the stored result for a session it already completed,
@@ -325,7 +327,9 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
   return (
     <main className='container subject-flow-page'>
       <section className='practice-shell remediation-shell'>
-        <Link className='practice-back-button' href={backHref}>Tagasi</Link>
+        {/* Leaving drops the round, so the top link asks first, like Katkesta
+            (audit 4.12 #18). */}
+        <button type='button' className='practice-back-button' disabled={isSubmitting} onClick={() => setShowStopConfirm(true)}>Tagasi</button>
         <header className='test-header'>
           <div className='test-meta'>
             <span aria-hidden>↻</span>
@@ -420,7 +424,7 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
           {/* One way to finish (the button above saves the round); leaving
               early is a different action with its own name and a confirm. */}
           {showStopConfirm ? (
-            <div className='stop-confirm-panel' role='alertdialog' aria-labelledby='remediation-stop-title'>
+            <div ref={stopConfirmRef} className='stop-confirm-panel' role='alertdialog' aria-labelledby='remediation-stop-title'>
               <p id='remediation-stop-title'>Kas katkestad kordamise? Selle korra vastuseid ei salvestata.</p>
               <div className='stop-confirm-actions'>
                 <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka kordamist</button>

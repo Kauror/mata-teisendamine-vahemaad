@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import PictureWordSprintBoard, { type PictureWordSprintBoardState } from '@/app/components/PictureWordSprintBoard';
 import Celebration from '@/app/components/Celebration';
+import { useRevealStopConfirm } from '@/app/components/useRevealStopConfirm';
 import { fetchBestKirsiReadingSprintScore } from '@/lib/kirsiReadingHistory';
 import { buildKirsiPictureWordBoard, buildKirsiPictureWordQuestion, KIRSI_READING_PAIRS, KirsiReadingPair } from '@/lib/kirsiReadingPairs';
 import { formatStars } from '@/lib/formatStars';
@@ -16,6 +17,7 @@ import {
   getLocalAttempt,
   isRunId,
   loadRunnerSession,
+  RunnerNeedsNetworkError,
   runnerStorageFailure
 } from '@/lib/offline/api';
 import type { CatalogueContract } from '@/lib/offline/api';
@@ -87,6 +89,7 @@ export default function KirsiPictureWordSprintPage() {
   const [reward, setReward] = useState<SprintReward>(null);
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
+  const stopConfirmRef = useRevealStopConfirm(showStopConfirm);
   const [sessionReady, setSessionReady] = useState(false);
   const [storageError, setStorageError] = useState('');
   const [boardState, setBoardState] = useState<PictureWordSprintBoardState>({ boardKey: '', selectedPictureId: null, selectedWordId: null, completedIds: [] });
@@ -223,7 +226,7 @@ export default function KirsiPictureWordSprintPage() {
     try {
       const contract = await getCatalogueContract('kirsi');
       const capability = getOfflineRunnerCapability('kirsi-picture-word');
-      if (!contract || !capability) throw new Error('Ühenda seade internetiga, et harjutus ette valmistada.');
+      if (!contract || !capability) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et harjutus ette valmistada.');
       // Returns the stored session when this run id already has one; the
       // screen must follow that session's pairs and seed.
       const created = await createRunnerSession<KirsiReadingPair, ReviewItem, PictureWordRunnerState, null>({
@@ -387,7 +390,9 @@ export default function KirsiPictureWordSprintPage() {
   return (
     <main className='container english-page reading-page'>
       <section className='practice-shell english-shell'>
-        <Link className='practice-back-button' href='/kirsi'>← Katkesta</Link>
+        {/* Leaving drops the round, so the top link asks first, like the
+            button below (audit 4.12 #18). */}
+        <button type='button' className='practice-back-button' onClick={() => setShowStopConfirm(true)}>← Katkesta</button>
         <div className='matching-hud'>
           <strong>Pilt ja sõna</strong>
           <span>Skoor: {score}</span>
@@ -408,7 +413,7 @@ export default function KirsiPictureWordSprintPage() {
         />
         <footer className='test-actions-panel'>
           {showStopConfirm ? (
-            <div className='stop-confirm-panel' role='alertdialog' aria-labelledby='picture-word-stop-title'>
+            <div ref={stopConfirmRef} className='stop-confirm-panel' role='alertdialog' aria-labelledby='picture-word-stop-title'>
               <p id='picture-word-stop-title'>Kas soovid harjutuse lõpetada?</p>
               <div className='stop-confirm-actions'>
                 <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka harjutust</button>

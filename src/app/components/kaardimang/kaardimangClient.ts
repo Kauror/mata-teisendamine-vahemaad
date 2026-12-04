@@ -21,6 +21,7 @@ import {
   type ParentCompetitionResponse,
   type ParentKaardimangResponse,
   type RoundView,
+  type ShownResponse,
   type StartRoundRequest
 } from '@/lib/kaardimang/api';
 
@@ -77,8 +78,10 @@ export function createKaardimangClient(scope: KaardimangScope, player: Kaardiman
     start: (body: StartRoundRequest) => post<RoundView>(scope, routes.start, body),
     round: (roundId: string) => get<RoundView>(scope, routes.round(roundId)),
     answer: (roundId: string, body: AnswerRequest) => post<AnswerResponse>(scope, routes.answer(roundId), body),
-    // Starts the question's speed clock; a lost one only costs the speed point.
-    shown: (roundId: string, questionIndex: number) => send<{ ok: true }>(scope, routes.shown(roundId), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ questionIndex }) }, 0),
+    // Starts the question's speed clock and returns the round. A counted
+    // competition round hands the question out only here, so it is retried
+    // (the server starts the clock once, however often it is asked).
+    shown: (roundId: string, questionIndex: number) => post<ShownResponse>(scope, routes.shown(roundId), { questionIndex }),
     // The player closed a one-shot notice (idempotent, so retried). keepalive:
     // closing it and leaving the page at once must still spend it.
     dismissNotice: (body: DismissNoticeRequest) => send<NoticesResponse>(scope, routes.notices, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, RETRY_DELAYS_MS.length)

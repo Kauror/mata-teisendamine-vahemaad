@@ -15,6 +15,7 @@ import { decideMilestoneNotice } from '@/lib/milestoneNotice';
 import { todayDateString } from '@/lib/appDate';
 import { childDashboardUrl } from '@/lib/childPageData';
 import { achievementLabel, starsTooltip, streakTooltip, trophiesTooltip } from '@/lib/metricTooltips';
+import { metricLabel, metricText } from '@/lib/metricDisplay';
 
 // Display-only shortening. The stored title stays "Täiuslik nädal" — only the
 // badge caption shrinks, because three captions have to share one row without
@@ -74,9 +75,10 @@ type StreakFreezeState = {
 
 type ChildDashboard = {
   learner: Learner;
-  balance: number;
-  streak: number;
-  trophies: number;
+  // null: not known on this device (offline with no stored snapshot).
+  balance: number | null;
+  streak: number | null;
+  trophies: number | null;
   tasks: ChildTask[];
   monthlyCelebration: MonthlyCelebration | null;
   achievements: Achievement[];
@@ -148,7 +150,8 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
         if (snapshot) {
           setData({ learner, balance: snapshot.balance, streak: snapshot.streak, trophies: snapshot.trophies, tasks, monthlyCelebration: null, achievements: [] });
         } else if (tasks.length > 0) {
-          setData({ learner, balance: 0, streak: 0, trophies: 0, tasks, monthlyCelebration: null, achievements: [] });
+          // Offline with no stored snapshot: the numbers are unknown, not 0.
+          setData({ learner, balance: null, streak: null, trophies: null, tasks, monthlyCelebration: null, achievements: [] });
         } else {
           setError('Päevategevusi ei saanud laadida.');
         }
@@ -248,8 +251,11 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
     }
   };
 
-  const balance = data?.balance ?? 0;
-  const trophies = data?.trophies ?? 0;
+  // null until known: shown as a dash, never as a real-looking 0 (audit 4.12 #20).
+  const balance = data?.balance ?? null;
+  const streakDays = data?.streak ?? null;
+  const trophies = data?.trophies ?? null;
+  const metricState = !data && !error ? 'loading' : 'unavailable';
   const celebration = data?.monthlyCelebration ?? null;
   const streakFreeze = data?.streakFreeze ?? null;
   const freezeNotice = streakFreeze
@@ -377,9 +383,9 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
         </div>
 
         <div className='daily-summary'>
-          <MetricTooltip className='daily-summary-metric' label={starsTooltip(balance)}>⭐ <strong>{formatStars(balance)}</strong></MetricTooltip>
-          <MetricTooltip className='daily-summary-metric' label={streakTooltip(data?.streak ?? 0)}>🔥 <strong>{data?.streak ?? 0}</strong></MetricTooltip>
-          <MetricTooltip className='daily-summary-metric' label={trophiesTooltip(trophies)}>🏆 <strong>{trophies}</strong></MetricTooltip>
+          <MetricTooltip className='daily-summary-metric' label={metricLabel(balance, starsTooltip, metricState)}>⭐ <strong>{metricText(balance, formatStars)}</strong></MetricTooltip>
+          <MetricTooltip className='daily-summary-metric' label={metricLabel(streakDays, streakTooltip, metricState)}>🔥 <strong>{metricText(streakDays)}</strong></MetricTooltip>
+          <MetricTooltip className='daily-summary-metric' label={metricLabel(trophies, trophiesTooltip, metricState)}>🏆 <strong>{metricText(trophies)}</strong></MetricTooltip>
           {streakFreeze && streakFreeze.held > 0 && (
             <MetricTooltip
               className='daily-summary-metric'

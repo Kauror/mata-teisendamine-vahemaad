@@ -72,6 +72,7 @@ export default function ChildHomeDashboard({
 
         <TodayExerciseGrid
           renderedOn={renderedOn}
+          renderedDate={renderedOn}
           learner={child.learner}
           initialExercises={exercises}
           remediationHref={remediationHref}

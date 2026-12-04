@@ -1,4 +1,4 @@
-import { isScryptHash, verifySecretHash } from '@/lib/auth/password';
+import { isScryptHash, verifySecretHashAsync } from '@/lib/auth/password';
 import { assertSessionEnvironment, issueSession, verifySession } from '@/lib/auth/session';
 import { APP_ACCESS_COOKIE, APP_CSRF_COOKIE, FAMILY_SESSION_MAX_AGE_SECONDS } from '@/lib/auth/constants';
 
@@ -22,9 +22,9 @@ export function assertProductionAuthConfigured() {
   assertSessionEnvironment();
 }
 
-export function isValidAppAccessPin(pin: string) {
+export async function isValidAppAccessPin(pin: string) {
   const hash = configuredPinHash();
-  return hash ? verifySecretHash(pin.trim(), hash) : false;
+  return hash ? verifySecretHashAsync(pin.trim(), hash) : false;
 }
 
 export async function createAppAccessSession() {

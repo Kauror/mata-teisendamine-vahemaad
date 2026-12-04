@@ -64,8 +64,22 @@ export function frozenDates(learner: Learner): Set<string> {
   return new Set(rows.map((row) => row.coveredDate));
 }
 
-export function purchaseStreakFreeze(learner: Learner) {
+// `clientPurchaseId` is the device's retry key, as for a shop purchase (audit
+// 4.12 #14): a re-tap after a lost response sends the same id and gets the
+// freeze already bought instead of a second one. It goes in the same
+// store_purchases.clientPurchaseId column, which is unique, so a shop item's
+// id cannot be replayed as a freeze or the other way round.
+export function purchaseStreakFreeze(learner: Learner, clientPurchaseId: string | null = null) {
   const buy = db.transaction(() => {
+    if (clientPurchaseId) {
+      const earlier = db.prepare('SELECT storeItemId, learner, metadataJson FROM store_purchases WHERE clientPurchaseId = ?')
+        .get(clientPurchaseId) as { storeItemId: number | null; learner: string; metadataJson: string | null } | undefined;
+      if (earlier) {
+        const kind = earlier.metadataJson ? (JSON.parse(earlier.metadataJson) as { kind?: string }).kind : undefined;
+        if (earlier.storeItemId !== null || kind !== 'streak_freeze' || earlier.learner !== learner) throw new Error('Seda ostu ei saa korrata.');
+        return { held: heldFreezeCount(learner), balance: getBalance(learner) };
+      }
+    }
     if (heldFreezeCount(learner) >= MAX_HELD_FREEZES) {
       throw new Error(`Sul on juba ${MAX_HELD_FREEZES} külmutust.`);
     }
@@ -90,8 +104,8 @@ export function purchaseStreakFreeze(learner: Learner) {
     const balanceAfter = getBalance(learner);
     db.prepare(`
       INSERT INTO store_purchases (storeItemId, learner, titleSnapshot, descriptionSnapshot, priceSnapshot,
-        visibilitySnapshot, stockTypeSnapshot, purchasedAt, ledgerEntryId, balanceAfterPurchase, metadataJson)
-      VALUES (NULL, ?, ?, ?, ?, ?, 'unlimited', ?, ?, ?, ?)
+        visibilitySnapshot, stockTypeSnapshot, purchasedAt, ledgerEntryId, balanceAfterPurchase, metadataJson, clientPurchaseId)
+      VALUES (NULL, ?, ?, ?, ?, ?, 'unlimited', ?, ?, ?, ?, ?)
     `).run(
       learner,
       'Külmutus ❄️',
@@ -101,7 +115,8 @@ export function purchaseStreakFreeze(learner: Learner) {
       createdAt,
       Number(ledger.lastInsertRowid),
       balanceAfter,
-      JSON.stringify({ kind: 'streak_freeze' })
+      JSON.stringify({ kind: 'streak_freeze' }),
+      clientPurchaseId
     );
 
     return { held: heldFreezeCount(learner), balance: balanceAfter };

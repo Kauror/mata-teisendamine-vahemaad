@@ -11,6 +11,7 @@ export {
   loadRunnerSession,
   makeRunnerSession,
   patchRunnerSession,
+  RunnerNeedsNetworkError,
   runnerStorageFailure
 } from '@/lib/offline/runnerSession';
 export type { CreateRunnerSessionInput, RunnerStorageFailure } from '@/lib/offline/runnerSession';

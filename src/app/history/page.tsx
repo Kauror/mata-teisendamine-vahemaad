@@ -293,12 +293,12 @@ export default function HistoryPage() {
         <div className='history-top'>
           <Link className='subject-back-button' href={ownChild ? `/${ownChild}` : '/'}>{ownChild ? `← ${ownChild === 'kiur' ? 'Kiur' : 'Kirsi'}` : '← Esilehele'}</Link>
           <h1>{ownChild ? 'Minu ajalugu' : 'Ajalugu'}</h1>
-          <button type='button' className='history-stats-toggle' aria-expanded={statsOpen} aria-label='Statistika' title='Statistika' onClick={() => setStatsOpen((open) => !open)}><span aria-hidden>📊</span></button>
+          <button type='button' className='history-stats-button' aria-expanded={statsOpen} aria-label='Statistika' title='Statistika' onClick={() => setStatsOpen((open) => !open)}><span aria-hidden>📊</span></button>
         </div>
 
         {!online && <p className='offline-warning' role='status'>Võrguühenduseta kuvatakse seadmesse salvestatud ajalugu.</p>}
 
-        {statsOpen && <HistoryStats />}
+        {statsOpen && <HistoryStats startOpen />}
 
         {!ownChild && (
           <div className='history-seg' role='group' aria-label='Laps'>

@@ -144,3 +144,44 @@ export function clearLoginFailures(scope: LoginScope, identity: string) {
   db.prepare('DELETE FROM auth_login_limits WHERE scope = ? AND identityHash = ?')
     .run(scope, identityHash(bucketIdentity('source', identity)));
 }
+
+export type LoginReservation = {
+  // How long to wait before the credential is checked (the global slowdown).
+  slowdownMs: number;
+  // The credential was right: clear the source bucket and hand back the one
+  // global failure this attempt reserved.
+  succeeded: () => void;
+};
+
+// The limiter for a sign-in route (audit 4.12 #30). Checking the block and
+// recording the failure used to be two steps with the password hash in
+// between, so a burst of parallel guesses all passed the check before any of
+// them was counted. Now every attempt is counted as a failure up front, in one
+// synchronous transaction, before anything awaits; only a correct credential
+// takes it back (succeeded). The sixth parallel guess from one source is
+// therefore refused with 429 without its hash ever being computed.
+// Throws like assertLoginAllowed while the source is blocked.
+export function reserveLoginAttempt(scope: LoginScope, identity: string, nowMs = Date.now()): LoginReservation {
+  const reserve = db.transaction(() => {
+    const { slowdownMs } = assertLoginAllowed(scope, identity, nowMs);
+    recordBucketFailure(scope, bucketIdentity('source', identity), SOURCE_WINDOW_MS, sourceBlockMs, nowMs);
+    recordBucketFailure(scope, bucketIdentity('global', identity), GLOBAL_WINDOW_MS, () => 0, nowMs);
+    return slowdownMs;
+  });
+  const slowdownMs = reserve();
+  let settled = false;
+  return {
+    slowdownMs,
+    succeeded: () => {
+      if (settled) return;
+      settled = true;
+      db.transaction(() => {
+        clearLoginFailures(scope, identity);
+        db.prepare(`
+          UPDATE auth_login_limits SET failureCount = failureCount - 1
+          WHERE scope = ? AND identityHash = ? AND failureCount > 0
+        `).run(scope, identityHash(bucketIdentity('global', identity)));
+      })();
+    }
+  };
+}
