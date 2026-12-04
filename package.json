@@ -11,7 +11,7 @@
     "version:print": "node scripts/app-version.mjs",
     "start": "tsx scripts/verified-start.ts",
     "start:next": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",
