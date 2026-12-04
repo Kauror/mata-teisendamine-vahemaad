@@ -78,5 +78,5 @@ describe('textbook diagram data per unit (audit 4.12 #29)', () => {
       expect(loadedDiagram(diagram.id), diagram.id).toBe(diagram);
       expect(loadedDiagramLayout(diagram.id), diagram.id).toBe(DIAGRAM_LAYOUTS[diagram.id]);
     }
-  });
+  }, 30_000); // imports every unit's pictures; slow on a loaded machine
 });

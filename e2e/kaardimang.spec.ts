@@ -348,7 +348,7 @@ test('the parent preview plays without touching Kiur and can be reset', async ({
   await playRound(page);
 
   const kiurAfter = await (await page.request.get('/api/parent/kaardimang')).json() as ParentKaardimangResponse;
-  expect(kiurAfter.kiur).toEqual(kiurBefore.kiur);
+  expect(kiurAfter.children).toEqual(kiurBefore.children);
   const preview = await (await page.request.get('/api/parent/kaardimang/preview')).json() as OverviewResponse;
   expect(preview.practiced['europe-baltics'][0]).toBeGreaterThan(0);
 

@@ -79,6 +79,7 @@ beforeEach(() => {
   db.exec(`
     DELETE FROM english_vocab_events; DELETE FROM english_vocab_test_rounds; DELETE FROM english_vocab_word_stats;
     DELETE FROM english_vocab_sessions; DELETE FROM english_vocab_progress; DELETE FROM english_vocab_word_revisions;
+    DELETE FROM english_unit_test_unlocks; DELETE FROM english_unit_test_attempts;
     DELETE FROM english_vocab_words; DELETE FROM english_vocab_units; DELETE FROM english_vocab_imports;
     DELETE FROM attempt_reward_components; DELETE FROM reward_projection_runs; DELETE FROM study_attempt_rewards;
     DELETE FROM point_ledger; DELETE FROM attempts; DELETE FROM daily_leaderboard;
@@ -284,6 +285,20 @@ describe('parent unit administration', () => {
     expect(() => updateUnit(used.id, { unitNumber: 4 })).toThrow(VocabConflictError);
     expect(updateUnit(used.id, { title: 'Thank you' }).title).toBe('Thank you');
     expect(() => deleteUnit(used.id)).toThrow(VocabConflictError);
+  });
+
+  // Audit 4.12: a unit with a started kontrolltöö but no word sessions used to
+  // pass the checks and then hit the foreign key: a 500 instead of a message.
+  it('refuses deleting a unit whose kontrolltöö was started, with a clear conflict', () => {
+    const unit = unitWithWords(6, 1);
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO english_unit_test_attempts (id, learner, unitId, unitNumber, variant, contentHash, contentJson, status, startedAt, updatedAt)
+      VALUES ('ut_delete_guard', 'kiur', ?, 6, 'A', 'hash', '{}', 'in_progress', ?, ?)
+    `).run(unit.id, now, now);
+    expect(() => deleteUnit(unit.id)).toThrow(VocabConflictError);
+    expect(() => deleteUnit(unit.id)).toThrow(/kontrolltööd on juba alustatud/u);
+    expect(db.prepare('SELECT 1 FROM english_vocab_units WHERE id = ?').get(unit.id)).toBeTruthy();
   });
 
   it('keeps a running session and history intact when the parent edits a word', () => {

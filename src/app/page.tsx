@@ -16,6 +16,8 @@ import { useAppClock } from '@/app/components/useAppClock';
 import { homeStatus, type AppClock } from '@/lib/schoolTimetable';
 import { APP_VERSION } from '@/lib/shared/types';
 import { starsTooltip, streakTooltip, trophiesTooltip } from '@/lib/metricTooltips';
+import { lastActivityFallback, metricLabel, metricText, METRIC_PLACEHOLDER } from '@/lib/metricDisplay';
+import { getDashboardSnapshot } from '@/lib/offline/api';
 import { MEDALS, PLAYER_NAMES, type StandingRow } from '@/lib/kaardimang/competition';
 
 type H = {
@@ -57,12 +59,15 @@ function KaardimangStandings({ competition }: { competition: KaardimangHome }) {
 // "Choose your character": the whole card opens the child's page. The name is
 // the link and its ::after stretches over the card; the metric tooltips sit
 // above that layer so a tap on a number still explains it.
-function ChildDashboardCard({ name, href, avatar, accent, attempts, activity, streak, balance, trophies, clock, loaded }: { name: 'Kiur' | 'Kirsi'; href: '/kiur' | '/kirsi'; avatar: string; accent: 'blue' | 'pink'; attempts: H[]; activity: Activity | null; streak: number; balance: number; trophies: number; clock: AppClock | null; loaded: boolean }) {
+// streak/balance/trophies are null while unknown (loading, or failed with no
+// stored snapshot): they show a dash, never a real-looking 0 (audit 4.12 #20).
+function ChildDashboardCard({ name, href, avatar, accent, attempts, activity, streak, balance, trophies, clock, state }: { name: 'Kiur' | 'Kirsi'; href: '/kiur' | '/kirsi'; avatar: string; accent: 'blue' | 'pink'; attempts: H[]; activity: Activity | null; streak: number | null; balance: number | null; trophies: number | null; clock: AppClock | null; state: 'loading' | 'ok' | 'failed' }) {
   const learner = name === 'Kiur' ? 'kiur' : 'kirsi';
   const exercise = attempts[0];
   const status = clock ? homeStatus(learner, clock) : null;
   const activityIsNewer = Boolean(activity && (!exercise || Date.parse(activity.createdAt) > Date.parse(exercise.createdAt)));
   const latest = activityIsNewer ? activity : exercise;
+  const unknown = state === 'loading' ? 'loading' : 'unavailable';
   const latestWhat = activityIsNewer && activity
     ? subjectLabel(activity.subject)
     : exercise ? (compactTopicLabel(exercise.topic, exercise.category) || subjectLabel(exercise.subject)) : '';
@@ -77,13 +82,13 @@ function ChildDashboardCard({ name, href, avatar, accent, attempts, activity, st
           {status && <Link className='child-status' data-kind={status.kind} href='/tunniplaan'><span aria-hidden>{status.icon}</span> {status.text}</Link>}
         </div>
         <div className='child-overview'>
-          <MetricTooltip className='streak-badge' label={streakTooltip(streak)}><span aria-hidden>🔥</span><strong>{streak}</strong></MetricTooltip>
-          <MetricTooltip className='stars-badge' label={starsTooltip(balance)}><span aria-hidden>⭐</span><strong>{loaded ? formatStars(balance) : '–'}</strong></MetricTooltip>
-          <MetricTooltip className='trophy-badge' label={trophiesTooltip(trophies)}><span aria-hidden>🏆</span><strong>{trophies}</strong></MetricTooltip>
+          <MetricTooltip className='streak-badge' label={metricLabel(streak, streakTooltip, unknown)}><span aria-hidden>🔥</span><strong>{metricText(streak)}</strong></MetricTooltip>
+          <MetricTooltip className='stars-badge' label={metricLabel(balance, starsTooltip, unknown)}><span aria-hidden>⭐</span><strong>{metricText(balance, formatStars)}</strong></MetricTooltip>
+          <MetricTooltip className='trophy-badge' label={metricLabel(trophies, trophiesTooltip, unknown)}><span aria-hidden>🏆</span><strong>{metricText(trophies)}</strong></MetricTooltip>
         </div>
         <p className='child-last'>
           <span className='child-last-label'>Viimati</span>
-          <span className='child-last-what'>{latest ? `${latestWhat} · ${relativeDateTimeLabel(latest.createdAt)}` : loaded ? 'pole veel harjutanud' : 'laadin…'}</span>
+          <span className='child-last-what'>{latest ? `${latestWhat} · ${relativeDateTimeLabel(latest.createdAt)}` : lastActivityFallback(state)}</span>
         </p>
       </div>
       <span className='child-card-arrow' aria-hidden>→</span>
@@ -94,8 +99,10 @@ function ChildDashboardCard({ name, href, avatar, accent, attempts, activity, st
 // A tug-of-war bar: one shared strip split by today's counts. It replaces two
 // side-by-side cards and has to live in the same vertical space, so the numbers
 // sit on one line above a 10px strip.
-function TodayLeaderboard({ kiurCount, kirsiCount }: { kiurCount: number; kirsiCount: number }) {
-  const nobodyYet = kiurCount === 0 && kirsiCount === 0;
+// `known` is false until today's counts have arrived: the numbers show a dash
+// rather than a 0 : 0 that looks like nobody has done anything (audit 4.12 #20).
+function TodayLeaderboard({ kiurCount, kirsiCount, known }: { kiurCount: number; kirsiCount: number; known: boolean }) {
+  const nobodyYet = !known || (kiurCount === 0 && kirsiCount === 0);
   const tie = kiurCount === kirsiCount;
   const leader: 'kiur' | 'kirsi' | null = nobodyYet || tie ? null : kiurCount > kirsiCount ? 'kiur' : 'kirsi';
   // A count of 0 would collapse its side entirely; the epsilon keeps the strip
@@ -106,14 +113,14 @@ function TodayLeaderboard({ kiurCount, kirsiCount }: { kiurCount: number; kirsiC
   // nothing done yet there is nothing to celebrate, so both dim.
   const dimmed = (side: 'kiur' | 'kirsi') => (nobodyYet ? true : leader !== null && leader !== side);
 
-  const count = (value: number) => (
+  const count = (value: number) => (known ? (
     // The number is what you see; the noun is still there for screen readers,
     // which is also what keeps the wording guard in the audit spec honest.
     <span className='leaderboard-count'>{value}<span className='sr-only'> {exerciseWord(value)}</span></span>
-  );
+  ) : <span className='leaderboard-count'>{METRIC_PLACEHOLDER}</span>);
 
   return (
-    <MetricTooltip className='today-leaderboard' label={todayStandingsSummary(kiurCount, kirsiCount)}>
+    <MetricTooltip className='today-leaderboard' label={known ? todayStandingsSummary(kiurCount, kirsiCount) : 'Tänane seis pole veel teada.'}>
       <span className='leaderboard-head'>
         <span className='leaderboard-side' data-accent='blue'>
           <span className='leaderboard-name'>Kiur</span>
@@ -144,9 +151,12 @@ function TodayLeaderboard({ kiurCount, kirsiCount }: { kiurCount: number; kirsiC
 export default function Home() {
   const [history, setHistory] = useState<{ kiur: H[]; kirsi: H[] }>({ kiur: [], kirsi: [] });
   const [activity, setActivity] = useState<{ kiur: Activity | null; kirsi: Activity | null }>({ kiur: null, kirsi: null });
-  const [streaks, setStreaks] = useState({ kiur: 0, kirsi: 0 });
-  const [balances, setBalances] = useState({ kiur: 0, kirsi: 0 });
-  const [trophies, setTrophies] = useState({ kiur: 0, kirsi: 0 });
+  // null = not known (still loading, or failed with no stored snapshot).
+  type Known = { kiur: number | null; kirsi: number | null };
+  const [streaks, setStreaks] = useState<Known>({ kiur: null, kirsi: null });
+  const [balances, setBalances] = useState<Known>({ kiur: null, kirsi: null });
+  const [trophies, setTrophies] = useState<Known>({ kiur: null, kirsi: null });
+  const [fromSnapshot, setFromSnapshot] = useState(false);
   const [today, setToday] = useState({ kiur: 0, kirsi: 0 });
   const [kaardimang, setKaardimang] = useState<KaardimangHome | null>(null);
   const [summaryState, setSummaryState] = useState<'loading' | 'ok' | 'failed'>('loading');
@@ -160,13 +170,27 @@ export default function Home() {
   // Today's standings are the stored daily_leaderboard row that decides the
   // karikas, not a re-count of history: an attempt held for parent review or a
   // sprint that missed its threshold must not move the number. On failure the
-  // page shows zeros and empty lists, as before.
+  // numbers come from the phone's last synced dashboard snapshot where there is
+  // one, and otherwise show a dash, never a 0 (audit 4.12 #20).
   useEffect(() => {
+    let cancelled = false;
     fetch('/api/home-summary', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() as Promise<HomeSummary> : null)
       .catch(() => null)
       .then((summary) => {
-        setSummaryState(summary ? 'ok' : 'failed');
+        if (cancelled) return;
+        if (!summary) {
+          setSummaryState('failed');
+          void Promise.all([getDashboardSnapshot('kiur'), getDashboardSnapshot('kirsi')]).then(([kiurSnapshot, kirsiSnapshot]) => {
+            if (cancelled || (!kiurSnapshot && !kirsiSnapshot)) return;
+            setFromSnapshot(true);
+            setStreaks({ kiur: kiurSnapshot?.streak ?? null, kirsi: kirsiSnapshot?.streak ?? null });
+            setBalances({ kiur: kiurSnapshot?.balance ?? null, kirsi: kirsiSnapshot?.balance ?? null });
+            setTrophies({ kiur: kiurSnapshot?.trophies ?? null, kirsi: kirsiSnapshot?.trophies ?? null });
+          }).catch(() => {});
+          return;
+        }
+        setSummaryState('ok');
         setParentPending(typeof summary?.parentPending === 'number' ? summary.parentPending : 0);
         const child = (learner: 'kiur' | 'kirsi') => summary?.children?.[learner];
         setHistory({ kiur: child('kiur')?.recent ?? [], kirsi: child('kirsi')?.recent ?? [] });
@@ -177,18 +201,25 @@ export default function Home() {
         setBalances({ kiur: child('kiur')?.balance ?? 0, kirsi: child('kirsi')?.balance ?? 0 });
         setTrophies({ kiur: child('kiur')?.trophies ?? 0, kirsi: child('kirsi')?.trophies ?? 0 });
       });
+    return () => { cancelled = true; };
   }, []);
 
   const { kiur, kirsi } = history;
 
   return (
     <main className='container dashboard'>
-      <TodayLeaderboard kiurCount={today.kiur} kirsiCount={today.kirsi} />
+      <TodayLeaderboard kiurCount={today.kiur} kirsiCount={today.kirsi} known={summaryState === 'ok'} />
       <div className='children-list'>
-        <ChildDashboardCard name='Kiur' href='/kiur' avatar='👦' accent='blue' attempts={kiur} activity={activity.kiur} streak={streaks.kiur} balance={balances.kiur} trophies={trophies.kiur} clock={clock} loaded={summaryState === 'ok'} />
-        <ChildDashboardCard name='Kirsi' href='/kirsi' avatar='👧' accent='pink' attempts={kirsi} activity={activity.kirsi} streak={streaks.kirsi} balance={balances.kirsi} trophies={trophies.kirsi} clock={clock} loaded={summaryState === 'ok'} />
+        <ChildDashboardCard name='Kiur' href='/kiur' avatar='👦' accent='blue' attempts={kiur} activity={activity.kiur} streak={streaks.kiur} balance={balances.kiur} trophies={trophies.kiur} clock={clock} state={summaryState} />
+        <ChildDashboardCard name='Kirsi' href='/kirsi' avatar='👧' accent='pink' attempts={kirsi} activity={activity.kirsi} streak={streaks.kirsi} balance={balances.kirsi} trophies={trophies.kirsi} clock={clock} state={summaryState} />
       </div>
-      {summaryState === 'failed' ? <p className='offline-warning' role='status'>Tähti ja viimaseid harjutusi ei saanud laadida. Kontrolli internetiühendust.</p> : null}
+      {summaryState === 'failed' ? (
+        <p className='offline-warning' role='status'>
+          {fromSnapshot
+            ? 'Värskeid andmeid ei saanud laadida. Tähed on viimase sünkroonimise seisuga. Kontrolli internetiühendust.'
+            : 'Tähti ja viimaseid harjutusi ei saanud laadida. Kontrolli internetiühendust.'}
+        </p>
+      ) : null}
       {kaardimang ? <KaardimangStandings competition={kaardimang} /> : null}
       <NoticeBoard />
       <div className='dashboard-footer-links'>

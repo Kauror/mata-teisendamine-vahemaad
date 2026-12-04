@@ -7,7 +7,7 @@ import { GENERATOR_VERSION, ROTATION_ALGORITHM_VERSION, type Learner } from '@/l
 export const RUNNER_SESSION_SCHEMA_VERSION = 3 as const;
 
 export type RunnerStorageFailure = {
-  code: 'storage_unavailable' | 'quota_exceeded' | 'storage_blocked' | 'session_missing' | 'peek_read_only';
+  code: 'storage_unavailable' | 'quota_exceeded' | 'storage_blocked' | 'session_missing' | 'peek_read_only' | 'needs_network';
   message: string;
   recoverable: boolean;
 };
@@ -22,8 +22,20 @@ export class RunnerStorageError extends Error {
   }
 }
 
+// A runner that cannot start because this device has not been prepared yet
+// (no stored catalogue): the cure is a connection, not storage. Thrown with
+// the page's own sentence, which runnerStorageFailure passes through; as a
+// plain Error it used to come out as "can't save on this device" (audit 4.12).
+export class RunnerNeedsNetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RunnerNeedsNetworkError';
+  }
+}
+
 export function runnerStorageFailure(error: unknown): RunnerStorageFailure {
   if (error instanceof RunnerStorageError) return error.failure;
+  if (error instanceof RunnerNeedsNetworkError) return { code: 'needs_network', message: error.message, recoverable: true };
   const health = getStorageHealth();
   if (health.state === 'quota_exceeded') {
     return { code: 'quota_exceeded', message: 'Seadme salvestusruum on täis. Harjutus on peatatud, et vastused ei kaoks.', recoverable: true };

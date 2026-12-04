@@ -6,6 +6,10 @@ import { GET as history } from '@/app/api/history/route';
 import { GET as leaderboard } from '@/app/api/leaderboard/route';
 import { GET as childDashboard } from '@/app/api/child-dashboard/route';
 import { todayStandings, type DailyStandingsRow } from '@/lib/history';
+import { issueSession } from '@/lib/auth/session';
+import { getStreakFreezeState, grantStreakFreeze } from '@/lib/streakFreeze';
+
+const summaryRequest = (cookie = '') => new NextRequest('https://example.test/api/home-summary', { headers: cookie ? { cookie } : {} });
 
 // Thursday 15 October 2026, 12:00 in Tallinn.
 const NOW = new Date('2026-10-15T09:00:00.000Z');
@@ -92,7 +96,7 @@ afterEach(() => {
 
 describe('GET /api/home-summary', () => {
   it('returns the same numbers and rows as the five requests it replaces', async () => {
-    const summary = await (await homeSummary()).json() as Summary;
+    const summary = await (await homeSummary(summaryRequest())).json() as Summary;
 
     const board = await (await leaderboard()).json() as { days: DailyStandingsRow[] };
     expect(summary.today).toEqual(todayStandings(board.days, TODAY));
@@ -118,14 +122,39 @@ describe('GET /api/home-summary', () => {
 
   it('is 0–0 today before anything is recorded today', async () => {
     db.prepare('DELETE FROM daily_leaderboard WHERE date = ?').run(TODAY);
-    const summary = await (await homeSummary()).json() as Summary;
+    const summary = await (await homeSummary(summaryRequest())).json() as Summary;
     expect(summary.today).toEqual({ kiur: 0, kirsi: 0 });
+  });
+
+  // Audit 4.12: /api/child-dashboard skipped both settlements while a parent
+  // peeked, but the home summary did not.
+  it('does not spend a held streak freeze or settle the monthly prize while a parent peeks', async () => {
+    vi.stubEnv('APP_SESSION_SECRET_CURRENT', 'home-summary-peek-secret-0123456789abc');
+    try {
+      // Kiur studied 13-15 October but not on the 12th or before, so a held
+      // freeze has a missed day to cover once it is settled.
+      db.exec('DELETE FROM streak_freezes;');
+      grantStreakFreeze('kiur');
+      const parent = await issueSession('parent', { maxAgeSeconds: 60, authVersion: 1 });
+      const awards = () => (db.prepare('SELECT COUNT(*) AS count FROM monthly_competition_awards').get() as { count: number }).count;
+      const awardsBefore = awards();
+      const heldBefore = getStreakFreezeState('kiur').held;
+      expect((await homeSummary(summaryRequest(`parent_session=${parent.token}`))).status).toBe(200);
+      expect(getStreakFreezeState('kiur').held).toBe(heldBefore);
+      expect(awards()).toBe(awardsBefore);
+
+      // Without a parent session the same request settles the prize.
+      await homeSummary(summaryRequest());
+      expect(awards()).toBeGreaterThan(awardsBefore);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('reads only today\'s leaderboard row, never the whole board', async () => {
     // `db` is a proxy; spy on the connection it forwards to.
     const prepare = vi.spyOn(getDatabase(), 'prepare');
-    await homeSummary();
+    await homeSummary(summaryRequest());
     const boardReads = prepare.mock.calls
       .map(([sql]) => String(sql).replace(/\s+/g, ' ').trim())
       .filter((sql) => /^SELECT\b.*\bFROM daily_leaderboard\b/i.test(sql));

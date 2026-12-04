@@ -8,7 +8,7 @@ import { parentKaardimangClient } from './kaardimangClient';
 
 // The parent's Kaardimäng section: the family competition (levels, playing as
 // Kairi or Kaur, opening and ending competitions), what the data covers (and
-// deliberately leaves out of scored questions), Kiur's progress, and the
+// deliberately leaves out of scored questions), each child's progress, and the
 // isolated preview.
 export default function KaardimangParentPanel() {
   const [data, setData] = useState<ParentKaardimangResponse | null>(null);
@@ -25,7 +25,7 @@ export default function KaardimangParentPanel() {
   const reset = async () => {
     const result = await parentKaardimangClient.resetPreview();
     setConfirming(false);
-    setMessage(result.ok ? 'Eelvaate mängud on kustutatud. Kiuri andmeid see ei muutnud.' : result.error.message);
+    setMessage(result.ok ? 'Eelvaate mängud on kustutatud. Laste andmeid see ei muutnud.' : result.error.message);
   };
 
   return (
@@ -40,10 +40,12 @@ export default function KaardimangParentPanel() {
             Tähti annab ainult võistluse lõpp: lastele esikolmikus, vanematele medal.
           </p>
           {KAARDIMANG_CHILD_ENABLED ? null : <p><strong>Lastele veel nähtav ei ole</strong> – mängi seda siin eelvaates.</p>}
-          <p>
-            Kiur: {data.kiur.rounds} lõpetatud vooru, harjutatud {data.kiur.practiced} / {data.kiur.practicedOf} riiki.
-            {data.kiur.toReview.length ? ` Tasub üle vaadata: ${data.kiur.toReview.join(', ')}.` : ''}
-          </p>
+          {data.children.map((child) => (
+            <p key={child.player} className='km-parent-child'>
+              {child.name}: {child.rounds === 1 ? '1 lõpetatud voor' : `${child.rounds} lõpetatud vooru`}, harjutatud {child.practiced} / {child.practicedOf} riiki.
+              {child.toReview.length ? ` Tasub üle vaadata: ${child.toReview.join(', ')}.` : ''}
+            </p>
+          ))}
           <details>
             <summary>Ainult avastamiseks ja pealinnaküsimusteta ({data.exploreOnly.length + data.noCapitalQuestion.length})</summary>
             <p>Uuri-režiimis selgitatud, aga mitte hinnatud: {data.exploreOnly.join(', ')}.</p>
