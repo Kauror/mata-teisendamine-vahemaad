@@ -17,6 +17,7 @@ import { childDashboardUrl } from '@/lib/childPageData';
 import { achievementLabel, starsTooltip, streakTooltip, trophiesTooltip } from '@/lib/metricTooltips';
 import { metricLabel, metricText } from '@/lib/metricDisplay';
 import { Modal } from '@/app/components/Modal';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 // Display-only shortening. The stored title stays "Täiuslik nädal" — only the
 // badge caption shrinks, because three captions have to share one row without
@@ -87,7 +88,7 @@ type ChildDashboard = {
 };
 
 function learnerName(learner: Learner) {
-  return learner === 'kiur' ? 'Kiuri' : 'Kirsi';
+  return CHILD_PROFILES[learner].genitive;
 }
 
 // `identity` is the child's avatar and name, handed in by the page rather than
@@ -273,7 +274,7 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
   // A locked task was completed by the sibling, so its stars are theirs — the
   // bar only claims the points this child actually earned.
   const earnedPoints = doneTasks.reduce((sum, task) => (task.status === 'completed' ? sum + task.points : sum), 0);
-  const storeHref = learner === 'kiur' ? '/kiur/pood' : '/kirsi/pood';
+  const storeHref = CHILD_PROFILES[learner].store;
 
   const milestoneStorageKey = `exercise-milestone:${learner}`;
   const doneOpenStorageKey = `daily-done-open:${learner}`;

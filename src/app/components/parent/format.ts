@@ -4,6 +4,7 @@ import { exerciseWord, prizeWord, starWord, trophyWord } from '@/lib/history';
 import { LEARNING_EXERCISE_SUBJECT_LABELS, type LearningExerciseStatus, type LearningExerciseSubject } from '@/lib/shared/types';
 import type { AssignmentMode, Learner, ParentHistoryAttempt, PendingApproval, RecurrenceType, RewardLearnerScope, StoreStockType, StoreVisibility } from './types';
 import { reviewReasonLabel } from '@/lib/reviewReasons';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 // Labels and small formatters shared by the parent panels. Pure, so the
 // wording rules are unit-tested.
@@ -64,11 +65,11 @@ export function learnerLabel(learner: Learner | null | undefined) {
 
 // "Kiuri tähti vähendati" — the possessor takes the genitive.
 export function learnerGenitive(learner: Learner) {
-  return learner === 'kiur' ? 'Kiuri' : 'Kirsi';
+  return CHILD_PROFILES[learner].genitive;
 }
 
 export function learnerAccent(learner: Learner) {
-  return learner === 'kiur' ? 'blue' : 'pink';
+  return CHILD_PROFILES[learner].accent;
 }
 
 // "13.10" for an app date "2026-10-13"; approvals from earlier days carry it so

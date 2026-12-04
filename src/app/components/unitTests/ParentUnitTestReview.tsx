@@ -8,6 +8,7 @@ import type { ClientUnitTest } from '@/lib/unitTests/clientView';
 import { formatPoints, scoreMarks } from '@/lib/unitTests/grading';
 import type { AnswerSlot, Mark } from '@/lib/unitTests/types';
 import { UnitTestSheet } from './UnitTestSheet';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 // The parent's review of a handed-in unit test. Every answer the app could
 // check arrives already marked; the parent can change any mark, marks the
@@ -173,7 +174,7 @@ export function ParentUnitTestReview({ attemptId }: { attemptId: string }) {
   }
 
   const open = review.status === 'submitted';
-  const learner = review.learner === 'kiur' ? 'Kiur' : 'Kirsi';
+  const learner = CHILD_PROFILES[review.learner].name;
   const statusText = review.status === 'submitted' ? 'Ootab sinu hinnangut' : review.status === 'returned' ? 'Saadetud parandamiseks' : review.status === 'approved' ? 'Kinnitatud' : 'Laps teeb kontrolltööd';
   const wrongCount = review.slots.filter((slot) => marks[slot.key] !== 1).length;
   const saveText = saveState === 'saving' ? 'Salvestan…' : saveState === 'pending' ? 'Salvestamata' : saveState === 'saved' ? '✓ Hinded salvestatud' : '';

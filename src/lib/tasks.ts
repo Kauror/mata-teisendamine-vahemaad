@@ -67,6 +67,7 @@ type TaskInstanceRow = {
 // The app's day-boundary helpers live in the client-safe appDate module; re-export
 // them here so existing server-side imports from '@/lib/tasks' keep working.
 import { isoToAppDate, todayDateString } from '@/lib/appDate';
+import { CHILD_PROFILES } from '@/lib/profiles';
 export { isoToAppDate, todayDateString };
 
 export function nowIso() {
@@ -74,7 +75,7 @@ export function nowIso() {
 }
 
 export function learnerName(learner: Learner) {
-  return learner === 'kiur' ? 'Kiur' : 'Kirsi';
+  return CHILD_PROFILES[learner].name;
 }
 
 export function getBalances(): Record<Learner, number> {

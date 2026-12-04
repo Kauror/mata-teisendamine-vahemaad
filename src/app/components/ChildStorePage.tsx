@@ -12,6 +12,7 @@ import { retryKeyFor, type RetryKey } from '@/lib/retryKey';
 import { getDashboardSnapshot } from '@/lib/offline/api';
 import { METRIC_PLACEHOLDER } from '@/lib/metricDisplay';
 import { Modal } from '@/app/components/Modal';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 // Buying, freezes and gifts spend the child's stars, so a peeking parent is
 // stopped before the request (the server refuses it as well).
@@ -61,11 +62,11 @@ type StoreData = {
 };
 
 function childName(learner: Learner) {
-  return learner === 'kiur' ? 'Kiur' : 'Kirsi';
+  return CHILD_PROFILES[learner].name;
 }
 
 function dashboardHref(learner: Learner) {
-  return learner === 'kiur' ? '/kiur' : '/kirsi';
+  return CHILD_PROFILES[learner].home;
 }
 
 export default function ChildStorePage({ learner }: { learner: Learner }) {
@@ -79,7 +80,7 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
   const [purchaseId, setPurchaseId] = useState('');
   const [success, setSuccess] = useState<{ title: string; price: number; balanceAfter: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const recipient: Learner = learner === 'kiur' ? 'kirsi' : 'kiur';
+  const recipient: Learner = CHILD_PROFILES[learner].sibling;
   const [giftAmount, setGiftAmount] = useState('1');
   const [confirmGift, setConfirmGift] = useState(false);
   const [giftSuccess, setGiftSuccess] = useState<{ amount: number; balanceAfter: number } | null>(null);
@@ -217,7 +218,7 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
 
   return (
     <main className='store-page'>
-      <section className='store-shell' data-accent={learner === 'kiur' ? 'blue' : 'pink'}>
+      <section className='store-shell' data-accent={CHILD_PROFILES[learner].accent}>
         {/* One row: back to the child, the title, the balance. */}
         <div className='store-top'>
           <Link className='practice-back-button store-back' href={dashboardHref(learner)}>← {childName(learner)}</Link>

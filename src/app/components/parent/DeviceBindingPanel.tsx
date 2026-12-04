@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParentApi } from './useParentApi';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 // "See seade": whose device is this? (src/lib/auth/deviceBinding.ts)
 // A phone bound to one child can act only for that child; a parent device
@@ -64,7 +65,7 @@ function useDeviceBinding() {
 
 function childStatus(devices: Device[], child: 'kiur' | 'kirsi') {
   const n = devices.filter((d) => d.binding === child).length;
-  const name = child === 'kiur' ? 'Kiur' : 'Kirsi';
+  const name = CHILD_PROFILES[child].name;
   return n > 0 ? `${name} ✓ ${n === 1 ? '1 seade' : `${n} seadet`}` : `${name}: pole seotud`;
 }
 

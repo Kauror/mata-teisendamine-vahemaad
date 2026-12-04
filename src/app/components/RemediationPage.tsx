@@ -18,6 +18,7 @@ import {
   ORDERING_SEPARATOR,
   type RemediationQuestion
 } from '@/lib/shared/remediationQuestion';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 type Learner = 'kiur' | 'kirsi';
 
@@ -146,7 +147,7 @@ function ShapeReviewVisual({ question }: { question: RemediationQuestion }) {
 }
 
 export default function RemediationPage({ learner }: { learner: Learner }) {
-  const backHref = learner === 'kiur' ? '/kiur' : '/kirsi';
+  const backHref = CHILD_PROFILES[learner].home;
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [questions, setQuestions] = useState<RemediationQuestion[]>([]);
   const [index, setIndex] = useState(0);

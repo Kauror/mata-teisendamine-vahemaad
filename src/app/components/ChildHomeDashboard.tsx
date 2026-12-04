@@ -16,6 +16,7 @@ import { getYesterdayPointsSummary } from '@/lib/dailyPointsSummary';
 import { todayDateString } from '@/lib/appDate';
 import { reserveStorageKey } from '@/lib/reservedHeight';
 import { Learner } from '@/lib/tasks';
+import { CHILD_PROFILES } from '@/lib/profiles';
 
 type ChildProfile = {
   learner: Learner;
@@ -51,7 +52,7 @@ export default function ChildHomeDashboard({
   return (
     <main className='container child-home-page'>
       <YesterdayPointsPopup learner={child.learner} childName={child.name} summary={yesterdayPoints} />
-      <section className='child-home-shell' data-accent={child.learner === 'kiur' ? 'blue' : 'pink'}>
+      <section className='child-home-shell' data-accent={CHILD_PROFILES[child.learner].accent}>
         <Link className='child-home-back' href='/'>← Tagasi</Link>
 
         {/* Everything above the grid arrives after the document; the space it
