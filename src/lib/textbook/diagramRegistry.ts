@@ -69,10 +69,6 @@ export function getDiagram(id: string): DiagramDefinition | null {
   return BY_ID.get(id) ?? null;
 }
 
-export function isRegisteredDiagram(id: string): boolean {
-  return BY_ID.has(id);
-}
-
 // Region IDs in drawing order; empty for an unknown diagram.
 export function diagramRegionIds(id: string): string[] {
   return BY_ID.get(id)?.regions.map((region) => region.id) ?? [];

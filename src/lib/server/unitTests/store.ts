@@ -8,7 +8,7 @@ import { getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import { getUnit, listUnits, progressRows, unitAccessFor, type UnitRow } from '@/lib/server/vocabulary/units';
 import { vocabUnitLabel, VOCAB_EXERCISE_ID, VOCAB_LEARNER, VOCAB_SUBJECT } from '@/lib/vocabulary/constants';
 import { toClientUnitTest, type ClientUnitTest } from '@/lib/unitTests/clientView';
-import { cellKey, entryCells, entryKey, layoutCrossword } from '@/lib/unitTests/crossword';
+import { entryCells, entryKey, layoutCrossword } from '@/lib/unitTests/crossword';
 import { autoMarks, buildSlots, crosswordCellAnswerKey, isMark, MAX_SLOT_ANSWER_LENGTH, scoreMarks, slotAnswer, type Score } from '@/lib/unitTests/grading';
 import type { AnswerSlot, Answers, Mark, Marks, UnitTestContent } from '@/lib/unitTests/types';
 import { parseUnitTestContent, UnitTestContentError } from '@/lib/unitTests/validate';
@@ -679,5 +679,3 @@ export function listRecentApproved(limit = 20) {
     total: row.total
   }));
 }
-
-export const unitTestCellKey = cellKey;

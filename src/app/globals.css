@@ -212,7 +212,7 @@
    stack, which keeps long text fast to read and the download small. */
 h1,h2,h3,
 .child-name,.leaderboard-name,.store-top h1,
-.history-top h1,.parent-header h1,.child-home-header h1,.child-exercise-copy strong,
+.history-top h1,.child-home-header h1,.child-exercise-copy strong,
 .daily-task-card h2{font-family:var(--font-display);letter-spacing:-.01em}
 .container{max-width:760px;margin:auto;padding:14px;display:flex;flex-direction:column;gap:12px}.card{background:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;border:var(--card-border);box-shadow:var(--card-shadow)}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.row{display:flex;gap:8px;flex-wrap:wrap}
@@ -505,9 +505,7 @@ a.child-status:focus-visible{outline:3px solid var(--focus-ring);outline-offset:
 .parent-toast-error{background:#b91c1c;box-shadow:0 16px 40px rgba(185,28,28,.3);animation-duration:5000ms}
 @media (prefers-reduced-motion:reduce){.parent-toast{animation:none}}
 @keyframes parent-toast-life{0%{opacity:0;transform:translateY(14px)}10%{opacity:1;transform:translateY(0)}82%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(8px)}}
-.parent-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
-.parent-header h1,.parent-login-card h1{margin:0;font-size:clamp(28px,4.5vw,44px);line-height:1;font-weight:900;letter-spacing:-.04em}
-.parent-header p{margin:4px 0 0;color:#64748b;font-weight:750;font-size:14px}
+.parent-login-card h1{margin:0;font-size:clamp(28px,4.5vw,44px);line-height:1;font-weight:900;letter-spacing:-.04em}
 .parent-accordion-content{display:grid;gap:10px;padding:0 0 12px}
 /* Parent area v2 (Harjutaja UI 18.10): Täna, Halda and Seaded. White cards,
    the system font, one 16px edge, dots for status, a tab bar at the bottom.
@@ -662,14 +660,6 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .parent-stepper button:hover{filter:brightness(.94)}
 .parent-step-minus{background:#fee2e2;color:#b91c1c}
 .parent-step-plus{background:#dcfce7;color:#15803d}
-.parent-approvals{padding:14px;border-radius:18px;background:#fff7ed;border:1px solid #fdba74;box-shadow:0 12px 30px rgba(234,88,12,.10);display:grid;gap:10px}
-.parent-approvals h2{margin:0;font-size:18px;font-weight:900;color:#9a3412}
-.parent-approvals>p{margin:0;color:#9a6a3a;font-weight:700;font-size:13px}
-.parent-approval-list{display:grid;gap:8px}
-.parent-approval-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 11px;border-radius:13px;background:#fff;border:1px solid #fed7aa}
-.parent-approval-info{display:grid;gap:2px;min-width:140px;flex:1}.parent-approval-info strong{font-size:15px;color:#0b1b45;line-height:1.15;overflow-wrap:anywhere}.parent-approval-info span{font-size:12px;color:#9a6a3a;font-weight:750}
-.parent-approval-actions{display:flex;gap:6px;flex-shrink:0}.parent-approval-actions button{min-height:44px;padding:0 13px;font-size:14px}
-.parent-approval-actions .view-button{background:#16a34a;color:#fff}
 .parent-approval-toggle{border-top:1px solid #eef2fb;padding-top:10px}
 .stock-list{display:grid;gap:6px}
 .stock-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;border:0;background:var(--inner-bg)}
@@ -697,7 +687,7 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .learning-status-option[data-active="true"][data-value="hidden"]{background:#64748b;color:#fff}
 .learning-status-option[data-active="true"][data-value="rotation"]{background:#2563eb;color:#fff}
 .learning-status-option[data-active="true"][data-value="permanent"]{background:#16a34a;color:#fff}
-@media (max-width:760px){.parent-task-form,.parent-library-filters{grid-template-columns:1fr}.parent-header{align-items:stretch;flex-direction:column}.parent-accordion-toggle{align-items:flex-start;flex-direction:column}.parent-accordion-toggle strong{text-align:left}.parent-accordion-toggle::after{position:absolute;right:14px;top:14px}.parent-accordion-toggle{position:relative;padding-right:54px}}
+@media (max-width:760px){.parent-task-form,.parent-library-filters{grid-template-columns:1fr}.parent-accordion-toggle{align-items:flex-start;flex-direction:column}.parent-accordion-toggle strong{text-align:left}.parent-accordion-toggle::after{position:absolute;right:14px;top:14px}.parent-accordion-toggle{position:relative;padding-right:54px}}
 
 .store-page{min-height:100vh;padding:20px;background:var(--page-bg);color:#0b1b45}
 .store-shell{width:min(980px,100%);margin:0 auto;display:grid;gap:16px}
@@ -889,7 +879,6 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .word-card-selected{outline:3px solid #93c5fd}
 .word-card-correct{background:#dcfce7;border-color:#86efac}
 .matching-feedback{grid-column:1/-1;margin:0;color:#be123c;font-weight:800}
-.english-result-card{background:#fff;border:1px solid #dfe8f6;border-radius:18px;padding:16px;display:grid;gap:8px}
 @media (max-width:768px){.english-mode-grid{grid-template-columns:1fr}}
 @media (max-width:520px){.english-page{padding:10px}.english-page .practice-shell{padding:14px}.matching-hud{gap:8px;font-size:16px}.matching-board{gap:8px}.word-column{gap:8px}.word-card{min-height:48px;border-radius:12px;padding:8px;font-size:14px;line-height:1.2}}
 
@@ -997,7 +986,6 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 /* Loodusõpetus (science) — calm setup + runner */
 .science-setup-shell{align-content:start}
 .science-setup-card{text-align:left}
-.science-start-button{margin-top:4px}
 .science-title{font-size:clamp(24px,4vw,38px)}
 .science-prompt{margin:0;font-size:clamp(19px,2.6vw,24px);font-weight:850;color:#0b1b45}
 .science-diagram{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow-x:auto;text-align:center;font-size:clamp(14px,2.6vw,20px);line-height:1.5;background:#eff6ff;border:1px solid #dbeafe;border-radius:22px;padding:clamp(14px,3vw,24px);color:#0b1b45}
@@ -1034,7 +1022,7 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .science-feedback-pair{font-weight:800;color:#15803d}
 .science-feedback-answer{font-weight:800;color:#15803d}
 .science-feedback-explanation{font-weight:600}
-.science-group-chip:focus-visible,.science-match-select:focus-visible,.science-start-button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.science-group-chip:focus-visible,.science-match-select:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 @media (max-width:640px){.science-diagram{font-size:clamp(13px,3.4vw,18px);border-radius:18px}.science-group-chip{flex:1 1 auto;min-height:50px}.science-match-select{min-height:52px}.choice-answer-button.science-choice{font-size:clamp(15px,4.4vw,18px)}}
 
 /* Yesterday points recap popup */
@@ -1317,7 +1305,6 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .vocab-shell{display:grid;gap:16px;max-width:760px}
 .vocab-header{display:grid;gap:2px;text-align:center}
 .vocab-header h1{margin:0;font-size:clamp(28px,5vw,40px);font-weight:900;letter-spacing:-.03em;color:var(--vocab-ink)}
-.vocab-eyebrow{margin:0;color:var(--learner-kiur);font-size:15px;font-weight:850}
 .vocab-loading,.vocab-empty{margin:0;padding:18px;border-radius:18px;background:var(--inner-bg);color:var(--vocab-text);font-weight:700;text-align:center}
 .vocab-problem{display:grid;gap:12px;padding:18px;border-radius:20px;background:var(--vocab-unknown-bg);border:1px solid var(--vocab-unknown-border);color:var(--vocab-unknown-ink);font-weight:750}
 .vocab-problem p{margin:0}
@@ -1326,7 +1313,6 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .vocab-actions{display:grid;gap:10px}
 .vocab-keyboard-hint{margin:0;color:var(--vocab-muted);font-size:14px;font-weight:650;text-align:center}
 
-.vocab-home-header{margin-bottom:4px}
 .vocab-unit-list{display:grid;gap:12px}
 .vocab-unit-card{display:grid;gap:8px;padding:16px;border-radius:var(--card-radius);background:#fff;border:var(--card-border);box-shadow:var(--card-shadow)}
 .vocab-unit-card[data-status="passed"]{background:var(--vocab-passed-bg)}
@@ -1526,7 +1512,6 @@ a.pv-btn{display:inline-flex;align-items:center;justify-content:center;text-deco
 
 .vocab-answer-card{display:grid;gap:12px;padding:clamp(18px,4vw,28px);border-radius:var(--vocab-card-radius);background:#fff;border:var(--card-border);box-shadow:var(--card-shadow)}
 .vocab-prompt-word{margin:0 0 4px;font-family:var(--font-display);font-size:var(--vocab-card-word-size);font-weight:900;line-height:1.1;color:var(--vocab-ink);text-align:center;overflow-wrap:anywhere}
-.vocab-answer-label{color:var(--vocab-text);font-size:16px;font-weight:800}
 .vocab-answer-input{width:100%;min-height:58px;border-radius:16px;font-size:22px;font-weight:500}
 .vocab-answer-input[data-state="correct"]{border-color:var(--vocab-known-border);background:var(--vocab-known-bg)}
 .vocab-answer-input[data-state="wrong"]{border-color:var(--vocab-unknown-border);background:var(--vocab-unknown-bg)}
@@ -1704,7 +1689,6 @@ a.pv-btn{display:inline-flex;align-items:center;justify-content:center;text-deco
 .tb-unit-meta,.tb-unit-lock{margin:0;color:var(--tb-text);font-size:15px;font-weight:650}
 .tb-unit-lock{color:var(--tb-locked-ink)}
 .tb-unit-actions{display:flex;flex-wrap:wrap;gap:8px}
-.tb-unit-status-line{margin:0}
 
 /* Unit: stepper, next step, panels. */
 .tb-stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}

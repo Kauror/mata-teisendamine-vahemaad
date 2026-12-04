@@ -436,8 +436,7 @@ async function pullV2(device: OfflineSyncDevice, cycle: SyncCycle): Promise<void
       serverTime: response.serverTime,
       historyEpoch: response.historyEpoch,
       pull: response.pull,
-      nextCursor: response.nextCursor,
-      resetRequired: Boolean(response.resetRequired)
+      nextCursor: response.nextCursor
     });
     cycle.pulled += response.pull.attempts.length;
     cycle.pagesApplied += 1;

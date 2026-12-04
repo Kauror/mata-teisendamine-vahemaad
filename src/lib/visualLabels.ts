@@ -1,5 +1,3 @@
-import type { QuestionVisual } from '@/lib/types';
-
 // Lettered figures of «Ring ja ringjoon». The drawing has three fixed places and
 // question.visualLabels says which letter stands at each, in this order:
 //
@@ -19,10 +17,6 @@ export const VISUAL_LABEL_DEFAULTS: Record<LetteredVisual, string> = {
 };
 
 export const FIGURE_LETTERS = ['A', 'B', 'C'] as const;
-
-export function isLetteredVisual(visual: QuestionVisual | string | undefined): visual is LetteredVisual {
-  return visual === 'radius-demo' || visual === 'diameter-demo' || visual === 'point-position';
-}
 
 // A permutation of A, B and C, or undefined. Saved questions come back from
 // storage, so anything else falls back to the figure's default lettering.

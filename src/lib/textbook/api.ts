@@ -110,35 +110,6 @@ export function learnerApi(scope: TextbookScope) {
   return scope === 'child' ? TEXTBOOK_API.child : TEXTBOOK_API.preview;
 }
 
-// Next.js route-file patterns the server implements (app/api/...).
-export const TEXTBOOK_ROUTE_PATTERNS = {
-  child: [
-    '/api/textbook/courses/[courseId]',
-    '/api/textbook/courses/[courseId]/units/[unitId]',
-    '/api/textbook/courses/[courseId]/units/[unitId]/lessons/[lessonId]',
-    '/api/textbook/courses/[courseId]/units/[unitId]/lessons/[lessonId]/complete',
-    '/api/textbook/courses/[courseId]/units/[unitId]/practice',
-    '/api/textbook/courses/[courseId]/units/[unitId]/test',
-    '/api/textbook/practice/[sessionId]',
-    '/api/textbook/practice/[sessionId]/answer',
-    '/api/textbook/test/[sessionId]',
-    '/api/textbook/test/[sessionId]/answer',
-    '/api/textbook/test/[sessionId]/submit'
-  ],
-  parent: [
-    '/api/parent/textbook',
-    '/api/parent/textbook/courses/[courseId]/units/[unitId]',
-    '/api/parent/textbook/courses/[courseId]/units/[unitId]/publish',
-    '/api/parent/textbook/courses/[courseId]/units/[unitId]/unlock',
-    '/api/parent/textbook/preview/start',
-    '/api/parent/textbook/preview/reset',
-    // …plus every child pattern above under /api/parent/textbook/preview
-    '/api/parent/textbook/preview/courses/[courseId]',
-    '/api/parent/textbook/preview/practice/[sessionId]',
-    '/api/parent/textbook/preview/test/[sessionId]'
-  ]
-} as const;
-
 // Child pages (course loodusopetus-opik is the one Kiur sees).
 export const TEXTBOOK_PAGES = {
   childCourse: '/kiur/loodusopetus/opik',

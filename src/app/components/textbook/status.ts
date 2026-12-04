@@ -49,10 +49,6 @@ export function pagesLabel(pages: PageRange | null | undefined) {
   return pages.from === pages.to ? `lk ${pages.from}` : `lk ${pages.from}–${pages.to}`;
 }
 
-export function unitHeading(unit: { number: number; title: string }) {
-  return `${unit.number}. ${unit.title}`;
-}
-
 /* ---------------------------------------------------------- practice */
 
 export type PracticeCounter = { number: number; total: number; done: number; remaining: number; headline: string; detail: string };

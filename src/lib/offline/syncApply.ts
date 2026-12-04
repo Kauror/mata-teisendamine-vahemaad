@@ -43,7 +43,6 @@ export type SyncApplyInput = {
   pull?: OfflineSyncPullDataV2;
   historyEpoch?: number;
   nextCursor?: SyncCursorValue;
-  resetRequired?: boolean;
 };
 
 export type SyncApplyResult = {
@@ -97,7 +96,6 @@ function hasItems(value: unknown): boolean {
 // is harmless (one extra refresh); under-reporting would hide a change, so any
 // acknowledgement or non-empty pull collection counts.
 function envelopeCarriesData(input: SyncApplyInput): boolean {
-  if (input.resetRequired) return true;
   if (hasItems(input.attemptResults) || hasItems(input.taskActionResults) || hasItems(input.remediationActionResults)) return true;
   const pull = input.pull;
   if (!pull) return false;
@@ -182,20 +180,11 @@ export async function applySyncEnvelope(input: SyncApplyInput): Promise<SyncAppl
     // wakes listeners; an empty pull page merely moves sync timestamps.
     let changed = envelopeCarriesData(input) || epochDecision === 'reset_confirmed';
 
-    if (input.resetRequired || epochDecision === 'reset_confirmed') {
+    // A history epoch reset drops the local history; pending attempts and
+    // task actions stay untouched by design. (The server never asks for a
+    // full reset, so the client has no such branch — audit 4.12 P3.)
+    if (epochDecision === 'reset_confirmed') {
       await history.clear();
-      // A retained-floor reset also drops server-derived projections. Pending
-      // attempts and task actions stay untouched by design.
-      if (input.resetRequired) {
-        await tx.objectStore('catalogues').clear();
-        await tx.objectStore('catalogueGrants').clear();
-        await tx.objectStore('snapshots').clear();
-        await tx.objectStore('taskTemplates').clear();
-        await tx.objectStore('taskAssignments').clear();
-        await tx.objectStore('remediationBundles').clear();
-        await tx.objectStore('bootstrap').put({ key: 'deviceBootstrapComplete', value: false, updatedAt: input.serverTime });
-        await tx.objectStore('bootstrap').put({ key: 'taskBootstrapComplete', value: false, updatedAt: input.serverTime });
-      }
     }
 
     const putCanonical = async (canonical: ServerAttempt) => {
@@ -307,7 +296,7 @@ export async function applySyncEnvelope(input: SyncApplyInput): Promise<SyncAppl
 
     // OFF-07: catalogues, grants and dashboards are per-learner upserts. An
     // omitted section or learner means "unchanged" and leaves the local row;
-    // nothing here clears these stores (only resetRequired does, above).
+    // nothing here clears these stores.
     for (const grant of Object.values(input.pull?.catalogueGrants ?? {})) {
       if (grant) await tx.objectStore('catalogueGrants').put(grant);
     }

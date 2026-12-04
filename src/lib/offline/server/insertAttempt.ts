@@ -67,12 +67,6 @@ export type InsertAttemptResult = {
 const FUTURE_SKEW_MS = 2 * 60 * 1000;
 const CLOCK_REVIEW_MS = 12 * 60 * 60 * 1000;
 
-let settlementFaultInjector: ((stage: string) => void) | null = null;
-
-export function setSettlementFaultInjectorForTests(injector: ((stage: string) => void) | null) {
-  settlementFaultInjector = injector;
-}
-
 function existingByClientId(clientAttemptId: string) {
   return stmt('SELECT id, protocolVersion, attemptFingerprint FROM attempts WHERE clientAttemptId = ?').get(clientAttemptId) as { id: number; protocolVersion: number; attemptFingerprint: string | null } | undefined;
 }
@@ -344,14 +338,11 @@ export function insertAttempt(input: InsertAttemptInput): InsertAttemptResult {
     if (isKiurSprint) {
       recomputeSprintQualifications();
     }
-    settlementFaultInjector?.('after_attempt');
 
     if (permitted) captureMistakesForAttempt({ attemptId, learner, subject, topic, category, questions });
-    settlementFaultInjector?.('after_mistakes');
 
     // Award only when the attempt is eligible (permitted and not held for review).
     const reward = eligible ? applyRewardProjectionV2(learner, attemptId).rewardForTrigger : null;
-    settlementFaultInjector?.('after_reward');
 
     if (eligible) {
       recordDailyLeaderboard(completionDate ?? undefined);
@@ -359,7 +350,6 @@ export function insertAttempt(input: InsertAttemptInput): InsertAttemptResult {
       // one-day refresh is insufficient. Rebuild all derived daily/monthly state.
       if (isKiurSprint) rebuildDailyLeaderboard();
     }
-    settlementFaultInjector?.('after_leaderboard');
 
     return { status: review ? 'needs_review' : 'created', serverAttemptId: attemptId, reward: reward ?? undefined, reasonCode };
   });
