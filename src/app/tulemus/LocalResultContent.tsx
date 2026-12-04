@@ -9,14 +9,8 @@ import { getConfirmedAttemptByClientId, getLocalAttempt } from '@/lib/offline/ap
 import type { LocalAttempt } from '@/lib/offline/records';
 import type { ServerAttempt } from '@/lib/shared/types';
 import { HELD_REWARD_MESSAGE, rewardStatusMessage } from '@/lib/history';
-import {
-  reviewContext,
-  resolveCorrectAnswer,
-  resolveCorrectOrder,
-  resolveUserAnswer,
-  shouldAppendUnit,
-  type ReviewQuestion
-} from '@/lib/reviewAnswers';
+import { reviewContext } from '@/lib/reviewAnswers';
+import { SavedQuestionReview, type SavedReviewQuestion } from '@/app/components/AnswerReview';
 
 type ResultRecord =
   | { kind: 'local'; row: LocalAttempt }
@@ -71,7 +65,7 @@ export default function LocalResultContent({ clientId }: { clientId: string | nu
     ? rewardStatusMessage(result.row.rewardSettlementStatus)
     : local?.status === 'needs_review' ? HELD_REWARD_MESSAGE : null;
 
-  const questions = Array.isArray(attempt.questions) ? attempt.questions as ReviewQuestion[] : [];
+  const questions = Array.isArray(attempt.questions) ? attempt.questions as SavedReviewQuestion[] : [];
   const ctx = reviewContext(attempt);
   const isPerfect = attempt.questionCount > 0 && attempt.score === attempt.questionCount;
 
@@ -89,19 +83,9 @@ export default function LocalResultContent({ clientId }: { clientId: string | nu
       </section>
       {questions.length > 0 && (
         <ResultFilter wrongCount={questions.filter((question) => !question.isCorrect).length} total={questions.length}>
-          {questions.map((question, index) => {
-            const unit = shouldAppendUnit(question, ctx) ? ` ${question.expectedUnit || ''}` : '';
-            return (
-              <article key={question.id ?? index} className={question.isCorrect ? 'result-review-card correct' : 'result-review-card wrong'}>
-                <p className='result-question'>{index + 1}. {question.question ?? 'Küsimus'}</p>
-                {question.kind === 'ordering'
-                  ? <div className='answer-review-grid'><p className='answer-line'><span>Sinu järjestus:</span> <strong>{resolveUserAnswer(question) || '—'}</strong></p><p className='answer-line'><span>Õige järjestus:</span> <strong>{resolveCorrectOrder(question) || '—'}</strong></p></div>
-                  : <div className='answer-review-grid'><p className='answer-line'><span>Sinu vastus:</span> <strong>{resolveUserAnswer(question) || '—'}{unit}</strong></p><p className='answer-line'><span>Õige vastus:</span> <strong>{resolveCorrectAnswer(question, ctx)}{unit}</strong></p></div>}
-                <p className={question.isCorrect ? 'result-status correct' : 'result-status wrong'}>{question.isCorrect ? 'Õige' : 'Vale vastus'}</p>
-                {question.explanation && <p className='answer-line'><span>Selgitus:</span> <strong>{question.explanation}</strong></p>}
-              </article>
-            );
-          })}
+          {questions.map((question, index) => (
+            <SavedQuestionReview key={question.id ?? index} question={question} index={index} ctx={ctx} />
+          ))}
         </ResultFilter>
       )}
       <div className='dashboard-footer-links'>

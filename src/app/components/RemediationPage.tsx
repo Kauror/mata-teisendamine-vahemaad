@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import AnalogClockVisual from '@/app/components/AnalogClockVisual';
+import { AnswerReviewCard, ClockFace, CountingObjects } from '@/app/components/AnswerReview';
 import Celebration from '@/app/components/Celebration';
 import { NamedShapeVisual } from '@/app/components/visuals/CircleVisual';
 import { SCIENCE_EYEBROW, ScienceDataPanel } from '@/app/components/science/ScienceTaskPresentation';
@@ -127,12 +127,12 @@ function feedbackHeading(question: RemediationQuestion, correct: boolean) {
 }
 
 function CountingReviewGrid({ question }: { question: RemediationQuestion }) {
-  if (question.rendererType !== 'counting_choice' || !question.promptEmoji || !question.count) return null;
-  return (
-    <div className='counting-object-grid' aria-label={`${question.count} ${question.objectLabel ?? 'asja'}`}>
-      {Array.from({ length: question.count }, (_, index) => <span key={index}>{question.promptEmoji}</span>)}
-    </div>
-  );
+  if (question.rendererType !== 'counting_choice') return null;
+  return <CountingObjects emoji={question.promptEmoji} count={question.count} objectLabel={question.objectLabel} />;
+}
+
+function ClockReviewVisual({ question }: { question: RemediationQuestion }) {
+  return <ClockFace hour={question.clockHour} minutes={question.clockMinutes} />;
 }
 
 function ShapeReviewVisual({ question }: { question: RemediationQuestion }) {
@@ -140,15 +140,6 @@ function ShapeReviewVisual({ question }: { question: RemediationQuestion }) {
   return (
     <div className='remediation-shape-visual'>
       <NamedShapeVisual visual={question.promptVisual} knownDegrees={question.promptVisualKnownDegrees} labels={question.promptVisualLabels} />
-    </div>
-  );
-}
-
-function ClockReviewVisual({ question }: { question: RemediationQuestion }) {
-  if (question.clockHour == null || question.clockMinutes == null) return null;
-  return (
-    <div className='clock-question-visual'>
-      <AnalogClockVisual hour={question.clockHour} minutes={question.clockMinutes} />
     </div>
   );
 }
@@ -295,20 +286,26 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
             {questions.map((question, i) => {
               const answer = answers.find((item) => item.sessionItemId === question.sessionItemId);
               return (
-                <article key={question.sessionItemId} className={answer?.isCorrect ? 'result-review-card correct' : 'result-review-card wrong'}>
-                  <p className='result-question'>{i + 1}. {question.promptText || promptEyebrow(question)}</p>
-                  {question.promptImage ? <div className='remediation-prompt-image'>{question.promptImage}</div> : null}
-                  {question.readingText ? <p className='remediation-reading-text'>{question.readingText}</p> : null}
-                  <ScienceReviewMaterial question={question} />
-                  <CountingReviewGrid question={question} />
-                  <ClockReviewVisual question={question} />
-                  <ShapeReviewVisual question={question} />
-                  <div className='answer-review-grid'>
-                    <p className='answer-line'><span>Sinu vastus:</span> <strong>{answer?.answer || '—'}</strong></p>
-                    <p className='answer-line'><span>Õige vastus:</span> <strong>{question.correctAnswerLabel}</strong></p>
-                  </div>
-                  <p className={answer?.isCorrect ? 'result-status correct' : 'result-status wrong'}>{answer?.isCorrect ? 'Õige' : 'Vale vastus'}</p>
-                </article>
+                <AnswerReviewCard
+                  key={question.sessionItemId}
+                  index={i}
+                  prompt={question.promptText || promptEyebrow(question)}
+                  isCorrect={Boolean(answer?.isCorrect)}
+                  visual={(
+                    <>
+                      {question.promptImage ? <div className='remediation-prompt-image'>{question.promptImage}</div> : null}
+                      {question.readingText ? <p className='remediation-reading-text'>{question.readingText}</p> : null}
+                      <ScienceReviewMaterial question={question} />
+                      <CountingReviewGrid question={question} />
+                      <ClockReviewVisual question={question} />
+                      <ShapeReviewVisual question={question} />
+                    </>
+                  )}
+                  lines={[
+                    { label: 'Sinu vastus', value: answer?.answer || '—' },
+                    { label: 'Õige vastus', value: question.correctAnswerLabel }
+                  ]}
+                />
               );
             })}
           </section>

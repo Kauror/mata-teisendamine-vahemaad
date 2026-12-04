@@ -6,8 +6,8 @@ import { KIUR_LENGTH_TOPIC_ID } from '@/lib/kiurMathTopics';
 import { formatStars } from '@/lib/formatStars';
 import { getStudyReward } from '@/lib/learningPoints';
 import { getCanonicalRewardSummary } from '@/lib/server/rewards/projection';
-import { resolveCorrectAnswer, resolveCorrectOrder, shouldAppendUnit } from '@/lib/reviewAnswers';
-import AnalogClockVisual from '@/app/components/AnalogClockVisual';
+import { reviewContext } from '@/lib/reviewAnswers';
+import { SavedQuestionReview } from '@/app/components/AnswerReview';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -84,24 +84,6 @@ function safeParseMetadata(raw: string | null | undefined) {
   }
 }
 
-function CountingHistoryGrid({ question }: { question: SavedQuestion }) {
-  if (question.type !== 'counting' || !question.emoji || !question.count) return null;
-  return (
-    <div className='counting-object-grid' aria-label={`${question.count} ${question.objectLabel ?? 'asja'}`}>
-      {Array.from({ length: question.count }, (_, index) => <span key={index}>{question.emoji}</span>)}
-    </div>
-  );
-}
-
-function ClockHistoryVisual({ question }: { question: SavedQuestion }) {
-  if (question.clockHour == null || question.clockMinutes == null) return null;
-  return (
-    <div className='clock-question-visual'>
-      <AnalogClockVisual hour={question.clockHour} minutes={question.clockMinutes} />
-    </div>
-  );
-}
-
 export default async function HistoryDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = await getDb();
@@ -132,8 +114,9 @@ export default async function HistoryDetail({ params }: { params: Promise<{ id: 
   const isScience = row.subject === 'loodusopetus';
   const isKirsiReading = row.learner === 'kirsi' && row.subject === 'lugemine';
   const isKiurReading = row.learner === 'kiur' && row.subject === 'lugemine';
-  const isReading = row.subject === 'lugemine';
-  const reviewCtx = { isReading, isKirsiReading, isEnglish, isKirsi };
+  // The same flags the offline result screens derive, so a question is drawn
+  // the same way wherever it is opened.
+  const reviewCtx = reviewContext(row);
   const attemptLabel = isScience ? 'Loodusõpetus' : (compactTopicLabel(row.topic, row.category) || row.category);
 
   const retryParams = new URLSearchParams({
@@ -197,33 +180,9 @@ export default async function HistoryDetail({ params }: { params: Promise<{ id: 
         </section>
 
         <ResultFilter wrongCount={questions.filter((q) => !q.isCorrect).length} total={questions.length}>
-        {questions.map((q, i) => {
-          const order = resolveCorrectOrder(q);
-          const correctChoiceAnswer = resolveCorrectAnswer(q, reviewCtx);
-          const unit = shouldAppendUnit(q, reviewCtx) ? ` ${q.expectedUnit || ''}` : '';
-
-          const isReadingPair = isKirsiReading && (q.image || q.question.includes('—'));
-          const isEnglishPair = isEnglish && (q.estonian || q.question.includes('—'));
-          return (
-            <article key={q.id || `q-${i}`} className={q.isCorrect ? 'result-review-card correct' : 'result-review-card wrong'}>
-              <p className='result-question'>{i + 1}. {isEnglishPair || isReadingPair ? q.question.replace('—', '↔') : q.question}</p>
-              <CountingHistoryGrid question={q} />
-              <ClockHistoryVisual question={q} />
-              {q.kind === 'ordering'
-                ? <div className='answer-review-grid'><p className='answer-line'><span>Sinu järjestus:</span> <strong>{q.userAnswer || '—'}</strong></p><p className='answer-line'><span>Õige järjestus:</span> <strong>{order || '—'}</strong></p></div>
-                : <div className='answer-review-grid'><p className='answer-line'><span>Sinu vastus:</span> <strong>{q.userAnswer || '—'}{unit}</strong></p><p className='answer-line'><span>Õige vastus:</span> <strong>{correctChoiceAnswer}{unit}</strong></p></div>}
-              <p className={q.isCorrect ? 'result-status correct' : 'result-status wrong'}>{q.isCorrect ? 'Õige' : 'Vale vastus'}</p>
-              {(isReading || isRemediation) && q.text && (
-                <div className='reading-history-detail'>
-                  <p>{q.text}</p>
-                  {(q.sourceAuthor || q.sourceTitle || q.sourceCollection) && <span>Allikas: {[q.sourceAuthor, q.sourceTitle ? `"${q.sourceTitle}"` : '', q.sourceCollection].filter(Boolean).join(', ')}</span>}
-                  {!q.isCorrect && q.evidenceText ? <p><strong>Tekstis oli kirjas:</strong> {q.evidenceText}</p> : null}
-                </div>
-              )}
-              {q.explanation && <p className='answer-line'><span>Selgitus:</span> <strong>{q.explanation}</strong></p>}
-            </article>
-          );
-        })}
+        {questions.map((q, i) => (
+          <SavedQuestionReview key={q.id || `q-${i}`} question={q} index={i} ctx={reviewCtx} answerFallbacks={false} />
+        ))}
         </ResultFilter>
 
       <div className='result-actions'>
