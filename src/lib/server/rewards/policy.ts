@@ -33,6 +33,11 @@ export type RewardPolicyV2 = {
     // A shorter session of such a runner pays in proportion, so a hand-made
     // 1-question maths link cannot earn a whole star. Same immutability rule.
     expectedQuestionCounts?: Record<string, number>;
+    // Added 2026-12-04 (audit #9). Runners whose study value is paid outside
+    // the daily cap: it neither takes cap room nor is cut by it, so a
+    // back-dated kontrolltöö cannot claw stars back from that day's later
+    // exercises. Absent in older versions, whose attempts stay capped.
+    uncappedRunnerIds?: string[];
   };
   rules: RewardPolicyRule[];
 };
@@ -47,8 +52,22 @@ export type RewardScoreTiers = {
 // The current rule: 0 below 50%, half at 50-74%, full from 75%.
 export const CURRENT_SCORE_TIERS: RewardScoreTiers = { fullValueScorePercent: 0.75, partialValueFactor: 0.5 };
 // Maths sessions are 15 questions; Kiur's word problems (tekstülesanded) are 5.
-// Other runners have their own fixed sizes or are timed, and are not scaled.
-export const CURRENT_EXPECTED_QUESTION_COUNTS: Record<string, number> = { math: 15, 'math:tekstulesanded': 5 };
+// Audit 2026-12-04 #10: Loodusõpetus (the mixed science runner) starts with 10
+// tasks (25 is the long option, and pays the same as 10), and a Kordamine round
+// is up to 15 questions; a shorter one pays in proportion. Other runners have
+// their own fixed sizes or are timed, and are not scaled.
+export const CURRENT_EXPECTED_QUESTION_COUNTS: Record<string, number> = { math: 15, 'math:tekstulesanded': 5, 'kiur-science': 10, remediation: 15 };
+// The kontrolltöö (English unit test, server/unitTests/store.ts) is approved
+// by the parent and back-dated to the day it was handed in (B6). Its stars sit
+// outside the daily cap (audit 2026-12-04 #9). Kept as a literal so this module
+// does not import the unit test store.
+export const CURRENT_UNCAPPED_RUNNER_IDS: string[] = ['kiur-english-unit-test'];
+
+// True when the attempt's study value is paid outside the daily cap under the
+// given policy.
+export function isUncappedRunner(policy: RewardPolicyV2, runnerId: string): boolean {
+  return Boolean(policy.learning.uncappedRunnerIds?.includes(runnerId));
+}
 
 // The share of an attempt's study value that its score and length earn under
 // the given policy: 0 when it does not qualify, otherwise the score tier factor
@@ -78,7 +97,8 @@ const DEFAULT_LEARNING: RewardPolicyV2['learning'] = {
   streakBonusAmount: 1,
   streakBonusEnabled: true,
   scoreTiers: CURRENT_SCORE_TIERS,
-  expectedQuestionCounts: CURRENT_EXPECTED_QUESTION_COUNTS
+  expectedQuestionCounts: CURRENT_EXPECTED_QUESTION_COUNTS,
+  uncappedRunnerIds: CURRENT_UNCAPPED_RUNNER_IDS
 };
 
 function canonical(value: unknown): string {
@@ -109,7 +129,8 @@ export function snapshotCurrentRewardPolicy(): RewardPolicyV2 {
     streakBonusAmount: Number(settings.streakBonusAmount),
     streakBonusEnabled: Boolean(settings.streakBonusEnabled),
     scoreTiers: CURRENT_SCORE_TIERS,
-    expectedQuestionCounts: CURRENT_EXPECTED_QUESTION_COUNTS
+    expectedQuestionCounts: CURRENT_EXPECTED_QUESTION_COUNTS,
+    uncappedRunnerIds: CURRENT_UNCAPPED_RUNNER_IDS
   } : DEFAULT_LEARNING;
   const rules = db.prepare(`
     SELECT id, thresholdDays, rewardStars, learnerScope
