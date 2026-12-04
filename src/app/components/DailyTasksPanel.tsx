@@ -16,6 +16,7 @@ import { todayDateString } from '@/lib/appDate';
 import { childDashboardUrl } from '@/lib/childPageData';
 import { achievementLabel, starsTooltip, streakTooltip, trophiesTooltip } from '@/lib/metricTooltips';
 import { metricLabel, metricText } from '@/lib/metricDisplay';
+import { Modal } from '@/app/components/Modal';
 
 // Display-only shortening. The stored title stays "Täiuslik nädal" — only the
 // badge caption shrinks, because three captions have to share one row without
@@ -478,29 +479,25 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
       </div>
 
       {confirmTask && (
-        <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='complete-task-title'>
-          <div className='task-modal'>
-            <h2 id='complete-task-title'>Kas tegevus on tehtud?</h2>
-            <p>{confirmTask.title}</p>
-            <strong>+{confirmTask.points} ⭐</strong>
-            {confirmTask.requiresApproval && <p className='daily-approval-hint'>✋ Vanem kinnitab tähed.</p>}
-            <div className='task-modal-actions'>
-              <button type='button' className='filter-chip' autoFocus onClick={() => setConfirmTask(null)}>Ei</button>
-              <button type='button' onClick={completeTask} disabled={busyId === confirmTask.assignmentId}>Jah, tehtud</button>
-            </div>
+        <Modal titleId='complete-task-title' onClose={() => setConfirmTask(null)}>
+          <h2 id='complete-task-title'>Kas tegevus on tehtud?</h2>
+          <p>{confirmTask.title}</p>
+          <strong>+{confirmTask.points} ⭐</strong>
+          {confirmTask.requiresApproval && <p className='daily-approval-hint'>✋ Vanem kinnitab tähed.</p>}
+          <div className='task-modal-actions'>
+            <button type='button' className='filter-chip' autoFocus onClick={() => setConfirmTask(null)}>Ei</button>
+            <button type='button' onClick={completeTask} disabled={busyId === confirmTask.assignmentId}>Jah, tehtud</button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {bonusOpen && (
-        <div className='task-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='bonus-task-title'>
-          <div className='task-modal'>
-            <h2 id='bonus-task-title'>Boonuspunkt</h2>
-            <p>Mõlemal on tänased ülesanded tehtud. Siit tuleb boonuspunkt.</p>
-            <strong>Kiur +1 ⭐ ja Kirsi +1 ⭐</strong>
-            <button type='button' autoFocus onClick={() => setBonusOpen(false)}>Selge</button>
-          </div>
-        </div>
+        <Modal titleId='bonus-task-title' onClose={() => setBonusOpen(false)}>
+          <h2 id='bonus-task-title'>Boonuspunkt</h2>
+          <p>Mõlemal on tänased ülesanded tehtud. Siit tuleb boonuspunkt.</p>
+          <strong>Kiur +1 ⭐ ja Kirsi +1 ⭐</strong>
+          <button type='button' autoFocus onClick={() => setBonusOpen(false)}>Selge</button>
+        </Modal>
       )}
     </section>
   );
