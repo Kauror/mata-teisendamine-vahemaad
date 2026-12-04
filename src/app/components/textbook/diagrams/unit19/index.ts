@@ -6,6 +6,9 @@ import EarthLayersDiagram from '@/app/components/textbook/diagrams/unit19/EarthL
 import EvidenceDiagram from '@/app/components/textbook/diagrams/unit19/EvidenceDiagram';
 import PlateMotionDiagram from '@/app/components/textbook/diagrams/unit19/PlateMotionDiagram';
 import PlateWorldDiagram from '@/app/components/textbook/diagrams/unit19/PlateWorldDiagram';
+import { registerUnitDiagrams } from '@/app/components/textbook/diagrams/diagramData';
+import { U19_DIAGRAM_LAYOUTS } from '@/app/components/textbook/diagrams/unit19/layouts';
+import { UNIT19_DIAGRAMS } from '@/lib/textbook/diagrams/unit19';
 
 // Unit 19 "Maakera siseehitus": spread into DIAGRAM_COMPONENTS.
 export const U19_DIAGRAM_COMPONENTS: Record<string, ComponentType<DiagramProps>> = {
@@ -16,3 +19,6 @@ export const U19_DIAGRAM_COMPONENTS: Record<string, ComponentType<DiagramProps>>
   'u19-plate-world': PlateWorldDiagram,
   'u19-continental-drift': ContinentalDriftDiagram
 };
+
+// This unit's diagram data travels in this chunk (audit 4.12 #29).
+registerUnitDiagrams(UNIT19_DIAGRAMS, U19_DIAGRAM_LAYOUTS);

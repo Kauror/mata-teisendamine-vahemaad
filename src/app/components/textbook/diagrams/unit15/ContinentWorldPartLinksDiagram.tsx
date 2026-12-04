@@ -1,7 +1,7 @@
 'use client';
 
 import { DiagramRegion, DiagramSvg, type DiagramProps } from '@/app/components/textbook/diagrams/DiagramFrame';
-import { LABEL_LINE_HEIGHT } from '@/app/components/textbook/diagrams/diagramLayout';
+import { LABEL_LINE_HEIGHT } from '@/app/components/textbook/diagrams/layoutBase';
 import { U15_BOX_WORD_SIZE, U15_LINK_ARROWS, U15_LINK_BOXES, U15_LINK_LEGEND, U15_LINK_PANELS, type U15Box } from '@/app/components/textbook/diagrams/unit15/layouts';
 
 const ID = 'u15-continent-worldpart-links';

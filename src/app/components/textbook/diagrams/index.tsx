@@ -1,8 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { ComponentType } from 'react';
-import { getDiagram } from '@/lib/textbook/diagramRegistry';
+import { useEffect, useState, type ComponentType } from 'react';
+import { loadedDiagram } from '@/app/components/textbook/diagrams/diagramData';
 import type { DiagramProps } from '@/app/components/textbook/diagrams/DiagramFrame';
 import { UNIT10_DIAGRAM_COMPONENTS } from '@/app/components/textbook/diagrams/unit10Components';
 
@@ -20,10 +20,11 @@ function Loading() {
 }
 
 // One component per unit that draws the picture its `diagramId` names.
+// The unit's chunk has registered its diagram data by the time this renders.
 function fromMap(map: ComponentMap) {
   return function UnitDiagram({ diagramId, ...props }: UnitDiagramProps) {
     const Component = map[diagramId];
-    return Component ? <Component {...props} /> : <Missing />;
+    return Component && loadedDiagram(diagramId) ? <Component {...props} /> : <Missing />;
   };
 }
 
@@ -32,6 +33,24 @@ const Unit10 = fromMap(UNIT10_DIAGRAM_COMPONENTS);
 // Units 11 onwards each go in their own chunk, keyed by the ID prefix ("u15-…"):
 // the world and Europe maps alone are tens of kilobytes, and a page only ever
 // shows one unit. Still rendered on the server, so the lesson HTML has them.
+// Each unit's chunk: its picture components and (registered on load) its
+// diagram data. The same module as the `dynamic()` below (kept a literal
+// import there for Next's preloading), so the chunk is fetched only once.
+const UNIT_CHUNKS = {
+  u11: () => import('@/app/components/textbook/diagrams/unit11'),
+  u12: () => import('@/app/components/textbook/diagrams/unit12'),
+  u13: () => import('@/app/components/textbook/diagrams/unit13'),
+  u14: () => import('@/app/components/textbook/diagrams/unit14'),
+  u15: () => import('@/app/components/textbook/diagrams/unit15'),
+  u16: () => import('@/app/components/textbook/diagrams/unit16'),
+  u17: () => import('@/app/components/textbook/diagrams/unit17'),
+  u18: () => import('@/app/components/textbook/diagrams/unit18'),
+  u19: () => import('@/app/components/textbook/diagrams/unit19'),
+  u20: () => import('@/app/components/textbook/diagrams/unit20'),
+  u21: () => import('@/app/components/textbook/diagrams/unit21'),
+  u22: () => import('@/app/components/textbook/diagrams/unit22')
+};
+
 const LAZY_UNITS: Record<string, ComponentType<UnitDiagramProps>> = {
   u11: dynamic(() => import('@/app/components/textbook/diagrams/unit11').then((m) => fromMap(m.UNIT11_DIAGRAM_COMPONENTS)), { loading: Loading }),
   u12: dynamic(() => import('@/app/components/textbook/diagrams/unit12').then((m) => fromMap(m.UNIT12_DIAGRAM_COMPONENTS)), { loading: Loading }),
@@ -59,12 +78,28 @@ export function hasDiagramView(diagramId: string) {
 // The registry ID's prefix chooses the unit; the validator refuses content
 // naming an ID that is not registered.
 export function DiagramView({ diagramId, ...props }: UnitDiagramProps) {
-  const definition = getDiagram(diagramId);
   const Unit = unitFor(diagramId);
-  if (!Unit || !definition) return <Missing />;
+  if (!Unit) return <Missing />;
   return (
     <div className='tb-diagram' data-mode={props.mode}>
       <Unit diagramId={diagramId} {...props} />
     </div>
   );
+}
+
+// Loads a diagram's unit data when something needs its region labels without
+// drawing it (the compact answer review after a test). Returns true once the
+// data is there; re-renders the caller when it arrives.
+export function useDiagramData(diagramId: string | null): boolean {
+  const [, setLoaded] = useState(0);
+  const ready = diagramId === null || loadedDiagram(diagramId) !== null;
+  useEffect(() => {
+    if (ready || diagramId === null) return;
+    const load = UNIT_CHUNKS[diagramId.split('-')[0] as keyof typeof UNIT_CHUNKS];
+    if (!load) return;
+    let active = true;
+    void load().then(() => { if (active) setLoaded((count) => count + 1); }).catch(() => {});
+    return () => { active = false; };
+  }, [diagramId, ready]);
+  return ready;
 }

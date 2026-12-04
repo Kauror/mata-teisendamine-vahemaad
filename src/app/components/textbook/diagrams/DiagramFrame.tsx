@@ -1,8 +1,9 @@
 'use client';
 
 import type { KeyboardEvent, ReactNode } from 'react';
-import { getDiagram, type DiagramDefinition } from '@/lib/textbook/diagramRegistry';
-import { DIAGRAM_LAYOUTS, LABEL_LINE_HEIGHT, MARKER_FONT_SIZE, MARKER_RADIUS, labelLines, type LabelLayout, type MarkerLayout } from '@/app/components/textbook/diagrams/diagramLayout';
+import type { DiagramDefinition } from '@/lib/textbook/diagramRegistry';
+import { LABEL_LINE_HEIGHT, MARKER_FONT_SIZE, MARKER_RADIUS, labelLines, type DiagramLayout, type LabelLayout, type MarkerLayout } from '@/app/components/textbook/diagrams/layoutBase';
+import { loadedDiagram, loadedDiagramLayout } from '@/app/components/textbook/diagrams/diagramData';
 
 // Shared frame for the registered diagrams. `lesson` mode shows the real
 // region labels; `hotspot` mode hides them and draws only the neutral letter
@@ -23,9 +24,16 @@ export type DiagramProps = {
 };
 
 export function diagramDefinition(id: string): DiagramDefinition {
-  const definition = getDiagram(id);
+  const definition = loadedDiagram(id);
   if (!definition) throw new Error(`Unknown diagram ${id}`);
   return definition;
+}
+
+// Only drawn by a unit's own components, whose chunk registered the layout.
+function diagramLayout(id: string): DiagramLayout {
+  const layout = loadedDiagramLayout(id);
+  if (!layout) throw new Error(`No layout for diagram ${id}`);
+  return layout;
 }
 
 // In a hotspot question the picture's description would name what is where
@@ -36,7 +44,7 @@ export function neutralDiagramDescription(definition: DiagramDefinition): string
 
 export function DiagramSvg({ diagramId, mode, description, children }: { diagramId: string; mode?: DiagramMode; description?: string; children: ReactNode }) {
   const definition = diagramDefinition(diagramId);
-  const layout = DIAGRAM_LAYOUTS[diagramId];
+  const layout = diagramLayout(diagramId);
   const titleId = `tb-diagram-${diagramId}-title`;
   const descId = `tb-diagram-${diagramId}-desc`;
   const text = mode === 'hotspot' ? neutralDiagramDescription(definition) : description ?? definition.description;
@@ -52,7 +60,7 @@ export function DiagramSvg({ diagramId, mode, description, children }: { diagram
 // The layout's explanatory notes ("Maa vari", "silmapiir"): lessons and
 // feedback only, never in a hotspot question.
 export function DiagramNotes({ diagramId, mode }: { diagramId: string; mode: DiagramMode }) {
-  const notes = DIAGRAM_LAYOUTS[diagramId]?.notes ?? [];
+  const notes = loadedDiagramLayout(diagramId)?.notes ?? [];
   if (mode === 'hotspot' || notes.length === 0) return null;
   return (
     <g className='tb-diagram-notes' aria-hidden='true'>
@@ -90,7 +98,7 @@ export function DiagramRegion({ diagramId, regionId, props, hit, twin, children 
 }) {
   const definition = diagramDefinition(diagramId);
   const region = definition.regions.find((item) => item.id === regionId);
-  const layout = DIAGRAM_LAYOUTS[diagramId].regions[regionId];
+  const layout = diagramLayout(diagramId).regions[regionId];
   if (!region || !layout) throw new Error(`Diagram ${diagramId} has no region ${regionId}`);
   const interactive = props.mode === 'hotspot' && Boolean(props.onSelectRegion) && !props.disabled;
   const selected = props.selectedRegionId === regionId;

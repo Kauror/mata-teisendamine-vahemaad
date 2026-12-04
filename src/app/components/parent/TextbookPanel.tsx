@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TEXTBOOK_PAGES, type ParentCourseView, type ParentOverviewResponse, type ParentUnitDetailResponse, type ParentUnitProgress, type ParentUnitView } from '@/lib/textbook/api';
 import type { ValidationIssue } from '@/lib/textbook/validator';
 import { correctResponseFor } from '@/lib/textbook/grading';
+import { getDiagram } from '@/lib/textbook/diagramRegistry';
 import { createParentTextbookClient } from '@/app/components/textbook/textbookClient';
 import { ANSWER_TYPE_LABELS, describeResponse, viewFromSpec } from '@/app/components/textbook/responses';
 import { correctWord, pagesLabel, questionCountWord, timesWord } from '@/app/components/textbook/status';
@@ -103,8 +104,9 @@ function UnitQuestions({ detail }: { detail: ParentUnitDetailResponse }) {
       {detail.questions.length === 0 ? <p className='tb-muted'>Küsimusi veel ei ole.</p> : (
         <ol className='tb-admin-questions'>
           {detail.questions.map((question) => {
-            const view = viewFromSpec(question.answer);
-            const lines = describeResponse(view, correctResponseFor(question.answer));
+            // The full registry: the parent sees every unit's answers (audit 4.12 #29).
+            const view = viewFromSpec(question.answer, getDiagram);
+            const lines = describeResponse(view, correctResponseFor(question.answer), getDiagram);
             const uses = [question.eligibility.practice ? 'harjutus' : '', question.eligibility.test ? 'test' : ''].filter(Boolean).join(' + ');
             return (
               <li key={question.id} data-question-id={question.id}>

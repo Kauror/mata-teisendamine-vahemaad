@@ -64,7 +64,13 @@ function learningSection(): PointsRuleSection {
   if (learning.decayStep > 0) {
     lines.push(`Sama harjutus samal päeval uuesti: iga kord ${stars(learning.decayStep)} vähem${learning.minimumValue > 0 ? `, aga vähemalt ${stars(learning.minimumValue)}` : ''}.`);
   }
+  if (learning.expectedQuestionCounts) {
+    lines.push('Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem. Kordamine annab alati täie väärtuse.');
+  }
   lines.push(`Harjutustest saab päevas kokku kuni ${stars(learning.dailyCap)}.`);
+  if (learning.uncappedRunnerIds?.length) {
+    lines.push('Inglise kontrolltöö tähed tulevad sellele lisaks: need ei loe päevase piiri sisse.');
+  }
   lines.push('Loodusõpetuse õpik ja inglise sõnavara: tähed tulevad läbitud testi eest. Lugemine ja harjutamine on ajaloos näha, aga tähti ei anna.');
   lines.push('Inglise sprint loeb, kui tulemus on vähemalt pool senisest rekordist.');
   return { id: 'harjutused', title: '📚 Harjutused', lines };

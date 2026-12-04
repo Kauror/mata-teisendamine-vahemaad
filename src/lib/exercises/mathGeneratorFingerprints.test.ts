@@ -8,6 +8,7 @@ import {
   MATH_GENERATOR_VERSION_V3,
   MATH_GENERATOR_VERSION_V4,
   MATH_GENERATOR_VERSION_V5,
+  MATH_GENERATOR_VERSION_V6,
   type MathGeneratorVersion
 } from '@/lib/exercises/mathGeneratorVersion';
 import type { Difficulty } from '@/lib/types';
@@ -162,7 +163,7 @@ const FROZEN: Record<string, Record<string, string>> = {
     'kirsi/Segaülesanded': '23b4a9b6dee16862',
     'kirsi/Kellaaeg': '4ce6d9d22d8cf447'
   },
-  // math-2026-11, the live version: taken from fb84656 (production main, 4.12.2026).
+  // math-2026-11 (v5): taken from fb84656 (production main, 4.12.2026).
   'math-2026-11': {
     'jagamine-kahekohaline-uhekohaline/Lihtne': 'b347ac3d17d75f38',
     'jagamine-kahekohaline-uhekohaline/Keskmine': '06db392f2ab13536',
@@ -187,11 +188,39 @@ const FROZEN: Record<string, Record<string, string>> = {
     'kirsi/Suurem või väiksem kuni 100': '543f0320d450ccf9',
     'kirsi/Segaülesanded': '00a821cff05051db',
     'kirsi/Kellaaeg': '4ce6d9d22d8cf447'
+  },
+  // math-2026-12 (v6, audit 4.12 #6), the live version from this commit on.
+  // Differs from v5 only in division, numbers, multiplication, Kirsi counting
+  // and Kirsi Segaülesanded; every other entry equals v5's. NEVER update.
+  'math-2026-12': {
+    'jagamine-kahekohaline-uhekohaline/Lihtne': '6b6a878e8ad139b7',
+    'jagamine-kahekohaline-uhekohaline/Keskmine': 'd1f52ca9fa43788d',
+    'jagamine-kahekohaline-uhekohaline/Raske': '232847264f325f19',
+    'arvud-10000-piires/Lihtne': '1f9fc126966178a8',
+    'arvud-10000-piires/Keskmine': 'c612f512f9223675',
+    'arvud-10000-piires/Raske': '9500b6ca565478fd',
+    'ring-ja-ringjoon/Lihtne': '26d7aa86b2e46c54',
+    'ring-ja-ringjoon/Keskmine': 'f9baf68737c7dc89',
+    'ring-ja-ringjoon/Raske': '51a2460feebee5dd',
+    'mustrid/Lihtne': 'e43546eb0a3b71c4',
+    'mustrid/Keskmine': 'e04904eaa0a0231b',
+    'mustrid/Raske': 'e31e914926e96d44',
+    'mootuhikud-pikkused/Lihtne': 'e00d6517b387483c',
+    'mootuhikud-pikkused/Keskmine': 'cfa89292277434fe',
+    'mootuhikud-pikkused/Raske': 'a19f64d764c1a9d1',
+    'tekstulesanded': '6095e2dbe4952bcf',
+    'korrutamine': 'd4488f7ddc19c6cd',
+    'kirsi/Loendamine': '7442a42034c8af40',
+    'kirsi/Arvutamine 10 piires': '9f8feda43eac2698',
+    'kirsi/Arvutamine 20 piires': '2d99155b82ff201d',
+    'kirsi/Suurem või väiksem kuni 100': '543f0320d450ccf9',
+    'kirsi/Segaülesanded': '47885708635fa413',
+    'kirsi/Kellaaeg': '4ce6d9d22d8cf447'
   }
 };
 
 describe('frozen maths generator versions', () => {
-  it.each<MathGeneratorVersion>([MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V2, MATH_GENERATOR_VERSION_V3, MATH_GENERATOR_VERSION_V4, MATH_GENERATOR_VERSION_V5])('%s generates exactly what it generated', (version) => {
+  it.each<MathGeneratorVersion>([MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V2, MATH_GENERATOR_VERSION_V3, MATH_GENERATOR_VERSION_V4, MATH_GENERATOR_VERSION_V5, MATH_GENERATOR_VERSION_V6])('%s generates exactly what it generated', (version) => {
     expect(fingerprintSessions(version)).toEqual(FROZEN[version]);
   }, 120_000);
 });

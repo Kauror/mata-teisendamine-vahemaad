@@ -191,14 +191,15 @@ function ruleError(error: unknown, session: () => TestSessionView): never {
 }
 
 // Common checks for a test action: retried request, submitted, stale revision,
-// unit still open.
+// unit still open. Returns the course state it checked, so the action does not
+// build it again (audit 4.12 P3: it was built 2–3 times per answer or submit).
 function guard(context: TextbookContext, sessionId: string, input: { actionId: string; revision: number }) {
   const row = loadRow(context, sessionId);
   if (row.lastActionId === input.actionId) return { row, replay: true as const };
   if (row.status !== 'active') throw new TextbookApiError('already_submitted', 'Test on juba esitatud.', { session: viewWithAccess(context, row) });
   if (row.revision !== input.revision) throw new TextbookApiError('stale', 'Test jätkus teises aknas.', { session: viewWithAccess(context, row) });
-  resolveUnitState(context, row.courseId, row.unitId);
-  return { row, replay: false as const };
+  const { courseState } = resolveUnitState(context, row.courseId, row.unitId);
+  return { row, replay: false as const, courseState };
 }
 
 export type TestAnswerInput = { actionId: string; revision: number; questionId: string; response: unknown };
@@ -206,8 +207,9 @@ export type TestAnswerInput = { actionId: string; revision: number; questionId: 
 // Saves or replaces one answer. No grading, no feedback.
 export function saveAnswer(context: TextbookContext, sessionId: string, input: TestAnswerInput): TestAnswerResponse {
   return db.transaction(() => {
-    const { row, replay } = guard(context, sessionId, input);
-    if (replay) return { session: viewWithAccess(context, row) };
+    const checked = guard(context, sessionId, input);
+    const { row } = checked;
+    if (checked.replay) return { session: viewWithAccess(context, row) };
     let next: TestRunState;
     try {
       next = saveTestAnswer(parseState(row), input.questionId, input.response);
@@ -218,7 +220,9 @@ export function saveAnswer(context: TextbookContext, sessionId: string, input: T
     const update = db.prepare('UPDATE textbook_test_sessions SET stateJson = ?, revision = revision + 1, lastActionId = ?, updatedAt = ? WHERE id = ? AND revision = ?')
       .run(JSON.stringify(next), input.actionId, now, row.id, row.revision);
     if (update.changes !== 1) throw new TextbookApiError('stale', 'Test jätkus teises aknas.', { session: viewWithAccess(context, loadRow(context, sessionId)) });
-    return { session: viewWithAccess(context, loadRow(context, sessionId)) };
+    // Saving an answer changes only the session's own state, nothing the
+    // course state reads, so the state the guard built still holds.
+    return { session: buildView(context, loadRow(context, sessionId), checked.courseState) };
   }).immediate();
 }
 
@@ -226,13 +230,14 @@ export type TestSubmitInput = { actionId: string; revision: number };
 
 export function submit(context: TextbookContext, sessionId: string, input: TestSubmitInput): TestSubmitResponse {
   return db.transaction(() => {
-    const { row, replay } = guard(context, sessionId, input);
-    if (replay) {
+    const checked = guard(context, sessionId, input);
+    const { row } = checked;
+    if (checked.replay) {
       const session = viewWithAccess(context, row);
       if (!session.result) throw new TextbookApiError('stale', 'Test ei ole veel esitatud.', { session });
       return { session, result: session.result };
     }
-    const { courseState } = resolveUnitState(context, row.courseId, row.unitId);
+    const { courseState } = checked;
     let graded: ReturnType<typeof submitTest>;
     try {
       graded = submitTest(parseState(row));

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { compactTopicLabel, dayLabel, entryWord, groupHistoryByMonth, learnerLabel, rewardStatusMessage, subjectLabel } from '@/lib/history';
 import { formatStars } from '@/lib/formatStars';
@@ -8,7 +8,7 @@ import { getMergedExerciseHistory } from '@/lib/offline/api';
 import { mergeLocalHistoryRows } from '@/lib/offline/historyMerge';
 import { useOffline } from '@/app/components/offline/OfflineProvider';
 import HistoryStats from '@/app/components/HistoryStats';
-import { fetchHistoryPage, fetchWholeTimeline } from '@/lib/historyClient';
+import { appDateOf, emptyTimeline, extendTimeline, fetchHistoryPage, fetchTimelinePage, initialWindowStart, nextWindowStart, TIMELINE_PAGE_SIZE, type Timeline } from '@/lib/historyClient';
 
 type ExerciseHistory = {
   kind: 'exercise';
@@ -114,6 +114,59 @@ function taskMeta(raw: string | null) {
   }
 }
 
+type ServerExercise = Omit<ExerciseHistory, 'kind'>;
+type Timelines = {
+  exercises: Timeline<ServerExercise>;
+  tasks: Timeline<Omit<TaskHistory, 'kind'>>;
+  activity: Timeline<Omit<ActivityHistory, 'kind'>>;
+  store: Timeline<Omit<PurchaseHistory, 'kind'>>;
+};
+
+function loadExercisePage(cursor: string | null) {
+  const parameters = new URLSearchParams({ limit: String(TIMELINE_PAGE_SIZE) });
+  if (cursor) parameters.set('cursor', cursor);
+  return fetchHistoryPage<ServerExercise>(parameters);
+}
+
+// Every timeline read down to `windowStart` (audit 4.12 #27). A timeline that
+// fails keeps what it had and is marked complete, as the page showed an empty
+// list for a failed timeline before.
+async function extendAll(current: Timelines, windowStart: string) {
+  const settle = async <T,>(timeline: Timeline<T>, dateOf: (row: T) => string, loadPage: (cursor: string | null) => Promise<{ items: T[]; nextCursor: string | null }>) => {
+    try {
+      return { timeline: await extendTimeline(timeline, windowStart, dateOf, loadPage), ok: true };
+    } catch {
+      return { timeline: { ...timeline, complete: true }, ok: false };
+    }
+  };
+  const [exercises, tasks, activity, store] = await Promise.all([
+    settle(current.exercises, (row) => row.createdAt, loadExercisePage),
+    settle(current.tasks, (row) => row.createdAt, (cursor) => fetchTimelinePage('/api/task-history', cursor)),
+    settle(current.activity, (row) => row.createdAt, (cursor) => fetchTimelinePage('/api/learning-activity', cursor)),
+    settle(current.store, (row) => row.purchasedAt, (cursor) => fetchTimelinePage('/api/store/history', cursor))
+  ]);
+  return {
+    timelines: { exercises: exercises.timeline, tasks: tasks.timeline, activity: activity.timeline, store: store.timeline } as Timelines,
+    exercisesOk: exercises.ok,
+    allOk: exercises.ok && tasks.ok && activity.ok && store.ok
+  };
+}
+
+function readDates(timelines: Timelines) {
+  return [
+    ...timelines.exercises.rows.map((row) => row.createdAt),
+    ...timelines.tasks.rows.map((row) => row.createdAt),
+    ...timelines.activity.rows.map((row) => row.createdAt),
+    ...timelines.store.rows.map((row) => row.purchasedAt)
+  ];
+}
+
+// True while some timeline has older rows than the window, read or not.
+function hasUnshown(timelines: Timelines, start: string) {
+  return Object.values(timelines).some((timeline: Timeline<unknown>) => !timeline.complete)
+    || nextWindowStart(start, readDates(timelines)) !== null;
+}
+
 export default function HistoryPage() {
   const { online } = useOffline();
   const todayKey = dayLabel(new Date().toISOString());
@@ -127,8 +180,12 @@ export default function HistoryPage() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>('all');
   const [openDays, setOpenDays] = useState<Set<string>>(() => new Set([todayKey]));
-  const [nextHistoryCursor, setNextHistoryCursor] = useState<string | null>(null);
+  // Rows from this app date on are shown; null = everything held (offline:
+  // the device's own history, nothing to page).
+  const [windowStart, setWindowStart] = useState<string | null>(() => initialWindowStart());
+  const [hasOlder, setHasOlder] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const timelinesRef = useRef<Timelines>({ exercises: emptyTimeline(), tasks: emptyTimeline(), activity: emptyTimeline(), store: emptyTimeline() });
 
   useEffect(() => {
     const requestedChild = new URLSearchParams(window.location.search).get('child');
@@ -146,35 +203,58 @@ export default function HistoryPage() {
     return rows;
   }, []);
 
+  // Publish what the timelines hold; the exercise list keeps this device's
+  // results that have not reached the server yet.
+  const publish = useCallback((timelines: Timelines, localRows: ExerciseHistory[]) => {
+    const serverRows = timelines.exercises.rows.map((item) => ({ ...item, kind: 'exercise' as const }));
+    const serverClientIds = new Set(serverRows.map((row) => row.clientAttemptId).filter(Boolean));
+    const pending = localRows.filter((row) => row.pending && (!row.clientAttemptId || !serverClientIds.has(row.clientAttemptId)));
+    if (serverRows.length > 0) setHistory([...serverRows, ...pending]);
+    setTaskHistory(timelines.tasks.rows.map((item) => ({ ...item, kind: 'task' })));
+    setActivityHistory(timelines.activity.rows.map((item) => ({ ...item, kind: 'activity' })));
+    setStoreHistory(timelines.store.rows.map((item) => ({ ...item, kind: 'store' })));
+  }, []);
+
   useEffect(() => {
     let active = true;
     // IndexedDB is the immediate source. Network refresh is merged afterwards,
     // preserving pending work and avoiding an empty-history flash on reconnect.
     void loadLocalExercises();
-    const loadExercises = fetchHistoryPage<Omit<ExerciseHistory, 'kind'>>(new URLSearchParams({ limit: '50' }))
-      .then(async (page) => {
-        if (!active) return;
-        const serverRows = page.items.map((item) => ({ ...item, kind: 'exercise' as const }));
-        setNextHistoryCursor(page.nextCursor);
-        const localRows = await loadLocalExercises();
-        if (!active) return;
-        const serverClientIds = new Set(serverRows.map((row) => row.clientAttemptId).filter(Boolean));
-        const pending = localRows.filter((row) => row.pending && (!row.clientAttemptId || !serverClientIds.has(row.clientAttemptId)));
-        if (serverRows.length > 0) setHistory([...serverRows, ...pending]);
-      })
-      .catch(() => loadLocalExercises());
-    const loadTasks = fetchWholeTimeline<Omit<TaskHistory, 'kind'>>('/api/task-history')
-      .then((tasks) => setTaskHistory(tasks.map((item) => ({ ...item, kind: 'task' }))))
-      .catch(() => setTaskHistory([]));
-    const loadActivity = fetchWholeTimeline<Omit<ActivityHistory, 'kind'>>('/api/learning-activity')
-      .then((rows) => setActivityHistory(rows.map((item) => ({ ...item, kind: 'activity' }))))
-      .catch(() => setActivityHistory([]));
-    const loadStore = fetchWholeTimeline<Omit<PurchaseHistory, 'kind'>>('/api/store/history')
-      .then((purchases) => setStoreHistory(purchases.map((item) => ({ ...item, kind: 'store' }))))
-      .catch(() => setStoreHistory([]));
-    void Promise.allSettled([loadExercises, loadTasks, loadStore, loadActivity]);
+    void (async () => {
+      let start = initialWindowStart();
+      const initial = await extendAll(timelinesRef.current, start);
+      let timelines = initial.timelines;
+      if (!active) return;
+      if (!initial.exercisesOk) {
+        // Offline: show everything this device holds, with no paging.
+        timelinesRef.current = timelines;
+        publish(timelines, []);
+        setWindowStart(null);
+        await loadLocalExercises();
+        return;
+      }
+      // Nothing yet this month: open the newest month that has anything.
+      if (!readDates(timelines).some((iso) => appDateOf(iso) >= start)) {
+        const older = nextWindowStart(start, readDates(timelines));
+        if (older) {
+          const wider = await extendAll(timelines, older);
+          if (!active) return;
+          // Only a complete read widens the window (no half-filled month).
+          if (wider.allOk) {
+            start = older;
+            timelines = wider.timelines;
+          }
+        }
+      }
+      timelinesRef.current = timelines;
+      const localRows = await loadLocalExercises();
+      if (!active) return;
+      publish(timelines, localRows);
+      setWindowStart(start);
+      setHasOlder(hasUnshown(timelines, start));
+    })();
     // Merge by id instead of replacing: the shown list also holds server pages
-    // ("Laadi rohkem") that the local 200-row window does not contain.
+    // ("Laadi varasemad kirjed") that the local 200-row window does not contain.
     const onRevision = () => void getMergedExerciseHistory()
       .then((offline) => {
         if (!active || offline.length === 0) return;
@@ -190,21 +270,39 @@ export default function HistoryPage() {
       window.removeEventListener('offline-data-revision', onRevision);
       channel?.close();
     };
-  }, [loadLocalExercises]);
+  }, [loadLocalExercises, publish]);
 
-  const loadMoreExercises = async () => {
-    if (!nextHistoryCursor || loadingMore) return;
+  // One more month: read every timeline back to the first day of the newest
+  // month not shown yet, then widen the window, so the new month's totals are
+  // complete the moment it appears.
+  const loadOlder = async () => {
+    if (windowStart === null || loadingMore) return;
     setLoadingMore(true);
     try {
-      const parameters = new URLSearchParams({ limit: '50', cursor: nextHistoryCursor });
-      const page = await fetchHistoryPage<Omit<ExerciseHistory, 'kind'>>(parameters);
-      const incoming = page.items.map((item) => ({ ...item, kind: 'exercise' as const }));
-      setHistory((current) => {
-        const ids = new Set(current.filter((row) => !row.pending).map((row) => row.id));
-        const clientIds = new Set(current.map((row) => row.clientAttemptId).filter(Boolean));
-        return [...current, ...incoming.filter((row) => !ids.has(row.id) && (!row.clientAttemptId || !clientIds.has(row.clientAttemptId)))];
-      });
-      setNextHistoryCursor(page.nextCursor);
+      const current = timelinesRef.current;
+      let next = nextWindowStart(windowStart, readDates(current));
+      let base = current;
+      if (next === null) {
+        // Nothing older read yet (a timeline stopped at its page limit): read on.
+        const read = await extendAll(current, windowStart);
+        if (!read.allOk) return;
+        base = read.timelines;
+        timelinesRef.current = base;
+        next = nextWindowStart(windowStart, readDates(base));
+      }
+      if (next === null) {
+        setHasOlder(false);
+        return;
+      }
+      // A failed read keeps the window as it was (and the button), so a month
+      // never appears with part of its rows missing.
+      const { timelines, allOk } = await extendAll(base, next);
+      if (!allOk) return;
+      timelinesRef.current = timelines;
+      const localRows = await getMergedExerciseHistory().then((rows) => rows.map((item) => ({ ...item, kind: 'exercise' as const }))).catch(() => []);
+      publish(timelines, localRows);
+      setWindowStart(next);
+      setHasOlder(hasUnshown(timelines, next));
     } finally {
       setLoadingMore(false);
     }
@@ -213,13 +311,16 @@ export default function HistoryPage() {
   const filtered = useMemo(() => {
     const allItems: HistoryItem[] = [...history, ...taskHistory, ...storeHistory, ...activityHistory].sort((a, b) => new Date(itemDate(b)).getTime() - new Date(itemDate(a)).getTime());
     return allItems.filter((item) => {
+      // Only whole days and months are shown; work still on this device always is.
+      const pendingHere = item.kind === 'exercise' && item.pending === true;
+      if (windowStart !== null && !pendingHere && appDateOf(itemDate(item)) < windowStart) return false;
       const learner = item.kind === 'exercise' ? learnerLabel(item.category, item.learner).toLowerCase() : item.learner;
       const childOk = childFilter === 'all' || learner === childFilter;
       const subject = item.kind === 'task' ? 'paevategevused' : item.kind === 'store' ? 'pood' : item.kind === 'activity' ? item.subject : subjectKey(item);
       const subjectOk = subjectFilter === 'all' || (subjectFilter === 'harjutused' ? item.kind === 'exercise' || item.kind === 'activity' : subject === subjectFilter);
       return childOk && subjectOk;
     });
-  }, [history, taskHistory, storeHistory, activityHistory, childFilter, subjectFilter]);
+  }, [history, taskHistory, storeHistory, activityHistory, childFilter, subjectFilter, windowStart]);
 
   // The current month day by day; each earlier month folded into one group
   // (closed until opened), so long histories stay short.
@@ -335,8 +436,8 @@ export default function HistoryPage() {
           </section>
         )}
 
-        {nextHistoryCursor && (
-          <button type='button' className='subject-button' disabled={loadingMore} onClick={() => void loadMoreExercises()}>
+        {windowStart !== null && hasOlder && (
+          <button type='button' className='subject-button' disabled={loadingMore} onClick={() => void loadOlder()}>
             {loadingMore ? 'Laadin…' : 'Laadi varasemad kirjed'}
           </button>
         )}

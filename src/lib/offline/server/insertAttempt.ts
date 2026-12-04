@@ -13,7 +13,8 @@ import { metadataMatchesContract, validateAttemptRecordV2 } from '@/lib/server/h
 import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
 import { isOfflineProtocolV2Enabled } from '@/lib/offline/protocol';
 import { attemptIsImplausiblyFast, validateAttemptTiming } from '@/lib/offline/server/attemptTiming';
-import { MATH_GENERATOR_VERSIONS, MATH_GENERATOR_VERSION_V5, isMathGeneratorAtLeast, isSupportedMathGeneratorVersion } from '@/lib/exercises/mathGeneratorVersion';
+import { isStandardMathSessionLength } from '@/lib/exercises/mathSessionLength';
+import { MATH_GENERATOR_VERSIONS, MATH_GENERATOR_VERSION_V5, MATH_GENERATOR_VERSION_V6, isMathGeneratorAtLeast, isSupportedMathGeneratorVersion } from '@/lib/exercises/mathGeneratorVersion';
 import { mathDifficultyAllowed } from '@/lib/server/mathLevels';
 import { createHash } from 'node:crypto';
 
@@ -257,6 +258,16 @@ export function insertAttempt(input: InsertAttemptInput): InsertAttemptResult {
       !mathDifficultyAllowed(learner, topic, difficulty, typeof input.startedAt === 'string' && input.startedAt ? input.startedAt : v2.clientCorrectedCompletedAt)) {
       review = true;
       reasonCode = reasonCode ?? 'difficulty_below_level';
+    }
+    // A maths run of a length the app never starts (a hand-made ?count= link,
+    // audit 2026-12-04 #11) is kept but held for the parent, from generator v6
+    // on. Older versions are left as they were: their short runs already pay
+    // in proportion (reward policy expectedQuestionCounts).
+    if (runnerContract.runnerId === 'math' && isSupportedMathGeneratorVersion(generatorVersion) &&
+      isMathGeneratorAtLeast(generatorVersion, MATH_GENERATOR_VERSION_V6) &&
+      !isStandardMathSessionLength(topic, category, questionCount)) {
+      review = true;
+      reasonCode = reasonCode ?? 'unexpected_length';
     }
   }
 

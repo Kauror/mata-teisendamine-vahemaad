@@ -164,6 +164,8 @@ export function listVariants(): ParentVariantSummary[] {
   const units = new Map(listUnits().map((unit) => [unit.unitNumber, unit]));
   const counts = new Map((db.prepare('SELECT unitNumber, variant, COUNT(*) AS count FROM english_unit_test_attempts GROUP BY unitNumber, variant').all() as Array<{ unitNumber: number; variant: string; count: number }>)
     .map((row) => [`${row.unitNumber}${row.variant}`, row.count]));
+  // One query for the parent's unlocks, not one per variant (audit 4.12 P3).
+  const unlocked = new Set((db.prepare('SELECT unitId FROM english_unit_test_unlocks WHERE learner = ?').all(VOCAB_LEARNER) as Array<{ unitId: string }>).map((row) => row.unitId));
   const rows = db.prepare('SELECT * FROM english_unit_test_variants ORDER BY unitNumber, variant').all() as VariantRow[];
   return rows.map((row) => {
     const content = contentOf(row);
@@ -180,7 +182,7 @@ export function listVariants(): ParentVariantSummary[] {
       importedAt: row.importedAt,
       vocabUnitLabel: unit ? vocabUnitLabel(unit) : null,
       attempts: counts.get(`${row.unitNumber}${row.variant}`) ?? 0,
-      unlocked: unit ? isUnlockedByParent(VOCAB_LEARNER, unit.id) : false
+      unlocked: unit ? unlocked.has(unit.id) : false
     };
   });
 }
@@ -552,7 +554,8 @@ export function getParentReview(attemptId: string): ParentReview {
 
 // The learning attempt an approved, passed test produces. Like the words
 // test it is a protocol-v2 row settled by the canonical reward projection,
-// so the parent's star settings, decay, daily cap and streaks apply. It has
+// so the parent's star settings, decay and streaks apply (the daily cap only
+// under reward policies older than audit 2026-12-04 #9). It has
 // its own runner, so it does not count as a second words test that day.
 function insertApprovedAttempt(row: AttemptRow, slots: ParentReviewSlot[], score: Score, now: string) {
   const clientAttemptId = `unit-test:${row.id}`;
@@ -573,7 +576,10 @@ function insertApprovedAttempt(row: AttemptRow, slots: ParentReviewSlot[], score
   // parent approves it: otherwise the approval day's daily cap could zero it
   // and its streak day would be the parent's. The projection orders attempts
   // by completion date and time over the whole history, so a back-dated
-  // attempt settles in its own day like a late offline attempt does.
+  // attempt settles in its own day like a late offline attempt does. Under
+  // the reward policy from audit 2026-12-04 #9 on (uncappedRunnerIds) it is
+  // paid outside that day's cap, so it no longer takes stars from the day's
+  // later exercises.
   const completedAt = row.submittedAt && Number.isFinite(Date.parse(row.submittedAt)) && row.submittedAt <= now ? row.submittedAt : now;
   const completionDate = isoToAppDate(completedAt) ?? completedAt.slice(0, 10);
   const permitted = hasActiveLearningExercise(row.learner, VOCAB_EXERCISE_ID);

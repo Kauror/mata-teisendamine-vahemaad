@@ -5,7 +5,10 @@
 // only looked up for display.
 
 import type { ClientAnswerView } from '@/lib/textbook/api';
-import { getDiagram, type DiagramLookup } from '@/lib/textbook/diagramRegistry';
+import type { DiagramLookup } from '@/lib/textbook/diagramRegistry';
+// The diagrams of the units loaded so far (audit 4.12 #29); the parent panel
+// passes the full registry instead.
+import { loadedDiagram as getDiagram } from '@/app/components/textbook/diagrams/diagramData';
 import type { AnswerItem, AnswerResponse, AnswerSpec } from '@/lib/textbook/types';
 
 export type AnswerDraft = AnswerResponse | null;

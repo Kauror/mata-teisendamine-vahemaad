@@ -26,6 +26,11 @@ export function listOfflineTaskReviews(): OfflineTaskReview[] {
   });
 }
 
+// How many listOfflineTaskReviews() would return, without reading the rows.
+export function countOfflineTaskReviews(): number {
+  return (db.prepare(`SELECT COUNT(*) AS count FROM offline_task_actions WHERE status = 'needs_review' AND learner IN ('kiur', 'kirsi')`).get() as { count: number }).count;
+}
+
 // A late completion (an earlier task day, reason 'late_completion') is settled
 // through its own dated assignment once the parent approves it, exactly as an
 // on-time completion would have been: first-completer locking and the joint

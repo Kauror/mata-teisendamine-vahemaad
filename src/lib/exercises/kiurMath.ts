@@ -3,7 +3,7 @@ import { generateSession as generateLengthSession } from '@/lib/exercises/length
 import { isKiurLengthTopic } from '@/lib/kiurMathTopics';
 import { kiurTextProblemPool, kiurTextProblemPoolV4, kiurTextProblemPoolV5 } from '@/lib/kiurTextProblems';
 import { RNG, pickRandom, randomInt, seededRng, shuffleWithRng } from '@/lib/random';
-import { MATH_GENERATOR_VERSION, MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V2, MATH_GENERATOR_VERSION_V4, MATH_GENERATOR_VERSION_V5, isMathGeneratorAtLeast, type MathGeneratorVersion } from '@/lib/exercises/mathGeneratorVersion';
+import { MATH_GENERATOR_VERSION, MATH_GENERATOR_VERSION_V1, MATH_GENERATOR_VERSION_V2, MATH_GENERATOR_VERSION_V4, MATH_GENERATOR_VERSION_V5, MATH_GENERATOR_VERSION_V6, isMathGeneratorAtLeast, type MathGeneratorVersion } from '@/lib/exercises/mathGeneratorVersion';
 import { FIGURE_LETTERS } from '@/lib/visualLabels';
 
 const rInt = randomInt;
@@ -454,6 +454,44 @@ function circleQ(cat: TopicCategory, d: Difficulty, rng: RNG, i: number, v: Math
 // ---------------------------------------------------------------------------
 
 const isV5 = (v: MathGeneratorVersion) => isMathGeneratorAtLeast(v, MATH_GENERATOR_VERSION_V5);
+const isV6 = (v: MathGeneratorVersion) => isMathGeneratorAtLeast(v, MATH_GENERATOR_VERSION_V6);
+
+// v6 (audit 2026-12-04 #6): the right value's rank among the options. The
+// display order is already shuffled (mathOptionOrder.ts), but v5 always made
+// the right answer the middle value (or the 2nd smallest), so a child could
+// pick it without calculating. The right value is first in the returned list
+// (correctAnswer 0); how many options lie below it is uniform over the ranks
+// the allowed values make possible.
+function rankedOptionsV6(rng: RNG, answer: number, step: number, size: number, allowed: (value: number) => boolean) {
+  const valuesFor = (below: number) => Array.from({ length: size }, (_, j) => answer + (j - below) * step);
+  const ranks = Array.from({ length: size }, (_, below) => below).filter((below) => valuesFor(below).every(allowed));
+  const below = pick(rng, ranks);
+  return [answer, ...valuesFor(below).filter((value) => value !== answer)];
+}
+
+// «Ümardamine» (v6): three neighbouring round numbers, the answer the lowest,
+// the middle or the highest of them.
+function roundingV6(cat: TopicCategory, d: Difficulty, rng: RNG, i: number): GeneratedQuestion {
+  const toThousands = rInt(rng, 0, 1) === 1;
+  const step = toThousands ? 1000 : 100;
+  let n = rInt(rng, 1200, 9800);
+  while (n % step === 0) n = rInt(rng, 1200, 9800);
+  const ans = Math.round(n / step) * step;
+  const options = rankedOptionsV6(rng, ans, step, 3, (value) => value > 0 && value <= 10000);
+  const unitName = toThousands ? 'tuhandeni' : 'sajani';
+  const down = Math.floor(n / step) * step;
+  const other = ans === down ? down + step : down;
+  return { id: `n12-${i}`, category: cat as unknown as Category, difficulty: d, subtopic: 'suured-arvud', question: `Ümarda lähima ${unitName}: ${n}`, correctAnswer: 0, kind: 'choice', choiceOptions: options.map(String), explanation: `${n} on lähemal arvule ${ans} kui arvule ${other}, seega ümardatuna lähima ${unitName} on ${ans}.` };
+}
+
+// «Vali jagatis» (v6): four options, the right quotient at a random rank. The
+// wrong ones are the near misses v5 used: one off, one group off, two off.
+function quotientOptionsV6(rng: RNG, quotient: number, divisor: number) {
+  const below = Array.from(new Set([quotient - 1, quotient - divisor, quotient - 2, quotient - 3])).filter((value) => value >= 1 && value < quotient);
+  const above = Array.from(new Set([quotient + 1, quotient + divisor, quotient + 2, quotient + 3])).filter((value) => value > quotient);
+  const k = pick(rng, [0, 1, 2, 3].filter((count) => count <= below.length && 3 - count <= above.length));
+  return [quotient, ...below.slice(0, k), ...above.slice(0, 3 - k)];
+}
 
 // Quotient ranges per difficulty. Every dividend stays two-digit (10..99), the
 // topic «kahekohalise arvu jagamine ühekohalisega». Keskmine leaves out the
@@ -505,7 +543,7 @@ const DIVISION_THINGS = [
   { partitive: 'raamatut', containers: ['virn', 'karp', 'kott'] }
 ] as const;
 
-function divisionQV5(cat: TopicCategory, d: Difficulty, rng: RNG, i: number): GeneratedQuestion {
+function divisionQV5(cat: TopicCategory, d: Difficulty, rng: RNG, i: number, v: MathGeneratorVersion): GeneratedQuestion {
   const { dividend, divisor, quotient } = divisionNumbersV5(rng, d, V5_SPLIT_CATS.has(cat));
   const base = { category: cat as unknown as Category, difficulty: d, subtopic: 'kahekohalise-arvu-jagamine' };
   const check = `${dividend} : ${divisor} = ${quotient}, sest ${quotient} × ${divisor} = ${dividend}.`;
@@ -539,6 +577,10 @@ function divisionQV5(cat: TopicCategory, d: Difficulty, rng: RNG, i: number): Ge
   if (cat === 'Kontrolli korrutamisega') {
     return { ...base, id: `kc-${i}`, question: `${dividend} : ${divisor} = ${quotient}. Milline tehe kontrollib vastust?`, correctAnswer: 0, kind: 'choice', choiceOptions: [`${quotient} × ${divisor} = ${dividend}`, `${quotient} + ${divisor} = ${dividend}`, `${dividend} - ${quotient} = ${divisor}`], explanation: `Jagamist kontrollime korrutamisega: ${quotient} × ${divisor} = ${dividend}.` };
   }
+  if (cat === 'Vali jagatis' && isV6(v)) {
+    const options = quotientOptionsV6(rng, quotient, divisor);
+    return { ...base, id: `vjg-${i}`, question: `Vali õige vastus: ${dividend} : ${divisor} = ?`, correctAnswer: 0, kind: 'choice', choiceOptions: options.map(String), explanation: check };
+  }
   if (cat === 'Vali jagatis') {
     const candidates = [quotient, quotient + 1, quotient - 1, quotient + divisor, quotient + 2, quotient - 2, quotient + 10].filter((value) => value >= 1);
     const options = Array.from(new Set(candidates)).slice(0, 4);
@@ -553,6 +595,14 @@ function divisionQV5(cat: TopicCategory, d: Difficulty, rng: RNG, i: number): Ge
     return { ...base, id: `ko-${i}`, question: `Kas arvutus on õige? ${dividend} : ${divisor} = ${shown}`, correctAnswer: ok ? 0 : 1, kind: 'choice', choiceOptions: ['Õige', 'Vale'], explanation: ok ? check : `${shown} × ${divisor} = ${shown * divisor}, mitte ${dividend}. Õige on ${check}` };
   }
   // 'Jaga sama arvuga': two divisions by the same divisor; the second is asked.
+  // v5 printed only the second one («Arvuta järgmine jagatis: 48 : 6») and half
+  // the time asked the first; v6 shows the known one and always asks the other.
+  if (isV6(v)) {
+    const others = [-3, -2, -1, 1, 2, 3].map((delta) => quotient + delta).filter((q) => q >= 2 && divisor * q >= 10 && divisor * q <= 99);
+    const q2 = pick(rng, others);
+    const more = q2 > quotient;
+    return { ...base, id: `sa-${i}`, question: `${dividend} : ${divisor} = ${quotient}. Mitu on ${divisor * q2} : ${divisor}?`, correctAnswer: q2, explanation: `${divisor * q2} on ${Math.abs(divisor * q2 - dividend)} võrra ${more ? 'suurem' : 'väiksem'} kui ${dividend}, ja ${Math.abs(divisor * q2 - dividend)} : ${divisor} = ${Math.abs(q2 - quotient)}. Seega ${divisor * q2} : ${divisor} = ${quotient} ${more ? '+' : '-'} ${Math.abs(q2 - quotient)} = ${q2}, sest ${q2} × ${divisor} = ${divisor * q2}.` };
+  }
   const other = Math.min(Math.floor(99 / divisor), quotient + pick(rng, [1, 2, 3]));
   const askOther = other !== quotient && divisor * other >= 10 && rInt(rng, 0, 1) === 0;
   const q2 = askOther ? other : quotient;
@@ -648,6 +698,7 @@ function bigNumberQV5(cat: TopicCategory, d: Difficulty, rng: RNG, i: number, v:
     const b = rInt(rng, 1200, a - 100);
     return { ...base, id: `n8-${i}`, question: `Lahuta arvud: ${a} - ${b}`, correctAnswer: a - b, explanation: subtractSteps(a, b) };
   }
+  if (cat === 'Ümardamine' && isV6(v)) return roundingV6(cat, d, rng, i);
   if (cat === 'Ligikaudne arvutus') {
     const add = rInt(rng, 0, 1) === 0;
     const a = rInt(rng, 2300, 9100);
@@ -655,7 +706,8 @@ function bigNumberQV5(cat: TopicCategory, d: Difficulty, rng: RNG, i: number, v:
     const ra = Math.round(a / 100) * 100;
     const rb = Math.round(b / 100) * 100;
     const est = add ? ra + rb : ra - rb;
-    return { ...base, id: `n13-${i}`, question: `Vali ligikaudne vastus: ${a} ${add ? '+' : '-'} ${b}`, correctAnswer: 0, kind: 'choice', choiceOptions: [String(est), String(est + 400), String(Math.max(0, est - 400))], explanation: `Ümardame sajalisteni: ${a} ≈ ${ra} ja ${b} ≈ ${rb}. ${ra} ${add ? '+' : '-'} ${rb} = ${est}.` };
+    const options = isV6(v) ? rankedOptionsV6(rng, est, 400, 3, (value) => value > 0) : [est, est + 400, Math.max(0, est - 400)];
+    return { ...base, id: `n13-${i}`, question: `Vali ligikaudne vastus: ${a} ${add ? '+' : '-'} ${b}`, correctAnswer: 0, kind: 'choice', choiceOptions: options.map(String), explanation: `Ümardame sajalisteni: ${a} ≈ ${ra} ja ${b} ≈ ${rb}. ${ra} ${add ? '+' : '-'} ${rb} = ${est}.` };
   }
   return bigNumberQ(cat, d, rng, i, v);
 }
@@ -918,7 +970,8 @@ function patternQ(cat: TopicCategory, d: Difficulty, rng: RNG, i: number, v: Mat
 }
 
 
-function multiplicationFacts(rng: RNG) {
+// v6: 9 × 6 and 6 × 9 are one fact, so a session asks only one of them.
+function multiplicationFacts(rng: RNG, commutedAreSame = false) {
   const hardFacts = shuffleWithRng(rng, [
     [6, 7], [7, 8], [8, 9], [9, 6], [7, 9], [6, 8], [8, 8], [9, 9]
   ] as const);
@@ -930,7 +983,7 @@ function multiplicationFacts(rng: RNG) {
   const selected: Array<readonly [number, number]> = [];
   const used = new Set<string>();
   const add = (fact: readonly [number, number]) => {
-    const key = `${fact[0]}x${fact[1]}`;
+    const key = commutedAreSame ? `${Math.min(...fact)}x${Math.max(...fact)}` : `${fact[0]}x${fact[1]}`;
     if (used.has(key) || selected.length >= 15) return;
     used.add(key);
     selected.push(fact);
@@ -965,9 +1018,9 @@ function multiplicationQ(fact: readonly [number, number], i: number): GeneratedQ
   };
 }
 
-function generateMultiplicationSession(count: number, seed: number): GeneratedQuestion[] {
+function generateMultiplicationSession(count: number, seed: number, v: MathGeneratorVersion): GeneratedQuestion[] {
   const rng = seededRng(seed);
-  return multiplicationFacts(rng).slice(0, count).map((fact, index) => multiplicationQ(fact, index));
+  return multiplicationFacts(rng, isV6(v)).slice(0, count).map((fact, index) => multiplicationQ(fact, index));
 }
 
 function generateTextProblemSession(seed: number, v: MathGeneratorVersion): GeneratedQuestion[] {
@@ -999,7 +1052,7 @@ function generateTextProblemSession(seed: number, v: MathGeneratorVersion): Gene
 export function generateKiurMathSession(topic: string, category: string, difficulty: Difficulty, count: number, seed: number, generatorVersion: MathGeneratorVersion = MATH_GENERATOR_VERSION): GeneratedQuestion[] {
   const v = generatorVersion;
   if (isKiurLengthTopic(topic)) return generateLengthSession(category as Category, difficulty, count, seed, v);
-  if (topic === 'korrutamine') return generateMultiplicationSession(count, seed);
+  if (topic === 'korrutamine') return generateMultiplicationSession(count, seed, v);
   if (topic === 'tekstulesanded' || category === 'Tekstülesanded') return generateTextProblemSession(seed, v);
   const rng = seededRng(seed);
   const normalizedTopic = topic;
@@ -1025,7 +1078,7 @@ export function generateKiurMathSession(topic: string, category: string, difficu
     do {
       const index = i + tries * 17;
       q = normalizedTopic === 'jagamine-kahekohaline-uhekohaline'
-        ? (isV5(v) ? divisionQV5(types[i], difficulty, rng, index) : divisionQ(types[i], difficulty, rng, index, v))
+        ? (isV5(v) ? divisionQV5(types[i], difficulty, rng, index, v) : divisionQ(types[i], difficulty, rng, index, v))
         : isBigNumbers
           ? (isV5(v) ? bigNumberQV5(types[i], difficulty, rng, index, v) : bigNumberQ(types[i], difficulty, rng, index, v))
           : normalizedTopic === 'mustrid'
