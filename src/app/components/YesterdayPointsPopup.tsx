@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Celebration from '@/app/components/Celebration';
 import { usePeekMode } from '@/app/components/usePeekMode';
 import { formatStars } from '@/lib/formatStars';
+import { isRecapForYesterday } from '@/lib/homeDay';
 import { mayRecordSeenMarker } from '@/lib/peekMode';
 import type { Learner } from '@/lib/tasks';
 import type { YesterdayPointsSummary } from '@/lib/dailyPointsSummary';
@@ -26,6 +27,9 @@ export default function YesterdayPointsPopup({
   const storageKey = `harjutaja:points-recap:${learner}`;
 
   useEffect(() => {
+    // An offline launch can replay a document rendered on an earlier day; its
+    // recap is not about yesterday any more (audit 4.12 #16).
+    if (!isRecapForYesterday(summary.date)) return;
     try {
       if (window.localStorage.getItem(storageKey) === summary.date) return;
     } catch {

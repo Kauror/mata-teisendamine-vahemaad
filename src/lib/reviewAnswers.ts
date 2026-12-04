@@ -1,7 +1,7 @@
 import { isKirsiAttempt } from '@/lib/history';
 
 // Shared "what was the correct answer?" resolution for a saved question, so the
-// three review surfaces — the server-rendered detail page (/history/[id]), the
+// review surfaces — the server-rendered detail page (/history/[id]), the
 // offline-cached detail page (/history/offline) and the local result screen
 // (/tulemus) — all display the same correct answer for every exercise type.
 //
@@ -46,6 +46,8 @@ export type ReviewContext = {
   isKirsiReading: boolean;
   isEnglish: boolean;
   isKirsi: boolean;
+  // A Kordamine round: its saved questions carry their reading text.
+  isRemediation?: boolean;
 };
 
 export const NEUTRAL_REVIEW_CONTEXT: ReviewContext = {
@@ -60,6 +62,7 @@ export const NEUTRAL_REVIEW_CONTEXT: ReviewContext = {
 export function reviewContext(attempt: {
   learner?: string | null;
   subject?: string | null;
+  topic?: string | null;
   category?: string | null;
 }): ReviewContext {
   const subject = attempt.subject ?? null;
@@ -67,7 +70,8 @@ export function reviewContext(attempt: {
     isReading: subject === 'lugemine',
     isKirsiReading: attempt.learner === 'kirsi' && subject === 'lugemine',
     isEnglish: subject === 'inglise-keel',
-    isKirsi: isKirsiAttempt(attempt.category ?? '', attempt.learner)
+    isKirsi: isKirsiAttempt(attempt.category ?? '', attempt.learner),
+    isRemediation: subject === 'kordamine' || attempt.topic === 'kordamine' || attempt.category === 'Kordamine'
   };
 }
 
