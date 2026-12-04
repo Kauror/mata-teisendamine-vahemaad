@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import db, { getDatabase } from '@/lib/db';
 import { attemptRowShape } from '@/lib/server/attempts/attemptRowShape.testutil';
 import { getBalance } from '@/lib/tasks';
@@ -294,9 +294,19 @@ describe('textbook test', () => {
   });
 
   it('stores the passed-test attempt row exactly as pinned', () => {
-    const view = answerTest(kiur(), startTest(kiur(), COURSE_ID, WATER), 0);
-    submit(kiur(), view.sessionId, { actionId: aid(), revision: view.revision });
-    expect(attemptRowShape({ clientAttemptId: `textbook-test:${view.sessionId}` }, { randomQuestions: true })).toMatchSnapshot();
+    // A fixed clock, stepped from the answers to the submit, so the pinned
+    // timestamps are the same on every run.
+    const start = new Date(`${new Date().toISOString().slice(0, 10)}T10:00:00.000Z`).getTime();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(start);
+      const view = answerTest(kiur(), startTest(kiur(), COURSE_ID, WATER), 0);
+      vi.setSystemTime(start + 60_000);
+      submit(kiur(), view.sessionId, { actionId: aid(), revision: view.revision });
+      expect(attemptRowShape({ clientAttemptId: `textbook-test:${view.sessionId}` }, { randomQuestions: true })).toMatchSnapshot();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens the next published unit on the first pass only (B12 12)', () => {
