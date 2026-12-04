@@ -4,21 +4,12 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// Open modals, so the page scroll is locked once and released by the last.
-let openModals = 0;
-let savedOverflow = '';
-
-export function lockScroll() {
-  if (openModals === 0) {
-    savedOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-  }
-  openModals += 1;
-}
-
-export function unlockScroll() {
-  openModals = Math.max(0, openModals - 1);
-  if (openModals === 0) document.body.style.overflow = savedOverflow;
+// Whether a wheel or touch-move scroll gesture is stopped: everything outside
+// the dialog, so the page behind it does not scroll. The page's own styles are
+// left alone (overflow:hidden on <body> re-clipped what the page draws, such as
+// the badge tooltips behind the "Eile" recap).
+export function blocksPageScroll(dialog: { contains(node: Node | null): boolean } | null, target: EventTarget | null): boolean {
+  return !dialog || !dialog.contains(target as Node | null);
 }
 
 // Where Tab (or Shift+Tab) moves focus so it never leaves the dialog: the
@@ -56,7 +47,9 @@ export function Modal({ titleId, onClose, className, backdropClassName, decorati
 
   useEffect(() => {
     const dialog = ref.current;
-    lockScroll();
+    const stopPageScroll = (event: Event) => {
+      if (blocksPageScroll(dialog, event.target)) event.preventDefault();
+    };
     // A button with autoFocus already holds focus; otherwise take the first.
     if (dialog && !dialog.contains(document.activeElement)) dialog.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
 
@@ -74,9 +67,12 @@ export function Modal({ titleId, onClose, className, backdropClassName, decorati
       target?.focus();
     };
     document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('wheel', stopPageScroll, { passive: false });
+    document.addEventListener('touchmove', stopPageScroll, { passive: false });
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      unlockScroll();
+      document.removeEventListener('wheel', stopPageScroll);
+      document.removeEventListener('touchmove', stopPageScroll);
     };
   }, []);
 

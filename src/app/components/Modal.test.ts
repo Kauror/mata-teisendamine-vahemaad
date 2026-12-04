@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lockScroll, Modal, trappedFocusTarget, unlockScroll } from './Modal';
+import { blocksPageScroll, Modal, trappedFocusTarget } from './Modal';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,15 +29,12 @@ describe('Modal', () => {
     expect(trappedFocusTarget([], null, false)).toBeNull();
   });
 
-  it('locks the page scroll until the last open modal closes', () => {
-    const body = { style: { overflow: 'auto' } };
-    vi.stubGlobal('document', { body });
-    lockScroll();
-    lockScroll();
-    expect(body.style.overflow).toBe('hidden');
-    unlockScroll();
-    expect(body.style.overflow).toBe('hidden');
-    unlockScroll();
-    expect(body.style.overflow).toBe('auto');
+  it('stops page scrolling outside the dialog only, without touching the page styles', () => {
+    const inside = {} as Node;
+    const dialog = { contains: (node: Node | null) => node === inside };
+    expect(blocksPageScroll(dialog, inside as unknown as EventTarget)).toBe(false);
+    expect(blocksPageScroll(dialog, {} as EventTarget)).toBe(true);
+    expect(blocksPageScroll(dialog, null)).toBe(true);
+    expect(blocksPageScroll(null, inside as unknown as EventTarget)).toBe(true);
   });
 });
