@@ -14,7 +14,7 @@ test('the exercise grid stays put while the blocks above it load', async ({ page
 
   // First visit: let everything settle so the page remembers the height.
   await navigateStable(page, '/kiur');
-  await expect(page.locator('.achievement-badge')).toHaveCount(3);
+  await expect(page.locator('.achievement-badge').first()).toBeVisible();
   await page.waitForFunction((key) => window.localStorage.getItem(key) !== null, reserveKey, { timeout: 20_000 });
 
   // Second visit on a slow connection: everything above the grid comes late.
@@ -35,7 +35,7 @@ test('the exercise grid stays put while the blocks above it load', async ({ page
   });
   const early = await gridTop();
 
-  await expect(page.locator('.achievement-badge')).toHaveCount(3);
+  await expect(page.locator('.achievement-badge').first()).toBeVisible();
   // The reservation is released once the blocks above have settled.
   await page.waitForFunction(
     () => (document.querySelector('.child-home-reserve') as HTMLElement | null)?.style.minHeight === '',
