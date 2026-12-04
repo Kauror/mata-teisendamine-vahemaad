@@ -141,22 +141,50 @@ Kui `.env` on täidetud:
 APP_VERSION=$(npm run --silent version:print) docker compose up -d --build
 ```
 
-Rakendus on kättesaadav pöördproksü kaudu `APP_ORIGIN`-is (konteiner ise kuulab
-`127.0.0.1:3000`). Konteineri tervisekontroll (`healthcheck`) pärib
-`/api/offline/ping`, seega „healthy" tähendab ka edukalt verifitseeritud
-andmebaasi.
+Rakendus on kättesaadav Cloudflare'i tunneli kaudu `APP_ORIGIN`-is; konteiner
+kuulab porti 3000 ainult Dockeri võrgus `pikkuste-harjutaja-edge` ega avalda
+hostis ühtegi porti. Konteineri tervisekontroll (`healthcheck`) pärib
+`/api/healthz` (loeb SQLite'i, võtab kirjutuslukku ja kontrollib vaba ruumi) ning
+rakendus käivitub alles pärast andmebaasi verifitseerimist, seega „healthy"
+tähendab ka edukalt verifitseeritud andmebaasi.
 
 ## Unraid (Docker Compose)
 
-1. Loo Unraidis projektile kaust (näiteks `/mnt/user/appdata/pikkuste-harjutaja`).
-2. Kopeeri sinna kõik projektifailid ja loo `.env` (vt ülalt).
-3. Käivita samas kaustas:
+Tootmises töötab rakendus Unraidi hostil git-checkout'ist kaustas
+`/mnt/user/appdata/mata-teisendamine-vahemaad` (`docker-compose.yml` + `.env`,
+andmed kaustas `data/`). Rakendus ei avalda ühtegi porti: Cloudflare'i tunnel
+(`cloudflared`, profiil `tunnel`) jõuab selleni ainult Dockeri võrgu
+`pikkuste-harjutaja-edge` kaudu. Kogu juhend (topoloogia, väljalase, tagasipööre,
+taastamine) on failis [`docs/unraid-cloudflare.md`](docs/unraid-cloudflare.md);
+lühidalt:
+
+1. **Enne:** tee andmebaasist ainult lugev ülevaade (avaldatud õppetükid, laste
+   tähed, katsed, migratsioonide arv) ja pane numbrid kirja.
+2. **Ehita** ülevaadatud commit (töötav rakendus jääb puutumata):
    ```bash
-   APP_VERSION=$(npm run --silent version:print) docker compose up -d --build
+   git fetch -q origin && git checkout -q <sha>
+   APP_VERSION=$(date +%Y.%m.%d) APP_IMAGE_TAG=<sha> docker compose build app
    ```
-   (Kui kaustas ei ole git-checkout'i, anna kuupäev käsitsi:
-   `APP_VERSION=2026.07.26 docker compose up -d --build`.)
-4. Suuna pöördproksü HTTPS-liiklus konteineri porti 3000.
+   Hostis on jälgimata `docker-compose.override.yml` ja `backups/`: **ära kunagi
+   käivita `git clean`**.
+3. **Väljalase:** peata rakendus, paki `data/` varukoopiaks, kontrolli arhiivi ja
+   käivita uus image ilma tunnelit puudutamata (`--no-deps`):
+   ```bash
+   docker compose stop app
+   tar -C . -czf backups/data-pre-<sha>.tgz data && tar -tzf backups/data-pre-<sha>.tgz >/dev/null
+   APP_VERSION=$(date +%Y.%m.%d) APP_IMAGE_TAG=<sha> docker compose up -d --no-deps --force-recreate app
+   ```
+4. Oota, kuni `docker compose ps` näitab `(healthy)`; logis on
+   `Database startup verification passed`.
+5. **Pärast:** korda ülevaadet: tähed, katsed ja avaldamised peavad olema samad.
+   Kontrolli väljastpoolt: `/access` vastab 200, lapse API ilma seansita 401.
+6. Tagasipööramiseks jääb eelmise väljalaske image'i silt
+   (`docker inspect pikkuste-harjutaja --format '{{.Config.Image}}'`).
+
+Image'is ei ole npm-i. Skriptid käivituvad nii:
+`docker compose run --rm --no-deps app ./node_modules/.bin/tsx scripts/<nimi>.ts`.
+Juurfailisüsteem on kirjutuskaitstud ja konteiner taaskäivitub ise
+(`restart: unless-stopped`), ka pärast Unraidi taaskäivitust.
 
 ## Andmebaasi asukoht ja varundus
 

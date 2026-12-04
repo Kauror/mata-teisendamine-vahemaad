@@ -25,8 +25,9 @@ const FEED = {
   }
 };
 
+// A LAN push from Minu; 192.0.2.10 is a documentation address (RFC 5737), not the home server.
 function post(body: unknown, headers: Record<string, string> = {}) {
-  return POST(new NextRequest('http://192.168.1.133:3000/api/school-feed', {
+  return POST(new NextRequest('http://192.0.2.10:3000/api/school-feed', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}`, ...headers },
     body: JSON.stringify(body)
