@@ -48,16 +48,16 @@ export function ApprovalsPanel() {
     api.bus.after('taskApproval');
   });
 
-  const approveHeldReward = (attemptId: number) => api.guarded(async () => {
+  const resolveHeldReward = (attemptId: number, action: 'approve' | 'decline') => api.guarded(async () => {
     api.setError('');
     api.setNotice('');
-    const res = await api.request('/api/parent/held-rewards', jsonInit('POST', { attemptId, action: 'approve' }));
+    const res = await api.request('/api/parent/held-rewards', jsonInit('POST', { attemptId, action }));
     if (!res.ok) {
       api.setError(await failureMessage(res, 'Toimingut ei saanud teha.'));
       api.bus.after('heldReward');
       return;
     }
-    api.setNotice('Harjutuse tähed kinnitatud.');
+    api.setNotice(action === 'approve' ? 'Harjutuse tähed kinnitatud.' : 'Harjutuse eest tähti ei antud.');
     api.bus.after('heldReward');
   });
 
@@ -126,7 +126,8 @@ export function ApprovalsPanel() {
       ))}
 
       {/* An exercise was finished but its stars were held back (a clock jump,
-          a catalogue rule): the parent lets them through. */}
+          a catalogue rule, synced on a later day): the parent lets them
+          through or declines them, and either way the card goes. */}
       {held.map((item) => (
         <div key={`h-${item.id}`} className='pv-ask'>
           <div className='pv-ask-line'>
@@ -140,7 +141,8 @@ export function ApprovalsPanel() {
             </span>
           </div>
           <div className='pv-btns'>
-            <button type='button' className='pv-btn' data-k='ok' onClick={() => approveHeldReward(item.id)}>Kinnita tähed</button>
+            <button type='button' className='pv-btn' data-k='ok' onClick={() => resolveHeldReward(item.id, 'approve')}>Kinnita tähed</button>
+            <button type='button' className='pv-btn' data-k='no' onClick={() => resolveHeldReward(item.id, 'decline')}>Lükka tagasi</button>
           </div>
         </div>
       ))}

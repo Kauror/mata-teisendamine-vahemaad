@@ -193,11 +193,14 @@ export function approveHeldRewardAttempt(attemptId: number): AppliedProjection |
   } | undefined;
   if (!row) return null;
   if (row.rewardSettlementStatus === 'eligible') return null;
+  // A declined attempt was decided already (perhaps from another tab); it is not
+  // reopened by a late approve.
+  if (row.rewardSettlementStatus === 'declined') throw new Error(`Cannot approve attempt ${attemptId}: it was declined.`);
   if (!row.rewardPolicyVersion || !rewardPolicyByVersion(row.rewardPolicyVersion)) {
     throw new Error(`Cannot approve attempt ${attemptId}: reward policy is unavailable.`);
   }
   return db.transaction(() => {
-    stmt("UPDATE attempts SET rewardSettlementStatus = 'eligible' WHERE id = ? AND rewardSettlementStatus <> 'eligible'").run(attemptId);
+    stmt("UPDATE attempts SET rewardSettlementStatus = 'eligible' WHERE id = ? AND rewardSettlementStatus IN ('withheld', 'needs_review')").run(attemptId);
     // A held Kiur sprint was skipped by the qualification pass (held rows never
     // set or raise the record), so its sprintQualified is still NULL. Recompute
     // before projecting so it can earn stars, mirroring insertAttempt.
@@ -215,6 +218,23 @@ export function approveHeldRewardAttempt(attemptId: number): AppliedProjection |
     // qualification; rebuild every derived daily/monthly snapshot.
     if (isKiurSprint) rebuildDailyLeaderboard();
     return applied;
+  })();
+}
+
+// The parent decides a held attempt earns nothing: it leaves the review list
+// for good and stays in history without stars. 'declined' never enters the
+// projection (only 'eligible' does), so balances, caps, streaks and the
+// leaderboard are untouched. Only a held attempt can be declined; an already
+// eligible one has paid out and must be corrected with a manual adjustment.
+export function declineHeldRewardAttempt(attemptId: number): boolean {
+  return db.transaction(() => {
+    const changed = stmt(
+      "UPDATE attempts SET rewardSettlementStatus = 'declined' WHERE id = ? AND protocolVersion = 2 AND rewardSettlementStatus IN ('withheld', 'needs_review')"
+    ).run(attemptId).changes > 0;
+    // Devices that cached the attempt as held refresh it, so the child's history
+    // stops saying the stars wait for a parent (RTM3-H01).
+    if (changed) emitAttemptChange(attemptId, 'declined');
+    return changed;
   })();
 }
 

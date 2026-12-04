@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import ResultFilter from '@/app/components/ResultFilter';
 import { formatDateTime, formatElapsed } from '@/lib/validation';
-import { compactTopicLabel, dayWord, HELD_REWARD_MESSAGE, isHeldReward, isKirsiAttempt } from '@/lib/history';
+import { compactTopicLabel, dayWord, isKirsiAttempt, rewardStatusMessage } from '@/lib/history';
 import { KIUR_LENGTH_TOPIC_ID } from '@/lib/kiurMathTopics';
 import { formatStars } from '@/lib/formatStars';
 import { getStudyReward } from '@/lib/learningPoints';
@@ -169,8 +169,8 @@ export default async function HistoryDetail({ params }: { params: Promise<{ id: 
           <h1>Tulemus</h1>
         </div>
         <section className='result-summary-card'>
-          {isHeldReward(row.rewardSettlementStatus) && (
-            <p className='result-held-notice' role='status'>{HELD_REWARD_MESSAGE}</p>
+          {rewardStatusMessage(row.rewardSettlementStatus) && (
+            <p className='result-held-notice' role='status'>{rewardStatusMessage(row.rewardSettlementStatus)}</p>
           )}
           <div className='result-score-row'>
             <p className='result-score'>{row.score} / {row.questionCount} <span>õige</span></p>

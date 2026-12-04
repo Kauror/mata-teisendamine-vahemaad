@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { compactTopicLabel, dayLabel, entryWord, groupHistoryByMonth, HELD_REWARD_MESSAGE, isHeldReward, learnerLabel, subjectLabel } from '@/lib/history';
+import { compactTopicLabel, dayLabel, entryWord, groupHistoryByMonth, learnerLabel, rewardStatusMessage, subjectLabel } from '@/lib/history';
 import { formatStars } from '@/lib/formatStars';
 import { getMergedExerciseHistory } from '@/lib/offline/api';
 import { mergeLocalHistoryRows } from '@/lib/offline/historyMerge';
@@ -27,7 +27,7 @@ type ExerciseHistory = {
   localStatus?: 'pending' | 'syncing' | 'rejected' | 'needs_review';
   reasonCode?: string;
   clientAttemptId?: string;
-  rewardSettlementStatus?: 'eligible' | 'withheld' | 'needs_review' | null;
+  rewardSettlementStatus?: 'eligible' | 'withheld' | 'needs_review' | 'declined' | null;
   reviewReasonCode?: string | null;
 };
 
@@ -251,9 +251,9 @@ export default function HistoryPage() {
           ? `−${h.priceSnapshot} ⭐`
           : h.kind === 'exercise' && typeof h.earnedStars === 'number' ? `+${formatStars(h.earnedStars)} ⭐` : '';
       const isPending = isExercise && (h as ExerciseHistory).pending === true;
-      const isHeld = isExercise && isHeldReward((h as ExerciseHistory).rewardSettlementStatus);
+      const rewardNote = isExercise ? rewardStatusMessage((h as ExerciseHistory).rewardSettlementStatus) : null;
       const localStatus = isExercise ? (h as ExerciseHistory).localStatus : undefined;
-      const status = localStatus === 'rejected' ? 'Sünkroonimine lükati tagasi — vajab parandust või uuendust.' : localStatus === 'needs_review' ? 'Tulemus ootab vanema ülevaatust.' : isPending ? 'Ootab sünkroonimist' : isHeld ? HELD_REWARD_MESSAGE : h.kind === 'task' && h.source === 'manual_adjustment' && meta.reason ? `Põhjus: ${meta.reason}` : h.kind === 'task' && firstCompleter ? 'esimene tegija' : h.kind === 'store' ? 'pood' : '';
+      const status = localStatus === 'rejected' ? 'Sünkroonimine lükati tagasi — vajab parandust või uuendust.' : localStatus === 'needs_review' ? 'Tulemus ootab vanema ülevaatust.' : isPending ? 'Ootab sünkroonimist' : rewardNote ? rewardNote : h.kind === 'task' && h.source === 'manual_adjustment' && meta.reason ? `Põhjus: ${meta.reason}` : h.kind === 'task' && firstCompleter ? 'esimene tegija' : h.kind === 'store' ? 'pood' : '';
       const metaLine = [time, isExercise ? `${h.score}/${h.questionCount}` : '', h.kind === 'activity' ? h.detail : '', status].filter(Boolean).join(' · ');
       const body = (
         <>
