@@ -1,0 +1,83 @@
+import type { DiagramDefinition } from '@/lib/textbook/diagramRegistry';
+
+// The demo diagrams and unit 10's, spread first into DIAGRAMS in
+// diagramRegistry.ts. Their pictures are in the textbook's main bundle (not a
+// per-unit chunk), so the client registry of loaded diagrams
+// (app/components/textbook/diagrams/diagramData.ts) starts with these.
+export const BASE_DIAGRAMS: readonly DiagramDefinition[] = [
+  {
+    id: 'demo-plant-parts',
+    title: 'Taime osad',
+    description: 'Õistaim ülevalt alla: õis, leht, vars ja maa all juur.',
+    drawingNote: 'Upright flowering plant on a soil line. Top to bottom: flower (top), one or two leaves on the stem, the stem, roots below the soil line.',
+    demo: true,
+    regions: [
+      { id: 'flower', label: 'õis', marker: 'A', position: 'kõige ülemine osa' },
+      { id: 'leaf', label: 'leht', marker: 'B', position: 'osa varre küljel' },
+      { id: 'stem', label: 'vars', marker: 'C', position: 'pikk keskmine osa' },
+      { id: 'root', label: 'juur', marker: 'D', position: 'osa mullapinna all' }
+    ]
+  },
+  {
+    id: 'demo-water-cycle',
+    title: 'Vee ringkäik',
+    description: 'Päike soojendab merd, vesi aurustub, ülal tekib pilv ja pilvest sajab vihma tagasi maale ja merre.',
+    drawingNote: 'Sun top-left, sea bottom-left with wavy arrows rising (evaporation), a cloud top-right, rain falling from the cloud on the right. Arrows show the loop.',
+    demo: true,
+    regions: [
+      { id: 'sun', label: 'Päike', marker: 'A', position: 'ülemine vasak nurk' },
+      { id: 'sea', label: 'meri', marker: 'B', position: 'alumine vasak osa' },
+      { id: 'cloud', label: 'pilv', marker: 'C', position: 'ülemine parem osa' },
+      { id: 'rain', label: 'vihm', marker: 'D', position: 'parem keskmine osa' }
+    ]
+  },
+  // Loodusõpetus õpik, unit 10 "Maa kuju". Original teaching schematics, not
+  // copies of the textbook illustrations and not to scale.
+  {
+    id: 'u10-ancient-earth',
+    title: 'Kujutlused Maa kujust',
+    description: 'Lihtsustatud skeem, mitte mõõtkavas. Kolm kujutist üksteise all: ülemine on lame maaketas keset vett, keskmine on muistne lugu, kus kilpkonn kannab nelja elevanti ja nende peal kumerat maaketast, alumine on kerakujuline Maa ookeanide ja maismaaga.',
+    drawingNote: 'Three stacked panels (viewBox 360×480). Top: flat land disk in perspective surrounded by water. Middle: a stylised giant turtle in the sea carrying four elephants that hold a domed land disk (a myth). Bottom: a shaded blue globe with a little green land.',
+    demo: false,
+    regions: [
+      { id: 'flat-disk', label: 'lame Maa', marker: 'A', position: 'ülemine kujutis' },
+      { id: 'turtle', label: 'elevandid ja kilpkonn', marker: 'B', position: 'keskmine kujutis' },
+      { id: 'globe', label: 'kerakujuline Maa', marker: 'C', position: 'alumine kujutis' }
+    ]
+  },
+  {
+    id: 'u10-lunar-eclipse',
+    title: 'Kuuvarjutus',
+    description: 'Lihtsustatud skeem, mitte mõõtkavas: suurused ja kaugused ei ole õiged. Vasakul Päike, mille valgus liigub paremale. Keskel Maa ja selle taga paremale ulatuv vari. Paremal Kuu, mis on Maa varju sees.',
+    drawingNote: 'Left to right on one line (viewBox 380×245): Sun with rays (x≈55), Earth (x≈190), Moon (x≈320) inside the pale shadow cone that Earth casts away from the Sun. Sunlight arrows point right. The Moon casts no shadow on Earth.',
+    demo: false,
+    regions: [
+      { id: 'sun', label: 'Päike', marker: 'A', position: 'vasakpoolne ring' },
+      { id: 'earth', label: 'Maa', marker: 'B', position: 'keskmine ring' },
+      { id: 'moon', label: 'Kuu', marker: 'C', position: 'parempoolne ring' }
+    ]
+  },
+  {
+    id: 'u10-ship-horizon',
+    title: 'Laev silmapiiri taga',
+    description: 'Lihtsustatud skeem, mitte mõõtkavas. Vasakul kaldal seisab vaatleja ja vaatab üle kumera mere. Lähem laev on terve nähtav. Kaugema laeva kere on Maa kumeruse taga peidus, näha on ainult mast ja puri.',
+    drawingNote: 'Side view over a gently curved sea (viewBox 380×260). Observer on a small shore at the left, a fully visible nearer sailing ship in the middle, and a farther ship on the right whose hull is hidden behind the bulge of the sea while its mast and sail stay above it.',
+    demo: false,
+    regions: [
+      { id: 'observer', label: 'vaatleja', marker: 'A', position: 'vasakpoolne kujutis' },
+      { id: 'near-ship', label: 'lähem laev', marker: 'B', position: 'keskmine laev' },
+      { id: 'far-ship', label: 'kaugem laev', marker: 'C', position: 'parempoolne laev' }
+    ]
+  },
+  {
+    id: 'u10-observer-height',
+    title: 'Kõrgemalt näeb kaugemale',
+    description: 'Lihtsustatud skeem, mitte mõõtkavas. Sama kumera merepinna kohal on kaks vaatlejat: vasakul seisab inimene rannas, paremal seisab inimene kõrge torni tipus. Kummastki läheb vaatesiht silmapiirini; tornist vaadates on silmapiir kaugemal.',
+    drawingNote: 'One curved water surface (viewBox 360×270). Left: a person on the beach with a short sight line touching the curve nearby. Right: a person on top of a tall lighthouse-like tower with a longer sight line touching the curve farther away. Both horizons are marked.',
+    demo: false,
+    regions: [
+      { id: 'beach', label: 'rannalt', marker: 'A', position: 'vasakpoolne vaatluskoht' },
+      { id: 'tower', label: 'tornist', marker: 'B', position: 'parempoolne vaatluskoht' }
+    ]
+  }
+];

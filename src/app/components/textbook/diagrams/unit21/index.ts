@@ -9,6 +9,9 @@ import PlateStressDiagram from '@/app/components/textbook/diagrams/unit21/PlateS
 import TsunamiStagesDiagram from '@/app/components/textbook/diagrams/unit21/TsunamiStagesDiagram';
 import TsunamiWarningsDiagram from '@/app/components/textbook/diagrams/unit21/TsunamiWarningsDiagram';
 import WorldLocationsDiagram from '@/app/components/textbook/diagrams/unit21/WorldLocationsDiagram';
+import { registerUnitDiagrams } from '@/app/components/textbook/diagrams/diagramData';
+import { U21_DIAGRAM_LAYOUTS } from '@/app/components/textbook/diagrams/unit21/layouts';
+import { UNIT21_DIAGRAMS } from '@/lib/textbook/diagrams/unit21';
 
 // Unit 21 "Maavärinad": spread into DIAGRAM_COMPONENTS.
 export const U21_DIAGRAM_COMPONENTS: Record<string, ComponentType<DiagramProps>> = {
@@ -22,3 +25,6 @@ export const U21_DIAGRAM_COMPONENTS: Record<string, ComponentType<DiagramProps>>
   'u21-outdoors': OutdoorsDiagram,
   'u21-aftershock-safety': AftershockSafetyDiagram
 };
+
+// This unit's diagram data travels in this chunk (audit 4.12 #29).
+registerUnitDiagrams(UNIT21_DIAGRAMS, U21_DIAGRAM_LAYOUTS);

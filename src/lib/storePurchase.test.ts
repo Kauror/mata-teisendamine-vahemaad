@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import db from '@/lib/db';
-import { createStoreItem, giftPoints, purchaseStoreItem } from '@/lib/store';
+import { createStoreItem, getChildStore, getParentStoreDashboard, giftPoints, hideStoreItemToday, purchaseStoreItem } from '@/lib/store';
 import { heldFreezeCount, purchaseStreakFreeze } from '@/lib/streakFreeze';
 import { getBalance, manualPointAdjustment } from '@/lib/tasks';
 
@@ -42,6 +42,31 @@ describe('store purchase retry', () => {
     purchaseStoreItem('kiur', id, undefined, '018f47f6-9f2c-4b9a-8a2e-00000000c804');
     expect(() => purchaseStoreItem('kiur', other, undefined, '018f47f6-9f2c-4b9a-8a2e-00000000c804')).toThrow();
     expect(getBalance('kiur')).toBe(7);
+  });
+});
+
+// Audit 4.12 P3: the lists read the hidden items and the bought one-time
+// items in one query each instead of per item; the states must not change.
+describe('store lists', () => {
+  it('shows hidden and bought one-time items as before', () => {
+    const plain = item();
+    const once = Number(createStoreItem({ title: 'Kino', price: 2, visibility: 'both', stockType: 'one_time_global' }));
+    const onceOther = Number(createStoreItem({ title: 'Batuut', price: 2, visibility: 'both', stockType: 'one_time_global' }));
+    const hidden = item();
+    hideStoreItemToday(hidden);
+    purchaseStoreItem('kiur', once, undefined, '018f47f6-9f2c-4b9a-8a2e-00000000c805');
+
+    const child = getChildStore('kirsi');
+    const states = new Map(child.items.map((row) => [row.id, row.state]));
+    expect(states.get(once)).toBe('already_bought');
+    expect(states.has(hidden)).toBe(false);
+    expect(states.get(plain)).toBe('not_enough_stars');
+    expect(getChildStore('kiur').items.find((row) => row.id === onceOther)?.state).toBe('available');
+
+    const parent = new Map(getParentStoreDashboard().items.map((row) => [row.id, row]));
+    expect(parent.get(once)).toMatchObject({ boughtOnce: true, hiddenToday: false });
+    expect(parent.get(onceOther)).toMatchObject({ boughtOnce: false });
+    expect(parent.get(hidden)).toMatchObject({ hiddenToday: true });
   });
 });
 

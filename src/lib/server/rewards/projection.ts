@@ -266,6 +266,14 @@ export function listHeldRewardAttempts(): HeldRewardAttempt[] {
   `).all() as HeldRewardAttempt[];
 }
 
+// How many listHeldRewardAttempts() would return, without reading the rows.
+export function countHeldRewardAttempts(): number {
+  return (stmt(`
+    SELECT COUNT(*) AS count FROM attempts
+    WHERE protocolVersion = 2 AND rewardSettlementStatus IN ('withheld', 'needs_review')
+  `).get() as { count: number }).count;
+}
+
 export function getProjectedRewardV2(attemptId: number) {
   const attempt = stmt('SELECT learner FROM attempts WHERE id = ? AND protocolVersion = 2').get(attemptId) as { learner: Learner } | undefined;
   if (!attempt) return null;

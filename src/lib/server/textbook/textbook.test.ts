@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import db from '@/lib/db';
+import db, { getDatabase } from '@/lib/db';
 import { getBalance } from '@/lib/tasks';
 import { updateLearningPointSettings } from '@/lib/learningPoints';
 import { isChildWritePath } from '@/lib/peekMode';
@@ -665,5 +665,53 @@ describe('preview isolation (A5, A6)', () => {
     expect(isChildWritePath(`/api/textbook/courses/${COURSE_ID}/units/${WATER}/test`)).toBe(true);
     expect(isChildWritePath('/api/textbook/test/tt_x/submit')).toBe(true);
     expect(isChildWritePath('/api/parent/textbook/preview/test/tt_x/submit')).toBe(false);
+  });
+});
+
+// Audit 4.12 P3: an answer or a submit built the whole course state 2–3 times.
+// Counts loadCourseState runs by its manual-unlocks query.
+function courseStateBuilds(action: () => unknown) {
+  const connection = getDatabase();
+  const original = connection.prepare;
+  let builds = 0;
+  connection.prepare = ((sql: string) => {
+    if (sql.includes('FROM textbook_manual_unlocks WHERE learner = ? AND courseId = ? AND unlocked = 1')) builds++;
+    return original.call(connection, sql);
+  }) as typeof connection.prepare;
+  try {
+    action();
+  } finally {
+    connection.prepare = original;
+  }
+  return builds;
+}
+
+describe('course state per request (audit 4.12 P3)', () => {
+  it('builds it once per saved answer, twice per submit and once per practice answer that does not finish the run', () => {
+    readAll(kiur(), COURSE_ID, WATER);
+    const practice = startPractice(kiur(), COURSE_ID, WATER);
+    const frozen = currentPracticeQuestion(parsePracticeState(practiceRow(practice.sessionId).stateJson))!;
+    let practiceAnswer: ReturnType<typeof answerPractice> | undefined;
+    expect(courseStateBuilds(() => {
+      practiceAnswer = answerPractice(kiur(), practice.sessionId, { actionId: aid(), revision: practice.revision, questionId: frozen.question.id, response: wrongResponseFor(frozen.question.answer) });
+    })).toBe(1);
+    expect(practiceAnswer!.session).toEqual(getPracticeSession(kiur(), practice.sessionId));
+    finishPractice(kiur(), COURSE_ID, WATER);
+
+    const view = startTest(kiur(), COURSE_ID, WATER);
+    const first = testState(view.sessionId).snapshot.questions[0];
+    let saved: TestSessionView | undefined;
+    expect(courseStateBuilds(() => {
+      saved = saveAnswer(kiur(), view.sessionId, { actionId: aid(), revision: view.revision, questionId: first.question.id, response: correctResponseFor(first.question.answer) }).session;
+    })).toBe(1);
+    expect(saved).toEqual(getTestSession(kiur(), view.sessionId));
+
+    const answered = answerTest(kiur(), saved!, 0);
+    let submitted: ReturnType<typeof submit> | undefined;
+    expect(courseStateBuilds(() => {
+      submitted = submit(kiur(), answered.sessionId, { actionId: aid(), revision: answered.revision });
+    })).toBe(2);
+    expect(submitted!.session).toEqual(getTestSession(kiur(), answered.sessionId));
+    expect(submitted!.result.passed).toBe(true);
   });
 });
