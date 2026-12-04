@@ -1,3 +1,5 @@
+import db from '@/lib/db';
+import { ATTEMPT_HIDDEN_REASON } from '@/lib/shared/types';
 import { getBalance, nowIso, todayDateString, type Learner } from '@/lib/tasks';
 import { getActiveLearningStreak } from '@/lib/learningPoints';
 import { getMonthlyTrophies } from '@/lib/monthlyCompetition';
@@ -45,6 +47,10 @@ function dashboardFor(learner: Learner): ChildDashboardSnapshot {
   };
 }
 
+function attemptIsHidden(id: number) {
+  return Boolean(db.prepare('SELECT 1 FROM attempts WHERE id = ? AND deletedAt IS NOT NULL').get(id));
+}
+
 export function runSyncPushV2(request: OfflineSyncPushRequestV2): OfflineSyncPushResponseV2 {
   const serverTime = nowIso();
   const attemptResults: AttemptResult[] = [];
@@ -65,13 +71,18 @@ export function runSyncPushV2(request: OfflineSyncPushRequestV2): OfflineSyncPus
     const payload = validation.value;
     const result = insertAttempt({ ...payload, protocolVersion: 2, syncedAt: serverTime });
     const canonical = result.serverAttemptId ? canonicalAttemptById(result.serverAttemptId) : undefined;
+    // A retry of an attempt the parent has since hidden from history (its first
+    // reply was lost) has no canonical row to return. Say so, or the device
+    // keeps it "waiting to sync" for ever and re-syncs on every trigger.
+    const hidden = !canonical && result.serverAttemptId && (result.status === 'created' || result.status === 'duplicate') &&
+      attemptIsHidden(result.serverAttemptId);
     attemptResults.push({
       clientAttemptId: payload.clientAttemptId,
       status: result.status,
       serverAttemptId: result.serverAttemptId,
       canonicalAttempt: canonical,
       reward: result.reward,
-      reasonCode: result.reasonCode,
+      reasonCode: hidden ? ATTEMPT_HIDDEN_REASON : result.reasonCode,
       message: result.message
     });
   }

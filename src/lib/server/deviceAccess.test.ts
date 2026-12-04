@@ -118,12 +118,6 @@ const routes: Array<{ name: string; call: (learner: 'kiur' | 'kirsi', cookie: st
   { name: 'tasks/complete', call: (l, c) => complete(post('/api/tasks/complete', { learner: l, assignmentId: 987654 }, c)) },
   { name: 'remediation', call: (l, c) => remediationStart(post('/api/remediation', { learner: l }, c)) },
   { name: 'remediation/[id]', call: (l, c) => remediationSubmit(post('/api/remediation/1', { learner: l, answers: [] }, c), { params: Promise.resolve({ sessionId: '1' }) }) },
-  {
-    name: 'offline/sync push', call: (l, c) => sync(post('/api/offline/sync', {
-      protocolVersion: 2, phase: 'push', pushKind: 'actions', device, cursor: {},
-      pending: { taskActions: [{ clientActionId: uuid, deviceId: device.deviceId, learner: l, actionType: 'complete', taskDate: '2026-07-13', templateId: null, completedAt: null }] }
-    }, c))
-  },
   { name: 'english/sessions', fixedLearner: 'kiur', call: (_l, c) => englishStart(post('/api/english/sessions', { mode: 'study', unitId: 'u1' }, c)) },
   { name: 'english/sessions/[id]', fixedLearner: 'kiur', call: (_l, c) => englishAction(post(`/api/english/sessions/vs_${uuid}`, { actionId: 'a' }, c), { params: Promise.resolve({ id: `vs_${uuid}` }) }) },
   { name: 'english/unit-tests', fixedLearner: 'kiur', call: (_l, c) => unitTestStart(post('/api/english/unit-tests', { unitId: 'u1' }, c)) },
@@ -166,6 +160,44 @@ describe.each(routes)('$name', ({ call, fixedLearner }) => {
     const after = await call(learner, '');
     expect(after.status).toBe(403);
     expect(await message(after)).toContain('pole veel lapsega seotud');
+  });
+});
+
+// Offline sync refuses per record, not per batch: one record for the other
+// child must not stop the rest of the phone's outbox from syncing.
+describe('offline/sync push on a bound device', () => {
+  const action = (learner: 'kiur' | 'kirsi', clientActionId: string) => ({ clientActionId, deviceId: device.deviceId, learner, actionType: 'complete', taskDate: '2026-07-13', templateId: null, completedAt: null });
+  const own = '018f47f6-9f2c-7b9a-8a2e-1234567890a1';
+  const foreign = '018f47f6-9f2c-7b9a-8a2e-1234567890a2';
+  async function push(cookie: string) {
+    const response = await sync(post('/api/offline/sync', {
+      protocolVersion: 2, phase: 'push', pushKind: 'actions', device, cursor: {},
+      pending: { taskActions: [action('kiur', own), action('kirsi', foreign)], remediationActions: [] }
+    }, cookie));
+    const body = await response.json() as { taskActionResults: Array<{ clientActionId: string; status: string; reasonCode?: string; message?: string }> };
+    return { status: response.status, results: new Map(body.taskActionResults?.map((result) => [result.clientActionId, result])) };
+  }
+
+  it("refuses only the other child's records and settles the rest", async () => {
+    const { status, results } = await push(await cookieFor('kiur'));
+    expect(status).toBe(200);
+    expect(results.get(foreign)).toMatchObject({ status: 'rejected', reasonCode: 'device_other_child' });
+    expect(results.get(foreign)?.message).toContain('lapsega Kiur');
+    expect(results.get(own)?.reasonCode).not.toBe('device_other_child');
+  });
+
+  it('lets a parent device push for both children', async () => {
+    const { results } = await push(await cookieFor('both'));
+    for (const id of [own, foreign]) expect(['device_other_child', 'device_not_bound']).not.toContain(results.get(id)?.reasonCode);
+  });
+
+  it("refuses an unbound device's records only once binding is required", async () => {
+    expect((await push('')).results.get(own)?.reasonCode).not.toBe('device_not_bound');
+    setDeviceBindingRequired(true);
+    const { status, results } = await push('');
+    expect(status).toBe(200);
+    expect(results.get(own)).toMatchObject({ status: 'rejected', reasonCode: 'device_not_bound' });
+    expect(results.get(foreign)).toMatchObject({ status: 'rejected', reasonCode: 'device_not_bound' });
   });
 });
 

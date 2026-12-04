@@ -179,6 +179,37 @@ describe('legacy attempt preservation', () => {
   });
 });
 
+describe('a retried attempt the parent has hidden meanwhile', () => {
+  const attempt = (): LocalAttempt => ({
+    clientAttemptId: '018f47f6-9f2c-7b9a-8a2e-abcdefabcde0',
+    deviceId: '018f47f6-9f2c-7b9a-8a2e-123456789abc',
+    learner: 'kiur', subject: 'matemaatika', topic: 'pikkused', category: 'Teisendamine', difficulty: 'Lihtne',
+    exerciseId: 'kiur.math.mootuhikud-pikkused', catalogueVersion: 'v1',
+    startedAt: '2026-07-13T10:00:00.000Z', rawDeviceCompletedAt: '2026-07-13T10:01:00.000Z',
+    completedAt: '2026-07-13T10:01:00.000Z', clientTimeZone: 'Europe/Tallinn', clientUtcOffsetMinutes: 180,
+    questionCount: 1, score: 1, elapsedSeconds: 60, questions: [{ id: 'q1' }],
+    status: 'syncing', retryCount: 0, createdLocallyAt: '2026-07-13T10:01:00.000Z'
+  });
+
+  it('leaves the outbox instead of waiting to sync for ever', async () => {
+    await attemptRepo.put(attempt());
+    await applySyncEnvelope({
+      serverTime: '2026-07-13T10:05:00.000Z',
+      attemptResults: [{ clientAttemptId: attempt().clientAttemptId, status: 'duplicate', serverAttemptId: 7, reasonCode: 'attempt_hidden' }]
+    });
+    expect(await attemptRepo.get(attempt().clientAttemptId)).toBeUndefined();
+  });
+
+  it('still keeps the only copy when the canonical row is merely missing', async () => {
+    await attemptRepo.put(attempt());
+    await applySyncEnvelope({
+      serverTime: '2026-07-13T10:05:00.000Z',
+      attemptResults: [{ clientAttemptId: attempt().clientAttemptId, status: 'duplicate', serverAttemptId: 7 }]
+    });
+    expect(await attemptRepo.get(attempt().clientAttemptId)).toMatchObject({ status: 'pending', lastError: 'missing_canonical_ack' });
+  });
+});
+
 describe('data revision broadcast (OFF-09)', () => {
   const cursor = (lastServerAttemptId: number, syncedAt: string) => ({
     lastServerAttemptId, lastTombstoneId: 0, lastTaskChangeId: 0, lastRemediationChangeId: 0,

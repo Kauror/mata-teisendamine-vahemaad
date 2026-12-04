@@ -135,6 +135,10 @@ export type OfflineAttemptPayloadV2 = OfflineAttemptPayload & Required<Pick<
 
 export type AttemptSyncStatus = 'created' | 'duplicate' | 'rejected' | 'needs_review';
 
+// reasonCode on a created/duplicate push reply whose attempt the parent has
+// hidden from history meanwhile: the server holds it, there is no canonical row.
+export const ATTEMPT_HIDDEN_REASON = 'attempt_hidden';
+
 export type AttemptResult = {
   clientAttemptId: string;
   status: AttemptSyncStatus;

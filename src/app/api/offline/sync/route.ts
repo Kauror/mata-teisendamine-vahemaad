@@ -1,12 +1,59 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runSyncPullV2, runSyncPushV2 } from '@/lib/offline/server/syncService';
-import type { OfflineSyncPullRequestV2, OfflineSyncPushRequestV2 } from '@/lib/shared/types';
+import type { OfflineSyncPullRequestV2, OfflineSyncPushRequestV2, OfflineSyncPushResponseV2 } from '@/lib/shared/types';
 import { parseOfflineSyncRequest, PublicRequestError, readJsonBody } from '@/lib/server/http/requestValidation';
 import { runSyncRouteFaultInjector } from './faultInjection';
 import { PEEK_READ_ONLY_ACTION_MESSAGE, PEEK_READ_ONLY_CODE } from '@/lib/peekMode';
 import { isPeekingRequest } from '@/lib/server/peekRequest';
-import { assertDeviceMayActAs } from '@/lib/server/deviceAccess';
+import { deviceDecision } from '@/lib/server/deviceAccess';
 import type { ChildLearner } from '@/lib/auth/deviceBinding';
+
+type RefusedLearners = Map<ChildLearner, { code: string; message: string }>;
+type PushRecord = { learner?: unknown; clientAttemptId?: unknown; clientActionId?: unknown };
+
+const learnerOf = (record: unknown) => (record as PushRecord | null)?.learner;
+
+// A device bound to one child cannot push records for the other (B4). Only
+// those records are refused, each with its own 'rejected' result, and the rest
+// of the batch is settled as usual. Refusing the whole batch used to stop the
+// phone's sync for good: a single record for the other child (made offline on
+// a cached page of the other child) came back 403 on every push, and the
+// child was asked for the family PIN, which could never fix it.
+async function pushAllowedRecords(req: NextRequest, body: OfflineSyncPushRequestV2): Promise<OfflineSyncPushResponseV2> {
+  const refused: RefusedLearners = new Map();
+  for (const learner of pushLearners(body)) {
+    const decision = await deviceDecision(req, learner);
+    if (!decision.ok) refused.set(learner, { code: decision.code, message: decision.message });
+  }
+  if (refused.size === 0) return runSyncPushV2(body);
+
+  const pending = body.pending as unknown as Record<string, unknown[] | undefined>;
+  const allowed: Record<string, unknown[]> = {};
+  const denied: Record<string, unknown[]> = {};
+  for (const key of ['attempts', 'taskActions', 'remediationActions']) {
+    if (!Array.isArray(pending?.[key])) continue;
+    allowed[key] = pending[key]!.filter((record) => !refused.has(learnerOf(record) as ChildLearner));
+    denied[key] = pending[key]!.filter((record) => refused.has(learnerOf(record) as ChildLearner));
+  }
+  const response = runSyncPushV2({ ...body, pending: { ...body.pending, ...allowed } as OfflineSyncPushRequestV2['pending'] });
+  const reason = (record: unknown) => refused.get(learnerOf(record) as ChildLearner)!;
+  const idOf = (record: unknown, key: 'clientAttemptId' | 'clientActionId') => String((record as PushRecord | null)?.[key] ?? '');
+  return {
+    ...response,
+    attemptResults: [
+      ...response.attemptResults,
+      ...(denied.attempts ?? []).map((record) => ({ clientAttemptId: idOf(record, 'clientAttemptId'), status: 'rejected' as const, reasonCode: reason(record).code, message: reason(record).message }))
+    ],
+    taskActionResults: [
+      ...response.taskActionResults,
+      ...(denied.taskActions ?? []).map((record) => ({ clientActionId: idOf(record, 'clientActionId'), status: 'rejected' as const, reasonCode: reason(record).code, message: reason(record).message }))
+    ],
+    remediationActionResults: [
+      ...response.remediationActionResults,
+      ...(denied.remediationActions ?? []).map((record) => ({ clientActionId: idOf(record, 'clientActionId'), status: 'rejected' as const, reasonCode: reason(record).code, message: reason(record).message }))
+    ]
+  };
+}
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -43,13 +90,9 @@ export async function POST(req: NextRequest) {
       if (await isPeekingRequest(req)) {
         return NextResponse.json({ code: PEEK_READ_ONLY_CODE, message: PEEK_READ_ONLY_ACTION_MESSAGE }, { status: 403 });
       }
-      // A device bound to one child cannot push records for the other (B4).
-      // The whole batch is refused so the rows stay in the device outbox.
-      const deviceDenied = await assertDeviceMayActAs(req, pushLearners(body as OfflineSyncPushRequestV2));
-      if (deviceDenied) return deviceDenied;
     }
     const response = body.phase === 'push'
-      ? runSyncPushV2(body as OfflineSyncPushRequestV2)
+      ? await pushAllowedRecords(req, body as OfflineSyncPushRequestV2)
       : runSyncPullV2(body as OfflineSyncPullRequestV2);
     return NextResponse.json(response, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

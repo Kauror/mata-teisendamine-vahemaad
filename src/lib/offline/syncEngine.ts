@@ -1,3 +1,4 @@
+import { PEEK_READ_ONLY_CODE } from '@/lib/peekMode';
 import { csrfHeaders } from '@/lib/auth/client';
 import { pingServer } from '@/lib/offline/connection';
 import { getCursor, getDeviceId, getServerOffsetMs, type SyncCursor } from '@/lib/offline/meta';
@@ -62,6 +63,21 @@ class SyncHttpError extends Error {
     super(`sync-http-${status}`);
     this.name = 'SyncHttpError';
   }
+}
+
+// A parent signed in on the child's phone (peek mode) may read but never push
+// (C3b). That is not a broken session: the rows stay queued for the child's
+// next sync, the pull still runs, and the child is not asked for the PIN.
+class SkipRemainingPushes extends Error {
+  constructor() {
+    super(PEEK_READ_ONLY_CODE);
+    this.name = 'SkipRemainingPushes';
+  }
+}
+
+function isPeekRefusal(error: unknown) {
+  return error instanceof SyncHttpError && error.status === 403 &&
+    (error.body as { code?: unknown } | null)?.code === PEEK_READ_ONLY_CODE;
 }
 
 class StopSyncCycle extends Error {
@@ -312,6 +328,10 @@ async function reviewBatch<Row, Result>(outbox: OutboxPush<Row, Result>, rows: R
 }
 
 async function handlePushError<Row, Result>(outbox: OutboxPush<Row, Result>, error: unknown, batch: Row[], cycle: SyncCycle): Promise<void> {
+  if (isPeekRefusal(error)) {
+    await returnBatch(outbox, batch, PEEK_READ_ONLY_CODE);
+    throw new SkipRemainingPushes();
+  }
   const disposition = errorDisposition(error);
   const message = error instanceof Error ? error.message : String(error);
   if (disposition === 'record_validation' || disposition === 'terminal') {
@@ -472,12 +492,16 @@ async function runSyncCycle(reason: string, lockSignal: AbortSignal): Promise<Sy
     } else {
       const modernAttempts = dueAttempts.filter((row) => toV2Payload(row) !== null);
       const legacyAttempts = dueAttempts.filter((row) => toV2Payload(row) === null);
-      for (const batch of chunkRecords(modernAttempts, CLIENT_ATTEMPT_BATCH_SIZE)) {
-        await pushBatch(attemptOutbox, batch, device, cycle, aggregateAttempts);
-      }
-      // Task actions are pushed only after every attempt batch.
-      for (const batch of chunkRecords(dueActions, CLIENT_ACTION_BATCH_SIZE)) {
-        await pushBatch(taskActionOutbox, batch, device, cycle, aggregateActions);
+      try {
+        for (const batch of chunkRecords(modernAttempts, CLIENT_ATTEMPT_BATCH_SIZE)) {
+          await pushBatch(attemptOutbox, batch, device, cycle, aggregateAttempts);
+        }
+        // Task actions are pushed only after every attempt batch.
+        for (const batch of chunkRecords(dueActions, CLIENT_ACTION_BATCH_SIZE)) {
+          await pushBatch(taskActionOutbox, batch, device, cycle, aggregateActions);
+        }
+      } catch (error) {
+        if (!(error instanceof SkipRemainingPushes)) throw error;
       }
       // Preserve pre-v2 outbox rows in IndexedDB for explicit manual review.
       // They cannot be safely upgraded because their immutable runner contract
