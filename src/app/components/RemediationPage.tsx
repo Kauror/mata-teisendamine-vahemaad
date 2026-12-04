@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { AnswerReviewCard, ClockFace, CountingObjects } from '@/app/components/AnswerReview';
 import Celebration from '@/app/components/Celebration';
-import { useRevealStopConfirm } from '@/app/components/useRevealStopConfirm';
+import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 import { NamedShapeVisual } from '@/app/components/visuals/CircleVisual';
 import { SCIENCE_EYEBROW, ScienceDataPanel } from '@/app/components/science/ScienceTaskPresentation';
 import { formatStars } from '@/lib/formatStars';
@@ -160,7 +160,6 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [saveError, setSaveError] = useState('');
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const stopConfirmRef = useRevealStopConfirm(showStopConfirm);
   const startedAtRef = useRef(Date.now());
   // The finished run, frozen at the first save. A retry re-sends exactly this:
   // the server returns the stored result for a session it already completed,
@@ -424,13 +423,7 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
           {/* One way to finish (the button above saves the round); leaving
               early is a different action with its own name and a confirm. */}
           {showStopConfirm ? (
-            <div ref={stopConfirmRef} className='stop-confirm-panel' role='alertdialog' aria-labelledby='remediation-stop-title'>
-              <p id='remediation-stop-title'>Kas katkestad kordamise? Selle korra vastuseid ei salvestata.</p>
-              <div className='stop-confirm-actions'>
-                <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka kordamist</button>
-                <Link className='stop-confirm-button' href={backHref}>Jah, katkesta</Link>
-              </div>
-            </div>
+            <StopConfirmPanel titleId='remediation-stop-title' question='Kas katkestad kordamise? Selle korra vastuseid ei salvestata.' continueLabel='Jätka kordamist' confirmLabel='Jah, katkesta' href={backHref} onContinue={() => setShowStopConfirm(false)} reveal />
           ) : (
             <button type='button' className='stop-button' disabled={isSubmitting} onClick={() => setShowStopConfirm(true)}>Katkesta</button>
           )}

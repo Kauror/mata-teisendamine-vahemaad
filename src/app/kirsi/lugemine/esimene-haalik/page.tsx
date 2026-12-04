@@ -22,6 +22,7 @@ import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '
 import { useExerciseActive } from '@/lib/offline/useExerciseActive';
 import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
+import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 
 const QUESTION_COUNT = 10;
 
@@ -359,13 +360,7 @@ export default function KirsiFirstSoundPage() {
         </section>
         <footer className='test-actions-panel'>
           {showStopConfirm ? (
-            <div className='stop-confirm-panel' role='alertdialog' aria-labelledby='first-sound-stop-title'>
-              <p id='first-sound-stop-title'>Kas soovid harjutuse lõpetada?</p>
-              <div className='stop-confirm-actions'>
-                <button type='button' className='stop-cancel-button' onClick={() => setShowStopConfirm(false)}>Jätka harjutust</button>
-                <Link className='stop-confirm-button' href='/kirsi'>Jah, lõpeta</Link>
-              </div>
-            </div>
+            <StopConfirmPanel titleId='first-sound-stop-title' question='Kas soovid harjutuse lõpetada?' continueLabel='Jätka harjutust' confirmLabel='Jah, lõpeta' href='/kirsi' onContinue={() => setShowStopConfirm(false)} />
           ) : (
             <button type='button' className='stop-button' onClick={() => setShowStopConfirm(true)}>Lõpeta harjutus</button>
           )}
