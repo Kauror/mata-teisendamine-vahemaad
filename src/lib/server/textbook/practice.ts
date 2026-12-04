@@ -165,7 +165,7 @@ export function answerPractice(context: TextbookContext, sessionId: string, inpu
     }
     if (row.status !== 'active') throw new TextbookApiError('stale', 'See harjutuskord on juba lõpetatud.', { session: viewWithGates(context, row) });
     if (row.revision !== input.revision) throw new TextbookApiError('stale', 'Harjutus jätkus teises aknas.', { session: viewWithGates(context, row) });
-    resolveUnitState(context, row.courseId, row.unitId);
+    const { state: unitState } = resolveUnitState(context, row.courseId, row.unitId);
 
     const state = parsePracticeState(row.stateJson);
     const current = currentPracticeQuestion(state);
@@ -207,6 +207,9 @@ export function answerPractice(context: TextbookContext, sessionId: string, inpu
       WHERE id = ? AND revision = ?
     `).run(JSON.stringify(result.state), JSON.stringify(view), input.actionId, completed ? 'completed' : 'active', completed ? now : null, now, row.id, row.revision);
     if (update.changes !== 1) throw new TextbookApiError('stale', 'Harjutus jätkus teises aknas.', { session: viewWithGates(context, loadRow(context, sessionId)) });
-    return { session: viewWithGates(context, loadRow(context, sessionId)), feedback: view };
+    // Only finishing the run can change the unit's gates (it may open the
+    // test); any other answer reuses the state checked above (audit 4.12 P3).
+    const after = loadRow(context, sessionId);
+    return { session: completed ? viewWithGates(context, after) : buildView(context, after, unitState.gates.testUnlocked), feedback: view };
   }).immediate();
 }

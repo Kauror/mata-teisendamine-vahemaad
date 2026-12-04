@@ -78,8 +78,11 @@ export function setPlayerLevel(player: KaardimangPlayer, level: unknown): Record
 
 /* ------------------------------------------------------------ standings */
 
-function learnedTotal(player: KaardimangPlayer): number {
-  return (db.prepare('SELECT COUNT(*) AS count FROM kaardimang_target_stats WHERE learner = ? AND learnedAt IS NOT NULL').get(player) as { count: number }).count;
+// Every player's learned places in one query, not one per player (audit 4.12 P3:
+// the parent's competition list builds standings for each competition).
+function learnedTotals(): Map<string, number> {
+  const rows = db.prepare('SELECT learner, COUNT(*) AS count FROM kaardimang_target_stats WHERE learnedAt IS NOT NULL GROUP BY learner').all() as Array<{ learner: string; count: number }>;
+  return new Map(rows.map((row) => [row.learner, row.count]));
 }
 
 export function standingsFor(competitionId: number): StandingRow[] {
@@ -87,9 +90,10 @@ export function standingsFor(competitionId: number): StandingRow[] {
     SELECT player, SUM(points + speedBonus) AS points, SUM(newlyLearned) AS newlyLearned
     FROM kaardimang_points WHERE competitionId = ? GROUP BY player
   `).all(competitionId) as Array<{ player: KaardimangPlayer; points: number; newlyLearned: number }>;
+  const learned = learnedTotals();
   return rankStandings(PLAYERS.map((player) => {
     const row = sums.find((item) => item.player === player);
-    return { player, points: row?.points ?? 0, newlyLearned: row?.newlyLearned ?? 0, learnedTotal: learnedTotal(player) };
+    return { player, points: row?.points ?? 0, newlyLearned: row?.newlyLearned ?? 0, learnedTotal: learned.get(player) ?? 0 };
   }));
 }
 

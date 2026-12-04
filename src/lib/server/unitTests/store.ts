@@ -164,6 +164,8 @@ export function listVariants(): ParentVariantSummary[] {
   const units = new Map(listUnits().map((unit) => [unit.unitNumber, unit]));
   const counts = new Map((db.prepare('SELECT unitNumber, variant, COUNT(*) AS count FROM english_unit_test_attempts GROUP BY unitNumber, variant').all() as Array<{ unitNumber: number; variant: string; count: number }>)
     .map((row) => [`${row.unitNumber}${row.variant}`, row.count]));
+  // One query for the parent's unlocks, not one per variant (audit 4.12 P3).
+  const unlocked = new Set((db.prepare('SELECT unitId FROM english_unit_test_unlocks WHERE learner = ?').all(VOCAB_LEARNER) as Array<{ unitId: string }>).map((row) => row.unitId));
   const rows = db.prepare('SELECT * FROM english_unit_test_variants ORDER BY unitNumber, variant').all() as VariantRow[];
   return rows.map((row) => {
     const content = contentOf(row);
@@ -180,7 +182,7 @@ export function listVariants(): ParentVariantSummary[] {
       importedAt: row.importedAt,
       vocabUnitLabel: unit ? vocabUnitLabel(unit) : null,
       attempts: counts.get(`${row.unitNumber}${row.variant}`) ?? 0,
-      unlocked: unit ? isUnlockedByParent(VOCAB_LEARNER, unit.id) : false
+      unlocked: unit ? unlocked.has(unit.id) : false
     };
   });
 }

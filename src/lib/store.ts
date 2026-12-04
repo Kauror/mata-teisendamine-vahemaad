@@ -149,11 +149,27 @@ function oneTimeBought(itemId: number) {
   return Boolean(db.prepare('SELECT id FROM store_purchases WHERE storeItemId = ? LIMIT 1').get(itemId));
 }
 
+// What a whole list needs per item, read in two queries instead of one or two
+// per item (audit 4.12 P3): the items hidden on `date` and the one-time items
+// that have been bought.
+type StoreListContext = { hidden: Set<number>; boughtOnce: Set<number> };
+
+function storeListContext(date: string): StoreListContext {
+  const hidden = db.prepare('SELECT storeItemId FROM store_item_hidden_dates WHERE date = ?').all(date) as Array<{ storeItemId: number }>;
+  const bought = db.prepare(`
+    SELECT DISTINCT p.storeItemId FROM store_items i JOIN store_purchases p ON p.storeItemId = i.id
+    WHERE i.stockType = 'one_time_global'
+  `).all() as Array<{ storeItemId: number }>;
+  return { hidden: new Set(hidden.map((row) => row.storeItemId)), boughtOnce: new Set(bought.map((row) => row.storeItemId)) };
+}
+
 function itemVisibleToLearner(item: StoreItemRow, learner: Learner) {
   return item.visibility === 'both' || item.visibility === learner;
 }
 
-function itemState(item: StoreItemRow, learner: Learner, balance: number, date: string): StoreChildItem {
+function itemState(item: StoreItemRow, learner: Learner, balance: number, date: string, list?: StoreListContext): StoreChildItem {
+  const hidden = list ? list.hidden.has(item.id) : isHiddenToday(item.id, date);
+  const bought = () => (list ? list.boughtOnce.has(item.id) : oneTimeBought(item.id));
   const todayWeekday = weekdayForDate(date);
   const weekdays = parseWeekdays(item.availableWeekdaysJson);
   const missingStars = Math.max(0, item.price - balance);
@@ -161,7 +177,7 @@ function itemState(item: StoreItemRow, learner: Learner, balance: number, date: 
   let state: StoreItemState = 'available';
   let stateLabel = 'Osta';
 
-  if (!itemVisibleToLearner(item, learner) || !item.isActive || item.deletedAt || isHiddenToday(item.id, date)) {
+  if (!itemVisibleToLearner(item, learner) || !item.isActive || item.deletedAt || hidden) {
     state = 'expired';
     stateLabel = 'Pole saadaval';
   } else if (item.availableFrom && item.availableFrom > date) {
@@ -182,7 +198,7 @@ function itemState(item: StoreItemRow, learner: Learner, balance: number, date: 
       state = 'daily_limit_reached';
       stateLabel = 'Täna otsas · Uueneb homme';
     }
-  } else if (item.stockType === 'one_time_global' && oneTimeBought(item.id)) {
+  } else if (item.stockType === 'one_time_global' && bought()) {
     state = 'already_bought';
     stateLabel = 'Ostetud';
   }
@@ -195,14 +211,15 @@ function itemState(item: StoreItemRow, learner: Learner, balance: number, date: 
   return { ...item, state, stateLabel, canBuy: state === 'available', missingStars, dailyRemaining };
 }
 
-function activeChildItems(learner: Learner, date: string) {
+function activeChildItems(learner: Learner, list: StoreListContext) {
   const rows = db.prepare('SELECT * FROM store_items WHERE deletedAt IS NULL AND isActive = 1 ORDER BY createdAt DESC').all() as StoreItemRow[];
-  return rows.filter((item) => itemVisibleToLearner(item, learner) && !isHiddenToday(item.id, date));
+  return rows.filter((item) => itemVisibleToLearner(item, learner) && !list.hidden.has(item.id));
 }
 
 export function getChildStore(learner: Learner, date = todayDateString()) {
   const balance = getBalance(learner);
-  const items = activeChildItems(learner, date).map((item) => itemState(item, learner, balance, date));
+  const list = storeListContext(date);
+  const items = activeChildItems(learner, list).map((item) => itemState(item, learner, balance, date, list));
   const purchases = db.prepare('SELECT * FROM store_purchases WHERE learner = ? ORDER BY purchasedAt DESC LIMIT 10').all(learner) as StorePurchase[];
   // The freeze is a built-in item rather than a parent-authored row: it carries
   // behaviour, so it must not be renameable or deletable from the parent area.
@@ -364,13 +381,12 @@ export function giftPoints(from: Learner, to: Learner, amount: number) {
 
 export function getParentStoreDashboard(date = todayDateString()) {
   const items = db.prepare('SELECT * FROM store_items WHERE deletedAt IS NULL ORDER BY createdAt DESC').all() as StoreItemRow[];
-  const hiddenToday = db.prepare('SELECT storeItemId FROM store_item_hidden_dates WHERE date = ?').all(date) as Array<{ storeItemId: number }>;
-  const hiddenIds = new Set(hiddenToday.map((row) => row.storeItemId));
+  const list = storeListContext(date);
   const enriched = items.map((item) => ({
     ...item,
-    hiddenToday: hiddenIds.has(item.id),
+    hiddenToday: list.hidden.has(item.id),
     dailyRemaining: item.stockType === 'daily_stock' ? Math.max(0, (item.dailyStockLimit ?? 0) - getDailyUsed(item.id, date)) : null,
-    boughtOnce: item.stockType === 'one_time_global' ? oneTimeBought(item.id) : false
+    boughtOnce: item.stockType === 'one_time_global' ? list.boughtOnce.has(item.id) : false
   }));
   const purchases = db.prepare('SELECT * FROM store_purchases ORDER BY purchasedAt DESC LIMIT 100').all() as StorePurchase[];
   return { date, balances: getBalances(), items: enriched, purchases };
