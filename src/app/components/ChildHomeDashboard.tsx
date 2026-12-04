@@ -12,6 +12,7 @@ import { KAARDIMANG_CHILD_ENABLED, KAARDIMANG_PAGES } from '@/lib/kaardimang/api
 import { ChildExerciseCard } from '@/lib/childExerciseCards';
 import { CHILD_PAGE_DATA_PRELOAD, childPageDataPreloads } from '@/lib/childPageData';
 import { getYesterdayPointsSummary } from '@/lib/dailyPointsSummary';
+import { todayDateString } from '@/lib/appDate';
 import { Learner } from '@/lib/tasks';
 
 type ChildProfile = {
@@ -60,6 +61,7 @@ export default function ChildHomeDashboard({
 
         <ChildExerciseGrid
           learner={child.learner}
+          renderedDate={todayDateString()}
           initialExercises={exercises}
           remediationHref={remediationHref}
           remediationCount={remediationCount}

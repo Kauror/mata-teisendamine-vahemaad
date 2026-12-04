@@ -128,20 +128,30 @@ export function redirectForBoundDevice(pathname: string, binding: DeviceBinding 
 
 export const DEVICE_OTHER_CHILD_CODE = 'device_other_child';
 export const DEVICE_NOT_BOUND_CODE = 'device_not_bound';
+export const DEVICE_REMOVED_CODE = 'device_removed';
 
 export function otherChildMessage(binding: ChildLearner) {
   return `See seade on seotud lapsega ${CHILD_NAMES[binding]}. Teise lapse eest siin midagi muuta ei saa.`;
 }
 
 export const DEVICE_NOT_BOUND_MESSAGE = 'See seade pole veel lapsega seotud. Palu vanemal see Vanema lehel siduda.';
+export const DEVICE_REMOVED_MESSAGE = 'Vanem eemaldas selle seadme. Palu vanemal see Vanema lehel uuesti siduda.';
+
+// A bound device the parent took off the list (src/lib/server/deviceRegistry.ts).
+export const DEVICE_REMOVED = 'removed';
+export type DeviceAccessBinding = DeviceBinding | typeof DEVICE_REMOVED | null;
 
 // The decision itself, without I/O: may a device with this binding act for
 // this learner? `required` is the parent's "nõua sidumist" switch.
+// A removed device acts for nobody until the parent binds it again, whatever
+// the switch says (audit 4.12 #22): removing a phone used to leave it unbound,
+// and unbound may act for both children, so removal widened its rights.
 export function deviceMayActAs(
-  binding: DeviceBinding | null,
+  binding: DeviceAccessBinding,
   learner: ChildLearner,
   required: boolean
 ): { ok: true } | { ok: false; code: string; message: string } {
+  if (binding === DEVICE_REMOVED) return { ok: false, code: DEVICE_REMOVED_CODE, message: DEVICE_REMOVED_MESSAGE };
   if (binding === 'both') return { ok: true };
   if (binding === null) {
     return required ? { ok: false, code: DEVICE_NOT_BOUND_CODE, message: DEVICE_NOT_BOUND_MESSAGE } : { ok: true };

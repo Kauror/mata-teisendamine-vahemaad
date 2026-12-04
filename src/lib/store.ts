@@ -341,18 +341,35 @@ const ABLATIVE: Record<Learner, string> = { kiur: 'Kiurilt', kirsi: 'Kirsilt' };
 // Transfers stars from one child to the other: the giver loses them, the
 // receiver gains them. Both sides get a matching point_gift ledger entry so the
 // move is visible in each child's history.
-export function giftPoints(from: Learner, to: Learner, amount: number) {
+//
+// `clientGiftId` works like a purchase's clientPurchaseId (audit 4.12 #14): the
+// device sends the same id again when the child re-taps after a lost response,
+// and the gift that already went through is reported instead of a second
+// transfer. It is kept in the sent entry's metadata, so no migration is needed;
+// gifts are rare, so the lookup by JSON field is cheap.
+export function giftPoints(from: Learner, to: Learner, amount: number, clientGiftId: string | null = null) {
   if (from === to) throw new Error('Ei saa iseendale kinkida.');
   if (!Number.isInteger(amount) || amount < 1) throw new Error('Kingitus peab olema vähemalt 1 täht.');
   if (amount > 9999) throw new Error('Kingitus võib olla kuni 9999 tähte.');
 
   const transfer = db.transaction(() => {
+    if (clientGiftId) {
+      const earlier = db.prepare(`
+        SELECT learner, amount, metadataJson FROM point_ledger
+        WHERE source = 'point_gift' AND json_extract(metadataJson, '$.clientGiftId') = ? AND json_extract(metadataJson, '$.direction') = 'sent'
+      `).get(clientGiftId) as { learner: string; amount: number; metadataJson: string } | undefined;
+      if (earlier) {
+        const sentTo = (JSON.parse(earlier.metadataJson) as { to?: string }).to;
+        if (earlier.learner !== from || sentTo !== to || earlier.amount !== -amount) throw new Error('Seda kingitust ei saa korrata.');
+        return { balance: getBalance(from) };
+      }
+    }
     if (getBalance(from) < amount) throw new Error('Tähti ei ole piisavalt.');
     const createdAt = nowIso();
     const sent = db.prepare(`
       INSERT INTO point_ledger (learner, amount, source, description, createdAt, metadataJson)
       VALUES (?, ?, 'point_gift', ?, ?, ?)
-    `).run(from, -amount, `Kinkisid ${ALLATIVE[to]}`, createdAt, JSON.stringify({ direction: 'sent', from, to }));
+    `).run(from, -amount, `Kinkisid ${ALLATIVE[to]}`, createdAt, JSON.stringify(clientGiftId ? { direction: 'sent', from, to, clientGiftId } : { direction: 'sent', from, to }));
     db.prepare(`
       INSERT INTO point_ledger (learner, amount, source, description, createdAt, metadataJson)
       VALUES (?, ?, 'point_gift', ?, ?, ?)

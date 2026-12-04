@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 import db from '@/lib/db';
 import { GET as learningActivity } from '@/app/api/learning-activity/route';
 import { GET as homeSummary } from '@/app/api/home-summary/route';
@@ -131,7 +132,7 @@ describe('/api/learning-activity', () => {
   });
 
   it('gives the home summary each child\'s newest activity for "Viimati"', async () => {
-    const summary = await (await homeSummary()).json() as { children: Record<'kiur' | 'kirsi', { latestActivity: LearningActivity | null }> };
+    const summary = await (await homeSummary(new NextRequest('https://example.test/api/home-summary'))).json() as { children: Record<'kiur' | 'kirsi', { latestActivity: LearningActivity | null }> };
     expect(summary.children.kiur.latestActivity).toMatchObject({ title: `${UNIT.title} · test` });
     expect(summary.children.kirsi.latestActivity).toMatchObject({ title: 'Food · sõnavara õppimine' });
   });

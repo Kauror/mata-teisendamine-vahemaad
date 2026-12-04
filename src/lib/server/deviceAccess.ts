@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import db from '@/lib/db';
 import {
   DEVICE_BINDING_COOKIE,
+  DEVICE_REMOVED,
   deviceMayActAs,
   verifyDeviceBindingToken,
   type ChildLearner,
+  type DeviceAccessBinding,
   type DeviceBinding
 } from '@/lib/auth/deviceBinding';
 import { deviceStillListed } from '@/lib/server/deviceRegistry';
@@ -32,21 +34,29 @@ export async function readDeviceToken(req: NextRequest) {
   return verifyDeviceBindingToken(req.cookies.get(DEVICE_BINDING_COOKIE)?.value);
 }
 
-// The device's binding, or null when it has none or the parent removed it from
-// the list of bound devices (src/lib/server/deviceRegistry.ts). A binding made
-// before the list existed carries no device id and still counts.
-export async function readDeviceBinding(req: NextRequest): Promise<DeviceBinding | null> {
+// What the device may act as: its binding; DEVICE_REMOVED when it carries a
+// binding the parent has since removed from the list of bound devices
+// (src/lib/server/deviceRegistry.ts); null when it was never bound. A binding
+// made before the list existed carries no device id and still counts.
+export async function readDeviceAccessBinding(req: NextRequest): Promise<DeviceAccessBinding> {
   const token = await readDeviceToken(req);
   if (!token) return null;
-  if (token.deviceId && !deviceStillListed(token.deviceId)) return null;
+  if (token.deviceId && !deviceStillListed(token.deviceId)) return DEVICE_REMOVED;
   return token.binding;
+}
+
+// The device's current binding for the parent's panel: null when it has none
+// or it was removed.
+export async function readDeviceBinding(req: NextRequest): Promise<DeviceBinding | null> {
+  const binding = await readDeviceAccessBinding(req);
+  return binding === DEVICE_REMOVED ? null : binding;
 }
 
 // The decision for every learner listed, for handlers with their own error type.
 export async function deviceDecision(req: NextRequest, learners: ChildLearner | readonly ChildLearner[]) {
   const list = typeof learners === 'string' ? [learners] : learners;
   if (list.length === 0) return { ok: true } as const;
-  const binding = await readDeviceBinding(req);
+  const binding = await readDeviceAccessBinding(req);
   const required = binding === null ? isDeviceBindingRequired() : false;
   for (const learner of list) {
     const decision = deviceMayActAs(binding, learner, required);

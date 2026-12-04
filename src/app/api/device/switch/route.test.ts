@@ -52,4 +52,12 @@ describe('POST /api/device/switch', { timeout: 60_000 }, () => {
   it('refuses an unknown child', async () => {
     expect((await switchDevice({ password: 'right-password', binding: 'kaur' })).status).toBe(400);
   });
+
+  // Audit 4.12 #30: one parallel burst must not get more than the free guesses.
+  it('refuses a parallel burst of guesses past the five free failures', async () => {
+    const responses = await Promise.all(Array.from({ length: 12 }, () => switchDevice({ password: 'guess', binding: 'kiur' })));
+    const statuses = responses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(7);
+  });
 });

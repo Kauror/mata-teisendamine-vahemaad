@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRunId, isRunId, makeRunnerSession } from '@/lib/offline/runnerSession';
+import { createRunId, isRunId, makeRunnerSession, RunnerNeedsNetworkError, runnerStorageFailure } from '@/lib/offline/runnerSession';
 
 describe('RunnerSessionV3', () => {
   it('mints strict, unique RFC 4122 v4 run ids', () => {
@@ -63,5 +63,13 @@ describe('RunnerSessionV3', () => {
       runnerState: {},
       runnerVersion: '1'
     })).toThrow(/version 4 UUID/);
+  });
+});
+
+// Audit 4.12: "connect to the internet" was shown as "can't save on this device".
+describe('runnerStorageFailure', () => {
+  it('passes a needs-network message through instead of blaming storage', () => {
+    const failure = runnerStorageFailure(new RunnerNeedsNetworkError('Ühenda seade internetiga, et harjutus ette valmistada.'));
+    expect(failure).toEqual({ code: 'needs_network', message: 'Ühenda seade internetiga, et harjutus ette valmistada.', recoverable: true });
   });
 });

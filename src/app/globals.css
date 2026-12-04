@@ -594,8 +594,8 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
    approved boards. Scoped to .pv-page so nothing else changes. */
 .pv-page .parent-form label{gap:4px}
 .pv-page .parent-form label span{font-size:12px;font-weight:600;color:#6b7280}
-.pv-page .parent-form input,.pv-page .parent-form select{min-height:44px;padding:0 10px;border:1px solid #d1d5db;border-radius:8px;color:#111827;font-size:15px;font-weight:500}
-.pv-page .parent-form textarea,.pv-page .parent-notice-input{border:1px solid #d1d5db;border-radius:8px;color:#111827;font-size:15px;font-weight:500}
+.pv-page .parent-form input,.pv-page .parent-form select{min-height:44px;padding:0 10px;border:1px solid #d1d5db;border-radius:8px;color:#111827;font-size:16px;font-weight:500}
+.pv-page .parent-form textarea,.pv-page .parent-notice-input{border:1px solid #d1d5db;border-radius:8px;color:#111827;font-size:16px;font-weight:500}
 .pv-page .parent-checkbox{font-weight:500;color:#111827}
 .pv-page .parent-checkbox input{width:18px;height:18px}
 .pv-page .parent-form button[type='submit'],.pv-page .parent-card button[type='submit']{border-radius:10px;background:#111827;color:#fff;font-size:14px;font-weight:600}
@@ -735,14 +735,15 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 /* One row: back, the title, a small stats button. */
 .history-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
 .history-top h1{margin:0;text-align:center;font-size:22px;line-height:1.1;font-weight:900;color:#0b1b45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.history-stats-toggle{position:relative;width:36px;min-height:36px;padding:0;border-radius:12px;background:#fff;border:1px solid #dbeafe;box-shadow:none;font-size:17px;cursor:pointer}
-.history-stats-toggle::after{content:'';position:absolute;inset:-4px}
-.history-stats-toggle[aria-expanded="true"]{background:var(--inner-bg)}
+.history-stats-button{position:relative;width:36px;min-height:36px;padding:0;border-radius:12px;background:#fff;border:1px solid #dbeafe;box-shadow:none;font-size:17px;cursor:pointer}
+.history-stats-button::after{content:'';position:absolute;inset:-4px}
+.history-stats-button[aria-expanded="true"]{background:var(--inner-bg)}
 /* Segmented filters: equal columns, never wider than the phone. */
 /* Each button is as wide as its word plus the same padding, so the gaps between labels look even. */
 .history-seg{margin-top:10px;display:flex;padding:3px;border-radius:12px;background:var(--inner-bg)}
-.history-seg button{flex:1 1 auto;min-width:0;min-height:38px;padding:0 8px;border:0;border-radius:10px;background:none;box-shadow:none;color:#64748b;font-size:13px;font-weight:850;white-space:nowrap;cursor:pointer}
+.history-seg button{position:relative;flex:1 1 auto;min-width:0;min-height:38px;padding:0 8px;border:0;border-radius:10px;background:none;box-shadow:none;color:#64748b;font-size:13px;font-weight:850;white-space:nowrap;cursor:pointer}
 .history-seg button[aria-pressed="true"]{background:#fff;color:#0b1b45;box-shadow:0 1px 3px rgba(35,65,165,.14)}
+.history-seg button::after,.result-filter button::after{content:'';position:absolute;inset:-3px 0} /* 38 + 3 + 3 = 44 */
 .filter-chip{min-height:44px;padding:0 13px;border-radius:999px;border:1px solid #dfe8f6;background:#fff;color:#475569;font-size:14px;font-weight:800;cursor:pointer}
 .filter-chip.active{background:#2563eb;border-color:#2563eb;color:#fff}
 .history-groups{margin-top:14px;display:grid;gap:12px}
@@ -842,7 +843,7 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .result-meta-grid{display:flex;flex-wrap:wrap;gap:4px 14px;color:#64748b;font-size:13px;font-weight:750}
 /* Mistakes first: the correct cards are hidden until Kõik is chosen. */
 .result-filter{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:12px;background:var(--inner-bg)}
-.result-filter button{min-height:38px;border:0;border-radius:10px;background:none;box-shadow:none;color:#64748b;font-size:13px;font-weight:850;cursor:pointer}
+.result-filter button{position:relative;min-height:38px;border:0;border-radius:10px;background:none;box-shadow:none;color:#64748b;font-size:13px;font-weight:850;cursor:pointer}
 .result-filter button[aria-pressed="true"]{background:#fff;color:#0b1b45;box-shadow:0 1px 3px rgba(35,65,165,.14)}
 .result-list{display:grid;gap:8px}
 .result-list[data-only-wrong="true"] .result-review-card.correct{display:none}

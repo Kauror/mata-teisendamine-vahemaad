@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import db from '@/lib/db';
-import { createStoreItem, purchaseStoreItem } from '@/lib/store';
+import { createStoreItem, giftPoints, purchaseStoreItem } from '@/lib/store';
+import { heldFreezeCount, purchaseStreakFreeze } from '@/lib/streakFreeze';
 import { getBalance, manualPointAdjustment } from '@/lib/tasks';
 
 // C8: a purchase carries a client-generated id. A retry after a lost response
@@ -8,7 +9,7 @@ import { getBalance, manualPointAdjustment } from '@/lib/tasks';
 
 beforeEach(() => {
   db.pragma('foreign_keys = OFF');
-  db.exec('DELETE FROM store_purchases; DELETE FROM store_item_hidden_dates; DELETE FROM store_items; DELETE FROM point_ledger;');
+  db.exec('DELETE FROM store_purchases; DELETE FROM store_item_hidden_dates; DELETE FROM store_items; DELETE FROM streak_freezes; DELETE FROM point_ledger;');
   db.pragma('foreign_keys = ON');
   manualPointAdjustment('kiur', 10, 'test');
 });
@@ -41,5 +42,55 @@ describe('store purchase retry', () => {
     purchaseStoreItem('kiur', id, undefined, '018f47f6-9f2c-4b9a-8a2e-00000000c804');
     expect(() => purchaseStoreItem('kiur', other, undefined, '018f47f6-9f2c-4b9a-8a2e-00000000c804')).toThrow();
     expect(getBalance('kiur')).toBe(7);
+  });
+});
+
+// Audit 4.12 #14: gifts and streak freezes spend stars too, and had no retry
+// key: a lost response plus a re-tap transferred twice.
+describe('gift retry', () => {
+  const key = '018f47f6-9f2c-4b9a-8a2e-00000000c811';
+
+  it('transfers once for one gift id, however often it is retried', () => {
+    giftPoints('kiur', 'kirsi', 2, key);
+    const retry = giftPoints('kiur', 'kirsi', 2, key);
+    expect(retry).toEqual({ balance: 8 });
+    expect(getBalance('kiur')).toBe(8);
+    expect(getBalance('kirsi')).toBe(2);
+  });
+
+  it('a new gift id or no id gifts again', () => {
+    giftPoints('kiur', 'kirsi', 1, key);
+    giftPoints('kiur', 'kirsi', 1, '018f47f6-9f2c-4b9a-8a2e-00000000c812');
+    giftPoints('kiur', 'kirsi', 1);
+    expect(getBalance('kiur')).toBe(7);
+  });
+
+  it('refuses a gift id reused for another amount', () => {
+    giftPoints('kiur', 'kirsi', 1, key);
+    expect(() => giftPoints('kiur', 'kirsi', 2, key)).toThrow();
+    expect(getBalance('kiur')).toBe(9);
+  });
+});
+
+describe('streak freeze retry', () => {
+  const key = '018f47f6-9f2c-4b9a-8a2e-00000000c821';
+
+  it('buys one freeze for one purchase id, however often it is retried', () => {
+    manualPointAdjustment('kiur', 30, 'test');
+    const first = purchaseStreakFreeze('kiur', key);
+    const retry = purchaseStreakFreeze('kiur', key);
+    expect(retry).toEqual(first);
+    expect(heldFreezeCount('kiur')).toBe(1);
+    expect((db.prepare('SELECT COUNT(*) AS count FROM store_purchases').get() as { count: number }).count).toBe(1);
+  });
+
+  it('does not let a shop purchase id and a freeze id stand in for each other', () => {
+    manualPointAdjustment('kiur', 30, 'test');
+    const id = item();
+    purchaseStoreItem('kiur', id, undefined, key);
+    expect(() => purchaseStreakFreeze('kiur', key)).toThrow();
+    purchaseStreakFreeze('kiur', '018f47f6-9f2c-4b9a-8a2e-00000000c822');
+    expect(() => purchaseStoreItem('kiur', id, undefined, '018f47f6-9f2c-4b9a-8a2e-00000000c822')).toThrow();
+    expect(heldFreezeCount('kiur')).toBe(1);
   });
 });

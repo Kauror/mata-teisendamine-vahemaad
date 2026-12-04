@@ -111,7 +111,7 @@ describe('Kaardimäng family competition', () => {
   it('scores new places 3, after the hint 1, and a quick answer +1; practice scores nothing', () => {
     const competition = createCompetition({ title: 'Eesti', views: ['estonia'], days: 7 });
     const round = start(as('kirsi'));
-    const total = round.questions.length;
+    const total = round.total;
     play(as('kirsi'), round.roundId, { wrongFirst: 1, secondsEach: 30 });
     const points = db.prepare('SELECT points, speedBonus FROM kaardimang_points WHERE roundId = ? ORDER BY questionIndex').all(round.roundId) as Array<{ points: number; speedBonus: number }>;
     expect(points).toHaveLength(total);
@@ -353,5 +353,119 @@ describe('cancelling a competition (Kaur, 23.10)', () => {
     connection.prepare("UPDATE kaardimang_competitions SET status = 'cancelled' WHERE id = 1").run();
     expect(() => connection.prepare("UPDATE kaardimang_competitions SET status = 'paused' WHERE id = 1").run()).toThrow();
     connection.close();
+  });
+});
+
+// Audit 4.12 #13: a counted round's speed clock is the server's. It hands out
+// one question at a time and starts the clock as it does, so devtools can
+// neither read the next question early nor start its clock late.
+describe('server-timed competition questions', () => {
+  const kirsi = as('kirsi');
+  const later = (seconds: number) => vi.setSystemTime(new Date(Date.now() + seconds * 1000));
+  const rightAnswer = (roundId: string, index: number) => frozen(roundId).questions[index].answerId;
+  const answerNow = (roundId: string, index: number) => answer(kirsi, roundId, { actionId: aid(), revision: getRound(kirsi, roundId).revision, questionIndex: index, answerId: rightAnswer(roundId, index) });
+  const bonusOf = (roundId: string, index: number) => (db.prepare('SELECT speedBonus FROM kaardimang_points WHERE roundId = ? AND questionIndex = ?').get(roundId, index) as { speedBonus: number }).speedBonus;
+  const errorCode = (fn: () => unknown) => {
+    try {
+      fn();
+    } catch (error) {
+      return (error as { code?: string }).code;
+    }
+    return null;
+  };
+
+  it('sends a counted round without its questions; practice and the preview still get all of them', () => {
+    createCompetition({ title: 'Eesti', views: ['estonia'], days: 7 });
+    const counted = start(kirsi);
+    expect(counted.competition).not.toBeNull();
+    expect(counted.total).toBeGreaterThanOrEqual(6);
+    expect(counted.questions).toEqual([]);
+    expect(frozen(counted.roundId).serverTimed).toBe(true);
+    start(kirsi); start(kirsi);
+    const practice = start(kirsi);
+    expect(practice.competition).toBeNull();
+    expect(practice.questions).toHaveLength(practice.total);
+    expect(frozen(practice.roundId).serverTimed).toBeUndefined();
+    const preview = startRound({ scope: 'preview', learner: 'preview' }, { actionId: aid(), viewId: 'estonia', setId: null, level: 'explorer' });
+    expect(preview.questions).toHaveLength(preview.total);
+  });
+
+  it('hands out the current question on …/shown only, never one ahead, and a repeat changes nothing', () => {
+    createCompetition({ title: 'Eesti', views: ['estonia'], days: 7 });
+    const round = start(kirsi);
+    // Asking for a later question (an early /shown) neither reveals it nor starts its clock.
+    expect(markShown(kirsi, round.roundId, 1).round.questions).toEqual([]);
+    expect(frozen(round.roundId).states[1].shownAt).toBeUndefined();
+    const first = markShown(kirsi, round.roundId, 0).round;
+    expect(first.questions).toHaveLength(1);
+    expect(first.questions[0].prompt).toBe(frozen(round.roundId).questions[0].prompt);
+    expect(first.questions[0].correctId).toBeNull();
+    const shownAt = frozen(round.roundId).states[0].shownAt;
+    later(5);
+    markShown(kirsi, round.roundId, 0);
+    expect(frozen(round.roundId).states[0].shownAt).toBe(shownAt);
+    // Getting the round again shows the same, still nothing ahead.
+    expect(getRound(kirsi, round.roundId).questions).toHaveLength(1);
+    // After the answer: the answered question and nothing more until the next /shown.
+    const answered = answerNow(round.roundId, 0).round;
+    expect(answered.questions).toHaveLength(1);
+    expect(answered.questions[0].state.resolved).toBe('correct');
+    expect(markShown(kirsi, round.roundId, 1).round.questions).toHaveLength(2);
+  });
+
+  it('refuses an answer to a question not handed out yet', () => {
+    createCompetition({ title: 'Eesti', views: ['estonia'], days: 7 });
+    const round = start(kirsi);
+    expect(errorCode(() => answerNow(round.roundId, 0))).toBe('not_current_question');
+    expect(db.prepare('SELECT COUNT(*) AS n FROM kaardimang_points WHERE roundId = ?').get(round.roundId)).toEqual({ n: 0 });
+  });
+
+  it('a late /shown cannot shorten the clock: it runs from the first hand-out', () => {
+    createCompetition({ title: 'Eesti', views: ['estonia'], days: 7 });
+    const round = start(kirsi);
+    markShown(kirsi, round.roundId, 0);
+    // Devtools sit on the question for 30 s, then send /shown again right before answering.
+    later(30);
+    markShown(kirsi, round.roundId, 0);
+    later(1);
+    answerNow(round.roundId, 0);
+    expect(bonusOf(round.roundId, 0)).toBe(0);
+  });
+
+  it('times each question from its own hand-out, not from the previous answer', () => {
+    createCompetition({ title: 'Eesti', views: ['estonia'], days: 7 });
+    const round = start(kirsi);
+    markShown(kirsi, round.roundId, 0);
+    later(3);
+    answerNow(round.roundId, 0);
+    expect(bonusOf(round.roundId, 0)).toBe(1);
+    // A long look at the feedback before "Järgmine" does not count against the next question…
+    later(60);
+    markShown(kirsi, round.roundId, 1);
+    later(4);
+    answerNow(round.roundId, 1);
+    expect(bonusOf(round.roundId, 1)).toBe(1);
+    // …and an early /shown for the next one (sent with the answer) only starts its clock early.
+    markShown(kirsi, round.roundId, 2);
+    later(25);
+    answerNow(round.roundId, 2);
+    expect(bonusOf(round.roundId, 2)).toBe(0);
+  });
+
+  it('finishes a counted round started before the change the old way: all questions sent, the client\'s mark times them', () => {
+    createCompetition({ title: 'Eesti', views: ['estonia'], days: 7 });
+    const round = start(kirsi);
+    const state = frozen(round.roundId);
+    delete state.serverTimed;
+    db.prepare('UPDATE kaardimang_rounds SET stateJson = ? WHERE id = ?').run(JSON.stringify(state), round.roundId);
+    const view = getRound(kirsi, round.roundId);
+    expect(view.questions).toHaveLength(view.total);
+    // No /shown at all: timed from the round's start, as before.
+    later(2);
+    answerNow(round.roundId, 0);
+    expect(bonusOf(round.roundId, 0)).toBe(1);
+    const done = play(kirsi, round.roundId, { secondsEach: 3 });
+    expect(done.status).toBe('completed');
+    expect(done.questions).toHaveLength(done.total);
   });
 });

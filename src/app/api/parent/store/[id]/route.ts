@@ -11,7 +11,9 @@ function parseBody(body: Record<string, unknown>) {
   return {
     title: String(body.title || ''),
     description: String(body.description || ''),
-    price: Number(body.price || 15),
+    // No default: an empty price or 0 used to be saved as 15 (audit 4.12). A
+    // missing price is NaN and an empty one 0; validation refuses both.
+    price: Number(body.price ?? Number.NaN),
     visibility: body.visibility as StoreVisibility,
     stockType: body.stockType as StoreStockType,
     fixedStockRemaining: body.fixedStockRemaining === '' || body.fixedStockRemaining === null ? null : Number(body.fixedStockRemaining),

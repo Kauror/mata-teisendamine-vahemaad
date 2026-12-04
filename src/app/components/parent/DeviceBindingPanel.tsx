@@ -149,7 +149,7 @@ export function DeviceBindingPanel() {
                   <small>{[device.device, APP_LABEL[device.app]].filter(Boolean).join(', ')} · seotud {when(device.boundAt)} · viimati {when(device.lastSeenAt)}</small>
                 </div>
                 <button type='button' className='pv-btn' data-k='no' aria-label={`Eemalda ${bindingLabel(device.binding)} (${device.device})`}
-                  onClick={() => void save({ remove: device.id }, 'Seade on nimekirjast eemaldatud; selle sidumine enam ei kehti.')}>Eemalda</button>
+                  onClick={() => void save({ remove: device.id }, 'Seade on nimekirjast eemaldatud. See ei saa laste eest midagi teha, kuni see uuesti seotakse.')}>Eemalda</button>
               </li>
             ))}
           </ul>

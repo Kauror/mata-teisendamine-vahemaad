@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import db from '@/lib/db';
-import { hashSecret, isScryptHash, verifySecretHash } from '@/lib/auth/password';
+import { hashSecret, isScryptHash, verifySecretHashAsync } from '@/lib/auth/password';
 import { issueSession, verifySession } from '@/lib/auth/session';
 import { PARENT_CSRF_COOKIE, PARENT_SESSION_COOKIE } from '@/lib/auth/constants';
 import {
@@ -62,13 +62,13 @@ export function isParentPasswordConfigured() {
   return Boolean(configuredPasswordHash());
 }
 
-export function verifyParentPassword(input: string) {
+export async function verifyParentPassword(input: string) {
   const configured = configuredPasswordHash();
-  return configured ? verifySecretHash(input, configured) : false;
+  return configured ? verifySecretHashAsync(input, configured) : false;
 }
 
-export function updateParentPassword(currentPassword: string, nextPassword: string) {
-  if (!verifyParentPassword(currentPassword)) throw new Error('Praegune parool on vale.');
+export async function updateParentPassword(currentPassword: string, nextPassword: string) {
+  if (!await verifyParentPassword(currentPassword)) throw new Error('Praegune parool on vale.');
   const cleanNext = nextPassword.trim();
   if (cleanNext.length < 8) throw new Error('Uus parool peab olema vähemalt 8 märki.');
   const nextHash = hashSecret(cleanNext);

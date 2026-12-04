@@ -6,7 +6,7 @@ import {
   FAMILY_SESSION_MAX_AGE_SECONDS,
   isValidAppAccessPin
 } from '@/lib/appAccess';
-import { assertLoginAllowed, clearLoginFailures, loginIdentity, recordLoginFailure, waitForLoginSlowdown } from '@/lib/auth/rateLimit';
+import { loginIdentity, reserveLoginAttempt, waitForLoginSlowdown, type LoginReservation } from '@/lib/auth/rateLimit';
 import { hasExactOrigin } from '@/lib/auth/session';
 import { PublicRequestError, readJsonBody } from '@/lib/server/http/requestValidation';
 
@@ -18,16 +18,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ code: 'invalid_origin', message: 'Päringu päritolu ei sobi.' }, { status: 403 });
   }
   const identity = loginIdentity(req.headers);
-  let slowdownMs = 0;
+  // Counted as a failure before anything awaits, so parallel guesses cannot
+  // all slip past the check (audit 4.12 #30); a right PIN takes it back.
+  let attempt: LoginReservation;
   try {
-    ({ slowdownMs } = assertLoginAllowed('family_login', identity));
+    attempt = reserveLoginAttempt('family_login', identity);
   } catch (error) {
     const retryAfter = Number((error as { retryAfterSeconds?: number }).retryAfterSeconds ?? 60);
     return NextResponse.json({ code: 'rate_limited', message: 'Liiga palju katseid.' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
   }
   // A global flood of failures slows every attempt down a little; it never
   // locks the family out (C3).
-  await waitForLoginSlowdown(slowdownMs);
+  await waitForLoginSlowdown(attempt.slowdownMs);
   let body: unknown;
   try {
     body = await readJsonBody(req);
@@ -40,12 +42,11 @@ export async function POST(req: NextRequest) {
   const record = typeof body === 'object' && body !== null ? body as Record<string, unknown> : {};
   const pin = typeof record.pin === 'string' ? record.pin : '';
 
-  if (!isValidAppAccessPin(pin)) {
-    recordLoginFailure('family_login', identity);
+  if (!await isValidAppAccessPin(pin)) {
     return NextResponse.json({ message: 'Vale PIN.' }, { status: 401 });
   }
 
-  clearLoginFailures('family_login', identity);
+  attempt.succeeded();
   const session = await createAppAccessSession();
   const response = NextResponse.json({ ok: true });
   const cookieOptions = {
