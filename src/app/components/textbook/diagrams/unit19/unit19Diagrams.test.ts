@@ -156,8 +156,8 @@ describe('Unit 19 diagrams', () => {
 
   it('world map: shared Natural Earth outlines (no copy here), approximate dots only — no boundaries, one Pacific region', () => {
     const source = readFileSync(path.join(__dirname, 'PlateWorldDiagram.tsx'), 'utf8');
-    expect(source).toContain("from '@/app/components/textbook/diagrams/data/world_continent_paths.json'");
-    expect(readFileSync(path.join(__dirname, 'ContinentalDriftDiagram.tsx'), 'utf8')).toContain("from '@/app/components/textbook/diagrams/data/world_continent_paths.json'");
+    expect(source).toContain("from '@/app/components/textbook/diagrams/worldOutline'");
+    expect(readFileSync(path.join(__dirname, 'ContinentalDriftDiagram.tsx'), 'utf8')).toContain("from '@/app/components/textbook/diagrams/worldOutline'");
     expect(readdirSync(__dirname).filter((file) => file.endsWith('.json'))).toEqual([]);
     expect(source).not.toMatch(/className='[^']*(boundary|border|rift)/);
     const markup = render('u19-plate-world', 'hotspot');

@@ -132,7 +132,7 @@ describe('Unit 21 diagrams', () => {
 
   it('world map: the shared Natural Earth outlines, each point at its place and inside its own tap area, no plate boundary drawn', () => {
     const source = readFileSync(path.join(__dirname, 'WorldLocationsDiagram.tsx'), 'utf8');
-    expect(source).toContain("from '@/app/components/textbook/diagrams/data/world_continent_paths.json'");
+    expect(source).toContain("from '@/app/components/textbook/diagrams/worldOutline'");
     expect(source).not.toMatch(/d='M[\d. LZ]{200,}/);
     const markup = render('u21-world-locations', 'lesson');
     expect([...markup.matchAll(/class="tb-u21-continent"/g)].length).toBe(7);

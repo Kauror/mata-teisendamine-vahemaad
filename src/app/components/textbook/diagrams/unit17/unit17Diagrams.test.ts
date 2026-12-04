@@ -266,7 +266,7 @@ describe('Unit 17 diagrams', () => {
       expect(source, file).not.toMatch(/fetch\(|https?:\/\//);
     }
     const geometry = readFileSync(path.join(__dirname, 'geometry.ts'), 'utf8');
-    expect(geometry).toContain("from '@/app/components/textbook/diagrams/data/world_continent_paths.json'");
+    expect(geometry).toContain("from '@/app/components/textbook/diagrams/worldOutline'");
     expect(geometry).toContain("from '@/app/components/textbook/diagrams/data/u17-baltic-country-paths.json'");
   });
 });

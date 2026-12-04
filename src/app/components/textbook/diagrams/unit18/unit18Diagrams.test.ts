@@ -222,6 +222,6 @@ describe('Unit 18 diagrams', () => {
       const source = readFileSync(path.join(__dirname, file), 'utf8');
       expect(source, file).not.toMatch(/fetch\(|https?:\/\//);
     }
-    expect(readFileSync(path.join(__dirname, 'europeMap.tsx'), 'utf8')).toContain("from '@/app/components/textbook/diagrams/data/world_continent_paths.json'");
+    expect(readFileSync(path.join(__dirname, 'europeMap.tsx'), 'utf8')).toContain("from '@/app/components/textbook/diagrams/worldOutline'");
   });
 });
