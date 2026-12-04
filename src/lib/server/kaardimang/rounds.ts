@@ -18,7 +18,7 @@ import {
   type TargetStat,
   type ViewGeometry
 } from '@/lib/kaardimang/engine';
-import type { AnswerResponse, CompetitionSummary, KaardimangErrorCode, KaardimangScope, OverviewResponse, ParentChildProgress, ParentKaardimangResponse, RoundSummary, RoundView } from '@/lib/kaardimang/api';
+import type { AnswerResponse, CompetitionSummary, KaardimangErrorCode, KaardimangScope, OverviewResponse, ParentChildProgress, ParentKaardimangResponse, RoundSummary, RoundView, ShownResponse } from '@/lib/kaardimang/api';
 import { CHILD_PLAYERS, daysLeftEt, masteryOf, PLAYER_NAMES, scoreAnswer, viewOpen, type KaardimangPlayer, type Mastery } from '@/lib/kaardimang/competition';
 import { todayDateString } from '@/lib/appDate';
 import { seededRng } from '@/lib/random';
@@ -153,8 +153,18 @@ export function optionTokenForTests(roundId: string, questionIndex: number, opti
   return optionToken(state.optionSalt, question, optionId);
 }
 
+// What the client may see of a question. A server-timed round (a counted
+// competition round, audit 4.12 #13) shows the answered questions and the
+// current one only once …/shown has handed it out (and started its clock);
+// the ones after it stay on the server until then. A finished round shows all.
+function questionVisible(row: RoundRow, state: RoundState, index: number) {
+  if (!state.serverTimed || row.status === 'completed' || index < state.cursor) return true;
+  return index === state.cursor && row.status === 'active' && Boolean(state.states[index]?.shownAt);
+}
+
 function toView(row: RoundRow): RoundView {
   const state = JSON.parse(row.stateJson) as RoundState;
+  const visible = state.questions.map((_, index) => index).filter((index) => questionVisible(row, state, index));
   return {
     roundId: row.id,
     viewId: row.viewId,
@@ -164,7 +174,8 @@ function toView(row: RoundRow): RoundView {
     status: row.status,
     revision: row.revision,
     cursor: state.cursor,
-    questions: state.questions.map((_, index) => clientQuestion(state, index)),
+    total: state.questions.length,
+    questions: visible.map((index) => clientQuestion(state, index)),
     summary: row.status === 'completed' ? summaryOf(row, state) : null,
     competition: row.competitionId === null ? null : roundCompetition(row)
   };
@@ -261,15 +272,21 @@ export function startRound(context: KaardimangContext, input: { actionId: string
     }
     const now = nowIso();
     db.prepare("UPDATE kaardimang_rounds SET status = 'abandoned', updatedAt = ? WHERE learner = ? AND status = 'active'").run(now, context.learner);
-    const seed = Math.floor(Math.random() * 2 ** 31);
-    const state: RoundState = { ...buildRound({ view, setId, level }, viewGeometry(view.id), loadStats(context.learner), seededRng(seed)), optionSalt: randomBytes(16).toString('hex') };
-    const id = `km_${randomUUID()}`;
     // The first rounds of the day on a competition map count; every started
     // one uses a slot, so restarting for easier questions gains nothing.
     const today = todayDateString();
     const competition = context.learner === 'preview' ? null : activeCompetitionRow(today);
     const counts = competition && (JSON.parse(competition.viewsJson) as string[]).includes(view.id)
       && countedRoundsToday(context.learner as KaardimangPlayer, competition.id, today) < COUNTED_ROUNDS_PER_DAY;
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const state: RoundState = {
+      ...buildRound({ view, setId, level }, viewGeometry(view.id), loadStats(context.learner), seededRng(seed)),
+      optionSalt: randomBytes(16).toString('hex'),
+      // Only a counted round scores (and so pays stars at the end); it alone
+      // gets the server's clock. Practice rounds stay as they were.
+      ...(counts ? { serverTimed: true } : {})
+    };
+    const id = `km_${randomUUID()}`;
     db.prepare(`
       INSERT INTO kaardimang_rounds (id, learner, viewId, setId, level, dataVersion, status, stateJson, revision, startActionId, total, startedAt, updatedAt, competitionId, playDate)
       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, 0, ?, ?, ?, ?, ?, ?)
@@ -308,18 +325,23 @@ function recordTarget(learner: KaardimangLearner, targetKey: string, firstTry: b
   return { before, newlyLearned };
 }
 
-// The question appeared on screen: start its speed clock (once).
-export function markShown(context: KaardimangContext, roundId: string, questionIndex: unknown): { ok: true } {
+// The current question goes on screen: start its speed clock (once) and
+// return the round. In a server-timed round this is where the question is
+// handed out, so its clock starts before the client can see it; asking early
+// only starts it early, and a repeat never restarts it. Any other index
+// changes nothing.
+export function markShown(context: KaardimangContext, roundId: string, questionIndex: unknown): ShownResponse {
   if (typeof questionIndex !== 'number' || !Number.isInteger(questionIndex)) throw new KaardimangApiError('invalid_request', 'Küsimus puudub.');
-  db.transaction(() => {
+  return db.transaction(() => {
     const row = loadRow(context, roundId);
     const state = JSON.parse(row.stateJson) as RoundState;
-    if (row.status !== 'active' || questionIndex !== state.cursor || state.states[questionIndex].shownAt) return;
-    const states = [...state.states];
-    states[questionIndex] = { ...states[questionIndex], shownAt: nowIso() };
-    db.prepare('UPDATE kaardimang_rounds SET stateJson = ? WHERE id = ? AND revision = ?').run(JSON.stringify({ ...state, states }), row.id, row.revision);
+    if (row.status === 'active' && questionIndex === state.cursor && !state.states[questionIndex].shownAt) {
+      const states = [...state.states];
+      states[questionIndex] = { ...states[questionIndex], shownAt: nowIso() };
+      db.prepare('UPDATE kaardimang_rounds SET stateJson = ? WHERE id = ? AND revision = ?').run(JSON.stringify({ ...state, states }), row.id, row.revision);
+    }
+    return { ok: true as const, round: toView(loadRow(context, roundId)) };
   }).immediate();
-  return { ok: true };
 }
 
 export function answer(context: KaardimangContext, roundId: string, input: { actionId: string; revision: number; questionIndex: unknown; answerId: unknown }): AnswerResponse {
@@ -337,6 +359,8 @@ export function answer(context: KaardimangContext, roundId: string, input: { act
     if (row.revision !== input.revision) throw new KaardimangApiError('stale', 'Mäng jätkus teises aknas.', toView(row));
     const state = JSON.parse(row.stateJson) as RoundState;
     if (questionIndex !== state.cursor) throw new KaardimangApiError('not_current_question', 'See küsimus ei ole praegu ekraanil.', toView(row));
+    // A server-timed question is answered only after it was handed out.
+    if (state.serverTimed && !state.states[state.cursor].shownAt) throw new KaardimangApiError('not_current_question', 'See küsimus ei ole praegu ekraanil.', toView(row));
     const question = state.questions[state.cursor];
     // A button answer arrives as the round's opaque option token.
     const answerId = optionIdForToken(state, question, sentAnswerId);
@@ -357,9 +381,12 @@ export function answer(context: KaardimangContext, roundId: string, input: { act
       if (result.state.firstTry) firstTryCorrect += 1;
       const { before, newlyLearned } = recordTarget(context.learner, question.targetKey, Boolean(result.state.firstTry), result.state.attempts, now);
       if (row.competitionId !== null && context.learner !== 'preview') {
-        // The clock runs from when the question appeared; without that mark,
-        // from the previous answer (or the round's start).
-        const since = state.states[state.cursor].shownAt ?? state.states[state.cursor - 1]?.resolvedAt ?? row.startedAt;
+        // The clock runs from when the server handed the question out. Rounds
+        // from before 4.12 (no serverTimed) keep their rule: from when the
+        // client said it appeared, else the previous answer or the start.
+        const since = state.serverTimed
+          ? state.states[state.cursor].shownAt!
+          : state.states[state.cursor].shownAt ?? state.states[state.cursor - 1]?.resolvedAt ?? row.startedAt;
         const score = scoreAnswer({ resolved: result.state.resolved, firstTry: Boolean(result.state.firstTry), mastery: before, level: row.level, elapsedMs: Date.parse(now) - Date.parse(since) });
         db.prepare(`
           INSERT OR IGNORE INTO kaardimang_points (roundId, questionIndex, competitionId, player, targetKey, points, speedBonus, newlyLearned, createdAt)

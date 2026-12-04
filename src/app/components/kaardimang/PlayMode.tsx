@@ -18,28 +18,61 @@ type Props = {
   onLeave: () => void;
 };
 
+// Older servers sent no total: then every question was in the round.
+const totalOf = (round: RoundView) => round.total ?? round.questions.length;
+// The map while the next question is on its way: plain, nothing to tap.
+const NO_PAINT = () => null;
+const NO_FOCUS = () => false;
+const NO_LABELS: MapLabel[] = [];
+const NO_PINS: MapPin[] = [];
+
 // Mängi: one question at a time over a map that never moves. The server
 // grades; this screen only shows the question, sends the tap or button, and
 // keeps a resolved question on screen until the child presses "Järgmine".
 export default function PlayMode({ client, map, initialRound, title, onPlayAgain, onLeave }: Props) {
   const [round, setRound] = useState(initialRound);
-  const [shown, setShown] = useState(Math.min(initialRound.cursor, initialRound.questions.length - 1));
+  const [shown, setShown] = useState(Math.min(initialRound.cursor, totalOf(initialRound) - 1));
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSummary, setShowSummary] = useState(initialRound.status === 'completed');
+  // A counted competition round's next question comes from …/shown; set when that failed.
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchTry, setFetchTry] = useState(0);
 
+  const total = totalOf(round);
   const question = round.questions[shown];
   const resolved = Boolean(question?.state.resolved);
   const finished = showSummary && Boolean(round.summary);
 
-  // Start the question's speed clock on the server once it is on screen.
-  const markedShown = useRef(new Set<number>());
+  // Tell the server the question is on screen: it starts the speed clock and,
+  // in a counted competition round, hands the question out only now (audit
+  // 4.12 #13), so the reply carries it.
+  const markedShown = useRef(new Set<string>());
   useEffect(() => {
-    if (finished || resolved || round.status !== 'active' || shown !== round.cursor || markedShown.current.has(shown)) return;
-    markedShown.current.add(shown);
-    void client.shown(round.roundId, shown);
-  }, [client, finished, resolved, round.cursor, round.roundId, round.status, shown]);
+    if (finished || resolved || round.status !== 'active' || shown !== round.cursor) return;
+    const key = `${round.roundId}:${shown}:${fetchTry}`;
+    if (markedShown.current.has(key)) return;
+    markedShown.current.add(key);
+    const roundId = round.roundId;
+    const index = shown;
+    void client.shown(roundId, index).then((result) => {
+      if (!result.ok) {
+        setFetchError(result.error.message);
+        return;
+      }
+      const next = result.data.round;
+      if (!next) return;
+      // Only fill in a question this screen does not have yet; never step back
+      // over an answer that arrived meanwhile.
+      setRound((current) => (current.roundId === next.roundId && !current.questions[index] && next.revision >= current.revision ? next : current));
+    });
+  }, [client, finished, resolved, round.cursor, round.roundId, round.status, shown, fetchTry]);
+
+  const retryFetch = () => {
+    setFetchError(null);
+    setFetchTry((count) => count + 1);
+  };
 
   const send = useCallback(async (answerId: string) => {
     if (busy || resolved || round.status !== 'active') return;
@@ -55,7 +88,7 @@ export default function PlayMode({ client, map, initialRound, title, onPlayAgain
     if (result.error.round) {
       // Another tab moved on: show the newest state of the same round.
       setRound(result.error.round);
-      setShown(Math.min(result.error.round.cursor, result.error.round.questions.length - 1));
+      setShown(Math.min(result.error.round.cursor, totalOf(result.error.round) - 1));
       setFeedback(null);
     }
     setError(result.error.message);
@@ -69,7 +102,8 @@ export default function PlayMode({ client, map, initialRound, title, onPlayAgain
   const next = () => {
     setFeedback(null);
     setError(null);
-    if (shown >= round.questions.length - 1) setShowSummary(true);
+    setFetchError(null);
+    if (shown >= total - 1) setShowSummary(true);
     else setShown(shown + 1);
   };
 
@@ -115,6 +149,27 @@ export default function PlayMode({ client, map, initialRound, title, onPlayAgain
     return { labels, pins };
   }, [question, map]);
 
+  if (!question && !finished) {
+    // The next question of a counted round is on its way from the server.
+    const over = round.status !== 'active';
+    return (
+      <section className='km-play' aria-label={`${title}: mäng`}>
+        <div className='km-card km-question'>
+          <div className='km-question-head'>
+            <p className='km-prompt' role='status'>{over ? 'See mänguvoor on juba lõppenud.' : fetchError ? fetchError : 'Küsimus tuleb…'}</p>
+            <p className='km-progress' aria-label={`Küsimus ${Math.min(shown + 1, total)} / ${total}`}>{Math.min(shown + 1, total)} / {total}</p>
+          </div>
+          {over || fetchError ? (
+            <div className='tb-actions'>
+              {over ? null : <button type='button' className='tb-button tb-button-primary' onClick={retryFetch}>Proovi uuesti</button>}
+              <button type='button' className='tb-button' onClick={onLeave}>Vali teine kaart</button>
+            </div>
+          ) : null}
+        </div>
+        <MapView data={map} ariaLabel={`${title} – kaart`} paint={NO_PAINT} areaPaint={NO_PAINT} showAreas={false} uniform={map.id === 'antarctica' || (map.id === 'world' && round.setId !== 'largest')} labels={NO_LABELS} pins={NO_PINS} focusable={NO_FOCUS} nameOf={nameOf} onPick={null} />
+      </section>
+    );
+  }
   if (!question) return null;
 
   const summary = round.summary;
@@ -148,8 +203,8 @@ export default function PlayMode({ client, map, initialRound, title, onPlayAgain
         <div className='km-card km-question'>
           <div className='km-question-head'>
             <h2 className='km-prompt'>{question.prompt}</h2>
-            <p className='km-progress' aria-label={`Küsimus ${shown + 1} / ${round.questions.length}${round.competition ? `, võistluspunkte ${round.competition.points}` : ''}`}>
-              {round.competition ? <span className='km-progress-points'>🏆 {round.competition.points} · </span> : null}{shown + 1} / {round.questions.length}
+            <p className='km-progress' aria-label={`Küsimus ${shown + 1} / ${total}${round.competition ? `, võistluspunkte ${round.competition.points}` : ''}`}>
+              {round.competition ? <span className='km-progress-points'>🏆 {round.competition.points} · </span> : null}{shown + 1} / {total}
             </p>
           </div>
           {question.answering === 'buttons' ? (
@@ -179,7 +234,7 @@ export default function PlayMode({ client, map, initialRound, title, onPlayAgain
           {resolved ? (
             <div className='tb-actions'>
               <button type='button' className='tb-button tb-button-primary' onClick={next} autoFocus>
-                {shown >= round.questions.length - 1 ? 'Vaata tulemust' : 'Järgmine'}
+                {shown >= total - 1 ? 'Vaata tulemust' : 'Järgmine'}
               </button>
             </div>
           ) : null}

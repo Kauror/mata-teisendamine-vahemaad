@@ -52,7 +52,11 @@ export type QuestionState = {
 // `optionSalt` (server-only, rounds from 20.11 on) makes button option ids
 // opaque per round: the client sees a token for each option, never the place id
 // (review B5). Older rounds have none and show the place ids as before.
-export type RoundState = { questions: FrozenQuestion[]; states: QuestionState[]; cursor: number; optionSalt?: string };
+// `serverTimed` (counted competition rounds from 4.12 on, audit #13): the
+// server hands out one question at a time and its speed clock starts at that
+// moment, so the client can neither read a question before its clock runs nor
+// start the clock late. Older rounds and practice rounds send all questions.
+export type RoundState = { questions: FrozenQuestion[]; states: QuestionState[]; cursor: number; optionSalt?: string; serverTimed?: boolean };
 
 export type TargetStat = { seen: number; firstTryCorrect: number; missCount: number };
 
