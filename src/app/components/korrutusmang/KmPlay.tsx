@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { KM_HEARTS, gradeRound } from '@/lib/korrutusmang/rules';
 import type { KmAnswer, KmDuelView, KmQuestion, KmRoundResult } from '@/lib/korrutusmang/types';
 import KmVisualView from './KmVisualView';
@@ -143,6 +143,10 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
   const slotted = question.input === 'number' && question.prompt.includes('?');
   const verdict = feedback ? (feedback.correct ? 'right' : 'wrong') : 'idle';
   const parts = slotted ? question.prompt.split('?') : [question.prompt];
+  // A long equation (250 × 1000 = 250000) shrinks to fit the phone: CSS sizes
+  // the font by its length, counting what is typed so far, never the answer.
+  const equationChars = question.prompt.length - 1 + (slotted ? Math.max(2, typed.length) : 1);
+  const promptStyle = size === 'equation' ? ({ '--kmg-eq-chars': equationChars } as CSSProperties) : undefined;
 
   return (
     <section className='kmg-play' aria-label={title} data-feedback={Boolean(feedback)}>
@@ -175,7 +179,7 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
           ) : null}
           {question.review ? <span className='kmg-review-tag'>Kordamine</span> : null}
           {question.visual ? <KmVisualView visual={question.visual} /> : null}
-          <p className='kmg-prompt' data-size={size} aria-live='polite'>
+          <p className='kmg-prompt' data-size={size} style={promptStyle} aria-live='polite'>
             {parts.map((part, index) => (
               <Fragment key={index}>
                 {part}
