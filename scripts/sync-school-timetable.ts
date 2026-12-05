@@ -23,6 +23,10 @@ import { todayDateString } from '../src/lib/appDate';
 //   tsx scripts/sync-school-timetable.ts --list --kiur 4c      and that class's groups
 //   tsx scripts/sync-school-timetable.ts --kiur 4c --kirsi 1b --dry-run
 //   tsx scripts/sync-school-timetable.ts --kiur 4c --kiur-group "Poisid" --kirsi 1b
+//   tsx scripts/sync-school-timetable.ts --kiur 4c --kirsi 1b --kirsi-skip Mudilaskoor
+//
+// --kiur-skip / --kirsi-skip leave out a subject the child does not take; the
+// automatic checks remember it.
 //
 // The file is SCHOOL_TIMETABLE_FILE (as for the app), or --file. The old file
 // is kept next to it as .bak. The running app picks the new file up by itself.
@@ -36,6 +40,8 @@ const { values } = parseArgs({
     kirsi: { type: 'string' },
     'kiur-group': { type: 'string', multiple: true, default: [] },
     'kirsi-group': { type: 'string', multiple: true, default: [] },
+    'kiur-skip': { type: 'string', multiple: true, default: [] },
+    'kirsi-skip': { type: 'string', multiple: true, default: [] },
     file: { type: 'string' },
     timetable: { type: 'string' },
     'from-json': { type: 'string' },
@@ -74,8 +80,8 @@ async function main() {
     return;
   }
   const sources: SyncSources = {};
-  if (values.kiur) sources.kiur = { className: values.kiur, groups: values['kiur-group'] };
-  if (values.kirsi) sources.kirsi = { className: values.kirsi, groups: values['kirsi-group'] };
+  if (values.kiur) sources.kiur = { className: values.kiur, groups: values['kiur-group'], skip: values['kiur-skip'] };
+  if (values.kirsi) sources.kirsi = { className: values.kirsi, groups: values['kirsi-group'], skip: values['kirsi-skip'] };
   if (!sources.kiur && !sources.kirsi) throw new Error('Name a class: --kiur 4c and/or --kirsi 1b (see --list).');
 
   const file = values.file ? path.resolve(values.file) : schoolTimetableFile();

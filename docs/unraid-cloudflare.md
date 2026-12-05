@@ -48,7 +48,9 @@ docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts
 
 Lessons of every group count (English is English, whichever group). Where
 groups have different subjects at the same time, the commoner one is shown;
-`--kiur-group "<name>"` or `--kirsi-group "<name>"` narrows it to one group. A
+`--kiur-group "<name>"` or `--kirsi-group "<name>"` narrows it to one group, and
+`--kiur-skip <subject>` or `--kirsi-skip <subject>` leaves out a subject the child
+does not take (e.g. `--kirsi-skip Mudilaskoor`); the automatic checks remember it. A
 subject the app does not know yet stops it too, naming the subject. On a
 development machine the same is `npm run timetable:sync -- …`, with
 `--file data/school-timetable.json`.
