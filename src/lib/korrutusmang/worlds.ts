@@ -18,10 +18,10 @@ function level(world: number, index: number, kind: KmLevel['kind'], title: strin
 }
 
 const WORLD1_LEVELS: LevelSpec[] = [
-  level(1, 1, 'avasta', 'Võrdsed rühmad', 'Loe kokku, kui igas korvis on sama palju.', '🧺', 8, [
+  level(1, 1, 'avasta', 'Õunakorvid', 'Igas korvis on sama palju. Mitu on kokku?', '🧺', 8, [
     (rng, id) => groupsCount(rng, id, 3, 3)
   ]),
-  level(1, 2, 'harjuta', 'Rühmad ja liitmine', 'Kirjuta rühmad liitmisena.', '➕', 8, [
+  level(1, 2, 'harjuta', 'Korvid ja liitmine', 'Leia liitmine, mis sobib pildiga.', '➕', 8, [
     (rng, id) => groupsCount(rng, id, 4, 4),
     (rng, id) => groupsToAddition(rng, id, 4, 4)
   ]),
@@ -68,7 +68,7 @@ function publicLevel(spec: LevelSpec): KmLevel {
 }
 
 export const KM_WORLDS: KmWorld[] = [
-  { id: 1, name: 'Rühmade mets', emoji: '🌲', description: 'Mis on korrutamine: rühmad, hüpped, read ja võrdne jagamine.', ready: true, levels: WORLD1_LEVELS.map(publicLevel) },
+  { id: 1, name: 'Õunamets', emoji: '🍎', description: 'Mis on korrutamine: korvid, hüpped, read ja võrdne jagamine.', ready: true, levels: WORLD1_LEVELS.map(publicLevel) },
   ...COMING.map((world) => ({ ...world, ready: false, levels: [] }))
 ];
 

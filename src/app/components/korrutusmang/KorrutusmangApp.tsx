@@ -6,6 +6,7 @@ import { crownsByLevel, levelStates, worldCrowns, worldOpen, type KmLevelState }
 import { KM_WORLDS } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmLearner, KmLevel, KmOverview, KmRoundResult } from '@/lib/korrutusmang/types';
 import KmPlay from './KmPlay';
+import KmScene from './KmScene';
 import { createKorrutusmangClient, newActionId } from './korrutusmangClient';
 
 type Screen =
@@ -24,6 +25,19 @@ function Crowns({ count, label }: { count: number; label?: string }) {
       {[0, 1, 2].map((index) => <span key={index} data-on={index < count}>👑</span>)}
     </span>
   );
+}
+
+// The winding path: each row is KM_ROW px tall and its node sits KM_OFFSETS[i % 4]
+// px from the left (the same numbers as .kmg-node-row in globals.css).
+const KM_ROW = 84;
+const KM_OFFSETS = [8, 52, 92, 52];
+const KM_NODE = 64;
+
+function pathPoints(levels: KmLevel[]) {
+  return levels.map((level, index) => {
+    const size = level.kind === 'boss' ? KM_NODE + 12 : KM_NODE;
+    return `${KM_OFFSETS[index % 4] + size / 2},${index * KM_ROW + KM_ROW / 2}`;
+  }).join(' ');
 }
 
 function newSeed() {
@@ -66,7 +80,8 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
 
   if (screen.name === 'play') {
     return (
-      <main className='kmg-page' data-learner={learner}>
+      <main className='kmg-page' data-learner={learner} data-screen='play'>
+        <KmScene world={screen.level.world} variant='play' />
         <KmPlay
           level={screen.level}
           seed={screen.seed}
@@ -80,9 +95,15 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
   if (screen.name === 'result') {
     const { result, level } = screen;
     return (
-      <main className='kmg-page' data-learner={learner}>
+      <main className='kmg-page' data-learner={learner} data-screen='play'>
+        <KmScene world={level.world} variant='play' />
+        {result.finished ? (
+          <div className='kmg-confetti' aria-hidden='true'>
+            {['🍎', '👑', '⭐', '🍏', '🌼', '👑', '🍎', '⭐', '🍏', '🌼'].map((emoji, index) => <span key={index} className={`kmg-confetti-${index + 1}`}>{emoji}</span>)}
+          </div>
+        ) : null}
         <section className='kmg-result' aria-live='polite'>
-          <p className='kmg-result-emoji' aria-hidden='true'>{result.finished ? (result.crowns === 3 ? '🏆' : '🎉') : '🌱'}</p>
+          <p className='kmg-result-emoji' aria-hidden='true'>{result.finished ? (result.crowns === 3 ? '🏆' : '🦊') : '🌱'}</p>
           <h1 className='kmg-result-title'>{result.finished ? 'Tase läbitud!' : 'Proovi uuesti'}</h1>
           <p className='kmg-result-level'>{level.title}</p>
           <Crowns count={result.crowns} label={`Selle vooru kroonid: ${result.crowns} / 3`} />
@@ -118,6 +139,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
             const open = worldOpen(KM_WORLDS, world.id, startWorld, crowns);
             const [have, of] = worldCrowns(world, crowns);
             const states: Record<string, KmLevelState> = open ? levelStates(world, startWorld, crowns) : {};
+            const currentLevelId = world.levels.find((level) => states[level.id] === 'open')?.id ?? null;
             return (
               <li key={world.id} className='kmg-world' data-open={open}>
                 <div className='kmg-world-head'>
@@ -129,31 +151,39 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
                   {open ? <span className='kmg-world-count' aria-label={`Kroone ${have} / ${of}`}>👑 {have}/{of}</span> : <span className='kmg-world-lock'>{world.ready ? '🔒' : 'Tulekul'}</span>}
                 </div>
                 {open ? (
-                  <ol className='kmg-path'>
-                    {world.levels.map((level) => {
-                      const state = states[level.id] ?? 'locked';
-                      return (
-                        <li key={level.id} className='kmg-node-row'>
-                          <button
-                            type='button'
-                            className='kmg-node'
-                            data-state={state}
-                            data-kind={level.kind}
-                            disabled={state === 'locked'}
-                            onClick={() => setScreen({ name: 'intro', level })}
-                            aria-label={`${level.index}. ${level.title}${state === 'locked' ? ' (lukus)' : ''}`}
-                          >
-                            <span className='kmg-node-emoji' aria-hidden='true'>{state === 'locked' ? '🔒' : level.emoji}</span>
-                          </button>
-                          <span className='kmg-node-text'>
-                            <span className='kmg-node-kind'>{KIND_LABEL[level.kind]}</span>
-                            <span className='kmg-node-title'>{level.title}</span>
-                            <Crowns count={crowns.get(level.id) ?? 0} />
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ol>
+                  <div className='kmg-path-wrap'>
+                    <KmScene world={world.id} variant='map' />
+                    <svg className='kmg-path-line' width={160} height={world.levels.length * KM_ROW} aria-hidden='true'>
+                      <polyline points={pathPoints(world.levels)} />
+                    </svg>
+                    <ol className='kmg-path'>
+                      {world.levels.map((level) => {
+                        const state = states[level.id] ?? 'locked';
+                        const current = level.id === currentLevelId;
+                        return (
+                          <li key={level.id} className='kmg-node-row' data-current={current}>
+                            <button
+                              type='button'
+                              className='kmg-node'
+                              data-state={state}
+                              data-kind={level.kind}
+                              disabled={state === 'locked'}
+                              onClick={() => setScreen({ name: 'intro', level })}
+                              aria-label={`${level.index}. ${level.title}${state === 'locked' ? ' (lukus)' : ''}`}
+                            >
+                              <span className='kmg-node-emoji' aria-hidden='true'>{state === 'locked' ? '🔒' : level.emoji}</span>
+                              {current ? <span className='kmg-node-bubble' aria-hidden='true'>Alusta!</span> : null}
+                            </button>
+                            <span className='kmg-node-text'>
+                              <span className='kmg-node-kind'>{KIND_LABEL[level.kind]}</span>
+                              <span className='kmg-node-title'>{level.title}</span>
+                              <Crowns count={crowns.get(level.id) ?? 0} />
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
                 ) : null}
               </li>
             );

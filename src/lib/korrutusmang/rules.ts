@@ -6,10 +6,10 @@ import type { KmAnswer, KmLevelProgress, KmQuestion, KmRoundResult, KmWorld } fr
 
 export const KM_HEARTS = 3;
 
-// The world each child starts in (plan: Kirsi has not met multiplication yet;
-// Kiur has, but it is not solid, so he starts one world up). Worlds below the
-// start are open for free practice.
-export const KM_START_WORLD: Record<'kiur' | 'kirsi', number> = { kirsi: 1, kiur: 2 };
+// The world each child starts in. Both start at world 1 and open the map
+// level by level (Kaur 5.12: the same setup for both). Worlds below the start
+// are open for free practice.
+export const KM_START_WORLD: Record<'kiur' | 'kirsi', number> = { kirsi: 1, kiur: 1 };
 
 // Grades a round from the answers in the order they were given. A wrong answer
 // costs a heart and sends the question to the back of the queue; the round is

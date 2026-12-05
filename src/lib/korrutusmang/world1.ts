@@ -1,5 +1,6 @@
-// World 1, "Rühmade mets": what multiplication means before any table is
-// learned. Equal groups, counting in jumps, rows of things, the × sign and
+// World 1, "Õunamets": what multiplication means before any table is
+// learned. The child never sees the word "rühm" (Kaur 5.12: too abstract);
+// things sit in baskets, nests and bags instead. Equal baskets, counting in jumps, rows of things, the × sign and
 // fair sharing (the first step towards division). Built for Kirsi (1st grade),
 // so numbers stay small and most answers are tapped, not typed.
 
@@ -7,16 +8,17 @@ import { randomInt, shuffleWithRng, type RNG } from '@/lib/random';
 import { DIVIDE, TIMES } from '@/lib/korrutusmang/signs';
 import type { KmQuestion, KmVisual } from '@/lib/korrutusmang/types';
 
-type Thing = { emoji: string; many: string; container: string; inside: string };
+type Thing = { emoji: string; many: string; container: string; inside: string; one: string; all: string };
 
 // `many` is the partitive after a number ("3 õuna"); `container` the
-// partitive of the container after a number ("3 korvi"), `inside` its inessive.
+// partitive of the container after a number ("3 korvi"), `inside` its
+// inessive, `one` its nominative and `all` its nominative plural.
 const THINGS: readonly Thing[] = [
-  { emoji: '🍎', many: 'õuna', container: 'korvi', inside: 'korvis' },
-  { emoji: '🍄', many: 'seent', container: 'korvi', inside: 'korvis' },
-  { emoji: '🥚', many: 'muna', container: 'pesa', inside: 'pesas' },
-  { emoji: '🌰', many: 'tõru', container: 'kotti', inside: 'kotis' },
-  { emoji: '🐟', many: 'kala', container: 'ämbrit', inside: 'ämbris' }
+  { emoji: '🍎', many: 'õuna', container: 'korvi', inside: 'korvis', one: 'korv', all: 'korvid' },
+  { emoji: '🍄', many: 'seent', container: 'korvi', inside: 'korvis', one: 'korv', all: 'korvid' },
+  { emoji: '🥚', many: 'muna', container: 'pesa', inside: 'pesas', one: 'pesa', all: 'pesad' },
+  { emoji: '🌰', many: 'tõru', container: 'kotti', inside: 'kotis', one: 'kott', all: 'kotid' },
+  { emoji: '🐟', many: 'kala', container: 'ämbrit', inside: 'ämbris', one: 'ämber', all: 'ämbrid' }
 ];
 
 const FLOWERS = [
@@ -77,9 +79,9 @@ export function groupsCount(rng: RNG, id: string, maxGroups: number, maxSize: nu
     options: numberOptions(rng, total, [total + size, total - size, groups + size]),
     answer: String(total),
     explanation: {
-      what: `On ${groups} võrdset rühma ja igas rühmas on ${size}.`,
-      how: `Liida rühmad kokku: ${repeatedSum(size, groups)} = ${total}.`,
-      why: 'Kui igas rühmas on sama palju, liidame sama arvu nii mitu korda, kui palju on rühmi.'
+      what: `On ${groups} ${thing.container} ja igas ${thing.inside} on ${size} ${thing.many}.`,
+      how: `Liida kõik ${thing.all} kokku: ${repeatedSum(size, groups)} = ${total}.`,
+      why: `Kui igas ${thing.inside} on sama palju, liidame arvu ${size} nii mitu korda, kui mitu ${thing.container} on.`
     }
   };
 }
@@ -99,9 +101,9 @@ export function groupsToAddition(rng: RNG, id: string, maxGroups: number, maxSiz
     options: textOptions(rng, answer, [repeatedSum(groups, size), `${groups} + ${size}`, repeatedSum(size, groups + 1)]),
     answer,
     explanation: {
-      what: `Pildil on ${groups} rühma ja igas rühmas ${size} ${thing.many}.`,
-      how: `Iga rühm on üks liidetav: ${answer}.`,
-      why: `Arv ${size} tuleb liita ${groups} korda, sest rühmi on ${groups}.`
+      what: `Pildil on ${groups} ${thing.container} ja igas ${thing.inside} ${size} ${thing.many}.`,
+      how: `Iga ${thing.one} annab ühe liidetava: ${answer}.`,
+      why: `Arv ${size} tuleb liita ${groups} korda, sest ${thing.container} on ${groups}.`
     }
   };
 }
@@ -143,7 +145,7 @@ export function arrayCount(rng: RNG, id: string, maxRows: number, maxCols: numbe
     explanation: {
       what: `Igas reas on ${cols} ja ridu on ${rows}.`,
       how: `${repeatedSum(cols, rows)} = ${total}, ehk ${rows} ${TIMES} ${cols} = ${total}.`,
-      why: 'Read on nagu rühmad: igas reas on sama palju.'
+      why: 'Read on nagu korvid: igas reas on sama palju.'
     }
   };
 }
@@ -182,7 +184,7 @@ export function pictureMultiplication(rng: RNG, id: string, maxGroups: number, m
     options: [],
     answer: String(total),
     explanation: {
-      what: `${groups} ${TIMES} ${size} tähendab ${groups} rühma, igas ${size}.`,
+      what: `${groups} ${TIMES} ${size} tähendab ${groups} ${thing.container}, igas ${size} ${thing.many}.`,
       how: `${repeatedSum(size, groups)} = ${total}.`,
       why: 'Korrutamine on sama arvu kiire liitmine.'
     }

@@ -8,6 +8,9 @@ import KmVisualView from './KmVisualView';
 
 type Feedback = { correct: boolean; given: string } | null;
 
+const PRAISE = ['Tubli!', 'Väga hea!', 'Super!', 'Õige!', 'Hästi tehtud!'];
+const COMFORT = ['Pole hullu!', 'Proovime koos!', 'Vaata, kuidas see käib:'];
+
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'] as const;
 
 // One round of a level. Questions come from the seed; a wrong answer costs a
@@ -71,7 +74,7 @@ export default function KmPlay({ level, seed, onDone, onQuit }: {
         </span>
       </header>
 
-      <div className='kmg-question'>
+      <div className='kmg-question' key={`${current}-${answers.length - (feedback ? 1 : 0)}`} data-feedback={feedback ? (feedback.correct ? 'right' : 'wrong') : 'none'}>
         {question.visual ? <KmVisualView visual={question.visual} /> : null}
         <p className='kmg-prompt'>{question.prompt}</p>
       </div>
@@ -104,7 +107,13 @@ export default function KmPlay({ level, seed, onDone, onQuit }: {
 
       {feedback ? (
         <div className='kmg-feedback' data-correct={feedback.correct} role='status'>
-          <p className='kmg-feedback-title'>{feedback.correct ? 'Õige! 🎉' : `Õige vastus on ${question.answer}`}</p>
+          <div className='kmg-mascot-row'>
+            <span className='kmg-mascot' aria-hidden='true'>🦊</span>
+            <p className='kmg-feedback-title'>
+              <span className='kmg-feedback-cheer'>{feedback.correct ? PRAISE[answers.length % PRAISE.length] : COMFORT[answers.length % COMFORT.length]}</span>
+              {feedback.correct ? null : <span className='kmg-feedback-answer'>Õige vastus on {question.answer}</span>}
+            </p>
+          </div>
           {showWhy ? (
             <dl className='kmg-why'>
               <dt>Mida küsitakse?</dt><dd>{question.explanation.what}</dd>
