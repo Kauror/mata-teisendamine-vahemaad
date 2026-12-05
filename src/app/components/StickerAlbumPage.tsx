@@ -15,6 +15,8 @@ import { ALL_STICKERS, STICKER_PAGES, pageById, type Sticker } from '@/lib/stick
 import type { Learner } from '@/lib/shared/types';
 
 type AlbumData = {
+  // The parent's switch; absent from an older server means on.
+  enabled?: boolean;
   balance: number;
   price: number;
   owned: Array<{ stickerId: string; acquiredAt: string }>;
@@ -69,7 +71,9 @@ export default function StickerAlbumPage({ learner }: { learner: Learner }) {
   const price = data?.price ?? 0;
   const balance = data?.balance ?? null;
   const missingStars = balance === null ? 0 : Math.max(0, price - balance);
-  const canBuy = online && data !== null && !pageFull && missingStars === 0 && !busy;
+  // The parent turned the album off: nothing to show or buy (owned stickers stay saved).
+  const closed = data?.enabled === false;
+  const canBuy = online && data !== null && !closed && !pageFull && missingStars === 0 && !busy;
 
   const buy = async () => {
     if (!canBuy) return;
@@ -124,7 +128,9 @@ export default function StickerAlbumPage({ learner }: { learner: Learner }) {
 
         {loadFailed && <p className='offline-warning' role='status'>Albumit ei saanud laadida. Albumi vaatamiseks ja kleepsude ostmiseks on vaja internetiühendust.</p>}
         {error && <p className='error'>{error}</p>}
+        {closed && <p className='offline-warning' role='status'>Kleepsualbum on praegu suletud.</p>}
 
+        {!closed && <>
         <p className='album-total'>Kogutud <strong>{owned.size}/{ALL_STICKERS.length}</strong> kleepsu</p>
 
         <nav className='album-tabs' aria-label='Albumi lehed'>
@@ -180,6 +186,7 @@ export default function StickerAlbumPage({ learner }: { learner: Learner }) {
           <button type='button' className='album-buy' disabled={!canBuy} onClick={buy}>{buyLabel}</button>
           {!pageFull && <small className='album-hint'>{page.family ? 'Kleeps tuleb sellele lehele ja on alati uus.' : 'Kleeps tuleb sellele lehele ja on alati uus. Kuldne ✨ on haruldane.'}</small>}
         </section>
+        </>}
       </section>
 
       {reveal && (

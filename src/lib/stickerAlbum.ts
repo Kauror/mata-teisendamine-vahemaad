@@ -7,6 +7,9 @@ export type OwnedSticker = { stickerId: string; acquiredAt: string };
 
 export type StickerAlbum = {
   learner: Learner;
+  // The parent's switch (Vanem → Pood). Off: the shop card and the home
+  // header button are hidden and no sticker can be bought; owned stickers stay.
+  enabled: boolean;
   balance: number;
   price: number;
   owned: OwnedSticker[];
@@ -19,6 +22,29 @@ export type StickerPurchaseResult = {
   balanceAfter: number;
 };
 
+// Code review 5.12: the album had no parent switch. Kept per child in
+// parent_settings like the family notice, so no migration is needed; a child
+// with no row has the album on, as it was when the album went live.
+const ALBUM_ENABLED_KEY = (learner: Learner) => `sticker_album_enabled:${learner}`;
+
+export function isStickerAlbumEnabled(learner: Learner): boolean {
+  const row = db.prepare('SELECT value FROM parent_settings WHERE key = ?').get(ALBUM_ENABLED_KEY(learner)) as { value: string } | undefined;
+  return row?.value !== '0';
+}
+
+export function setStickerAlbumEnabled(learner: Learner, enabled: boolean): boolean {
+  db.prepare(`
+    INSERT INTO parent_settings (key, value, updatedAt)
+    VALUES (?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt
+  `).run(ALBUM_ENABLED_KEY(learner), enabled ? '1' : '0', nowIso());
+  return enabled;
+}
+
+export function stickerAlbumSwitches(): Record<Learner, boolean> {
+  return { kiur: isStickerAlbumEnabled('kiur'), kirsi: isStickerAlbumEnabled('kirsi') };
+}
+
 function ownedIds(learner: Learner) {
   const rows = db.prepare('SELECT stickerId FROM child_stickers WHERE learner = ?').all(learner) as Array<{ stickerId: string }>;
   return new Set(rows.map((row) => row.stickerId));
@@ -28,6 +54,7 @@ export function getStickerAlbum(learner: Learner): StickerAlbum {
   const owned = db.prepare('SELECT stickerId, acquiredAt FROM child_stickers WHERE learner = ? ORDER BY acquiredAt, id').all(learner) as OwnedSticker[];
   return {
     learner,
+    enabled: isStickerAlbumEnabled(learner),
     balance: getBalance(learner),
     price: STICKER_PRICE_STARS,
     // A sticker retired from the catalogue stays in the table but is not shown.
@@ -73,6 +100,8 @@ export function purchaseSticker(
       }
     }
 
+    // A retry of a purchase made while the album was on still answers above.
+    if (!isStickerAlbumEnabled(learner)) throw new Error('Kleepsualbum on praegu suletud.');
     const page = pageById(pageId);
     if (!page) throw new Error('Sellist albumi lehte ei ole.');
     const owned = ownedIds(learner);

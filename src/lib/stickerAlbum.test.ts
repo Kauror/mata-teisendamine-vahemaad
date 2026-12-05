@@ -2,14 +2,14 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import db from '@/lib/db';
-import { getStickerAlbum, purchaseSticker } from '@/lib/stickerAlbum';
+import { getStickerAlbum, isStickerAlbumEnabled, purchaseSticker, setStickerAlbumEnabled, stickerAlbumSwitches } from '@/lib/stickerAlbum';
 import { ALL_STICKERS, STICKER_PAGES, STICKER_PRICE_STARS, pageById, pickSticker } from '@/lib/stickers';
-import { getChildStore } from '@/lib/store';
+import { getChildStore, getParentStoreDashboard } from '@/lib/store';
 import { getBalance, manualPointAdjustment } from '@/lib/tasks';
 
 beforeEach(() => {
   db.pragma('foreign_keys = OFF');
-  db.exec('DELETE FROM child_stickers; DELETE FROM store_purchases; DELETE FROM point_ledger;');
+  db.exec("DELETE FROM child_stickers; DELETE FROM store_purchases; DELETE FROM point_ledger; DELETE FROM parent_settings WHERE key LIKE 'sticker_album_enabled:%';");
   db.pragma('foreign_keys = ON');
 });
 
@@ -88,5 +88,33 @@ describe('buying stickers', () => {
     manualPointAdjustment('kiur', 10, 'test');
     const bought = purchaseSticker('kiur', 'riigid', key(2));
     expect(getChildStore('kiur').purchases[0]).toMatchObject({ titleSnapshot: `Kleeps: ${bought.sticker.emoji} ${bought.sticker.name}`, priceSnapshot: STICKER_PRICE_STARS });
+  });
+});
+
+describe('parent switch (code review 5.12)', () => {
+  it('is on for both children until the parent turns it off', () => {
+    expect(stickerAlbumSwitches()).toEqual({ kiur: true, kirsi: true });
+    expect(getStickerAlbum('kiur').enabled).toBe(true);
+    expect(getChildStore('kiur').albumEnabled).toBe(true);
+    expect(getParentStoreDashboard().stickerAlbum).toEqual({ kiur: true, kirsi: true });
+  });
+
+  it('turns one child off: no purchase, owned stickers kept, the other child unaffected', () => {
+    manualPointAdjustment('kiur', 20, 'test');
+    manualPointAdjustment('kirsi', 20, 'test');
+    purchaseSticker('kiur', 'mets', key(901));
+    setStickerAlbumEnabled('kiur', false);
+    expect(isStickerAlbumEnabled('kiur')).toBe(false);
+    expect(getChildStore('kiur').albumEnabled).toBe(false);
+    expect(getStickerAlbum('kiur')).toMatchObject({ enabled: false, owned: [expect.objectContaining({ stickerId: expect.any(String) })] });
+    const balance = getBalance('kiur');
+    expect(() => purchaseSticker('kiur', 'mets', key(902))).toThrow('Kleepsualbum on praegu suletud.');
+    expect(getBalance('kiur')).toBe(balance);
+    // A retry of the purchase made while the album was on still answers.
+    expect(purchaseSticker('kiur', 'mets', key(901)).pageId).toBe('mets');
+    expect(getBalance('kiur')).toBe(balance);
+    expect(purchaseSticker('kirsi', 'mets', key(903)).pageId).toBe('mets');
+    setStickerAlbumEnabled('kiur', true);
+    expect(purchaseSticker('kiur', 'mets', key(904)).pageId).toBe('mets');
   });
 });
