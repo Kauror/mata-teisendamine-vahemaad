@@ -3,20 +3,29 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import example from '@/lib/schoolTimetable.example.json';
-import { readSyncState, runScheduledTimetableSync, timetableSyncStateFile, writeSyncState } from '@/lib/server/timetableSync';
+import { edupageTables } from '@/lib/edupageTimetable';
+import { applyEdupageTimetable, readSyncState, runScheduledTimetableSync, timetableSyncStateFile, timetableSyncStatus, writeSyncState } from '@/lib/server/timetableSync';
 
-const tables = [
-  { id: 'periods', data_rows: [{ id: '1', period: '1', starttime: '08:00', endtime: '08:45' }, { id: '2', period: '2', starttime: '08:55', endtime: '09:40' }] },
+type Table = { id: string; data_rows: Array<Record<string, unknown>> };
+const BELLS: Array<[string, string]> = [['08:00', '08:45'], ['08:55', '09:40'], ['09:50', '10:35'], ['10:45', '11:30'], ['11:40', '12:25'], ['12:35', '13:20']];
+// A whole school week: 1b has four lessons a day, 4c five (the example file
+// has 18 and 25 a week, so neither looks half-loaded).
+const fullWeek = (kirsiDays = '11111', kiurDays = '11111', bells = BELLS): Table[] => [
+  { id: 'periods', data_rows: bells.map(([start, end], index) => ({ id: String(index + 1), period: String(index + 1), starttime: start, endtime: end })) },
   { id: 'classes', data_rows: [{ id: 'c1', name: '1b' }, { id: 'c4', name: '4c' }] },
   { id: 'subjects', data_rows: [{ id: 's1', name: 'Matemaatika' }, { id: 's2', name: 'Eesti keel' }] },
-  { id: 'lessons', data_rows: [{ id: 'l1', subjectid: 's1', classids: ['c1'] }, { id: 'l2', subjectid: 's2', classids: ['c4'] }] },
-  { id: 'cards', data_rows: [{ id: 'k1', lessonid: 'l1', period: '1', days: '10000' }, { id: 'k2', lessonid: 'l2', period: '2', days: '01000' }] }
+  { id: 'lessons', data_rows: [{ id: 'l1', subjectid: 's1', classids: ['c1'], durationperiods: 4 }, { id: 'l2', subjectid: 's2', classids: ['c4'], durationperiods: 5 }] },
+  { id: 'cards', data_rows: [{ id: 'k1', lessonid: 'l1', period: '1', days: kirsiDays }, { id: 'k2', lessonid: 'l2', period: '1', days: kiurDays }] }
 ];
+let tables: Table[] = fullWeek();
+const table = (id: string) => tables.find((entry) => entry.id === id)!;
+const parsed = () => edupageTables({ r: { dbiAccessorRes: { tables } } });
 
 let dir: string;
 let file: string;
 
 beforeEach(() => {
+  tables = fullWeek();
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-sync-'));
   file = path.join(dir, 'school-timetable.json');
   fs.writeFileSync(file, JSON.stringify(example));
@@ -47,7 +56,7 @@ describe('the scheduled timetable sync', () => {
     expect(lines).toEqual(['School timetable sync (weekly): updated from EduPage.']);
     const written = JSON.parse(fs.readFileSync(file, 'utf8'));
     expect(written.children.kirsi.className).toBe('1B');
-    expect(written.children.kirsi.days[0].lessons).toEqual(['Matemaatika']);
+    expect(written.children.kirsi.days[0].lessons).toEqual(['Matemaatika', 'Matemaatika', 'Matemaatika', 'Matemaatika']);
     expect(written.children.kirsi.days[0].clubs).toEqual(example.children.kirsi.days[0].clubs);
     expect(fs.existsSync(`${file}.bak`)).toBe(true);
     expect(readSyncState(stateFile)).toMatchObject({ lastCheckAt: '2026-12-04T10:00:00.000Z', school: 'kristiine' });
@@ -61,5 +70,69 @@ describe('the scheduled timetable sync', () => {
     expect(await runScheduledTimetableSync(new Date('2027-01-02T10:00:00Z'), () => {})).toBe('failed');
     expect(readSyncState()).toMatchObject({ lastError: 'EduPage getTTViewerData: HTTP 503.', window: { resume: '2027-01-04', found: false } });
     expect(await runScheduledTimetableSync(new Date('2027-01-03T10:00:00Z'), () => {})).not.toBe('not-due');
+  });
+});
+
+describe('guards against an empty or half-filled EduPage answer (code review 5.12)', () => {
+  const configure = () => writeSyncState({ school: 'kristiine', children: { kiur: { className: '4c' }, kirsi: { className: '1b' } } });
+
+  it.each([
+    ['no lessons at all', () => fullWeek('00000', '00000'), 'Kiur: EduPage gave no lessons'],
+    ['a weekday without lessons', () => fullWeek('11110'), 'Kirsi: no lessons on R'],
+    ['no bell times', () => fullWeek('11111', '11111', []), 'EduPage gave no bell times']
+  ])('refuses %s, keeps the file and shows the failure', async (_name, answer, reason) => {
+    configure();
+    tables = answer();
+    const before = fs.readFileSync(file, 'utf8');
+    const lines: string[] = [];
+    expect(await runScheduledTimetableSync(new Date('2026-12-04T10:00:00Z'), (line) => lines.push(line))).toBe('failed');
+    expect(fs.readFileSync(file, 'utf8')).toBe(before);
+    expect(fs.existsSync(`${file}.bak`)).toBe(false);
+    expect(lines.at(-1)).toContain(reason);
+    expect(timetableSyncStatus()).toMatchObject({ configured: true, lastError: expect.stringContaining(reason), lastOkAt: null });
+  });
+
+  it('refuses a week with far fewer lessons than the current one, unless forced', () => {
+    const days = Array.from({ length: 5 }, () => ({ lessons: Array.from({ length: 8 }, () => 'Matemaatika'), clubs: [], bring: [] }));
+    fs.writeFileSync(file, JSON.stringify({ ...example, children: { ...example.children, kirsi: { className: '1B', days } } }));
+    expect(() => applyEdupageTimetable(parsed(), { kirsi: { className: '1b' } }, { file }))
+      .toThrow('EduPage timetable looks incomplete (Kirsi: 20 lessons a week instead of 40); the current timetable was kept.');
+    expect(applyEdupageTimetable(parsed(), { kirsi: { className: '1b' } }, { file, force: true }).changed).toBe(true);
+  });
+
+  it('a later good check clears the failure', async () => {
+    configure();
+    tables = fullWeek('00000');
+    await runScheduledTimetableSync(new Date('2026-12-04T10:00:00Z'), () => {});
+    tables = fullWeek();
+    expect(await runScheduledTimetableSync(new Date('2026-12-12T10:00:00Z'), () => {})).toBe('checked');
+    expect(timetableSyncStatus()).toEqual({ configured: true, lastCheckAt: '2026-12-12T10:00:00.000Z', lastOkAt: '2026-12-12T10:00:00.000Z', lastError: null });
+  });
+
+  it('keeps the five most recent earlier files', () => {
+    for (let round = 0; round < 7; round += 1) {
+      // A different class name in the file each round, so every sync rewrites it.
+      const current = JSON.parse(fs.readFileSync(file, 'utf8'));
+      current.children.kirsi.className = `round ${round}`;
+      fs.writeFileSync(file, JSON.stringify(current));
+      applyEdupageTimetable(parsed(), { kirsi: { className: '1b' } }, { file });
+    }
+    const kept = fs.readdirSync(dir).filter((name) => name.startsWith('school-timetable.json.bak')).sort();
+    expect(kept).toEqual(['school-timetable.json.bak', 'school-timetable.json.bak.1', 'school-timetable.json.bak.2', 'school-timetable.json.bak.3', 'school-timetable.json.bak.4']);
+    // Newest first: .bak is round 6's file, .bak.4 round 2's.
+    expect(JSON.parse(fs.readFileSync(`${file}.bak`, 'utf8')).children.kirsi.className).toBe('round 6');
+    expect(JSON.parse(fs.readFileSync(`${file}.bak.4`, 'utf8')).children.kirsi.className).toBe('round 2');
+  });
+
+  it('logs which subject a group split kept and remembers the list', async () => {
+    writeSyncState({ school: 'kristiine', children: { kirsi: { className: '1b' } } });
+    table('subjects').data_rows.push({ id: 's3', name: 'Kehaline kasvatus' });
+    tables.push({ id: 'groups', data_rows: [{ id: 'g1', classid: 'c1', name: '1. rühm' }, { id: 'g2', classid: 'c1', name: '2. rühm' }] });
+    table('lessons').data_rows.push({ id: 'l3', subjectid: 's3', classids: ['c1'], groupids: ['g2'] });
+    table('cards').data_rows.push({ id: 'k3', lessonid: 'l3', period: '1', days: '10000' });
+    const lines: string[] = [];
+    expect(await runScheduledTimetableSync(new Date('2026-12-04T10:00:00Z'), (line) => lines.push(line))).toBe('checked');
+    expect(lines).toContain('School timetable: group split, kept Kirsi E 1. tund: Matemaatika (rühmades ka Kehaline kasvatus).');
+    expect(readSyncState().splits).toEqual(['Kirsi E 1. tund: Matemaatika (rühmades ka Kehaline kasvatus)']);
   });
 });

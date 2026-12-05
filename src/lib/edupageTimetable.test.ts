@@ -78,7 +78,7 @@ describe('the EduPage timetable', () => {
   it('takes every group by default, and follows a chosen group', () => {
     const week = classWeek(tables, '4c');
     expect(week.days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
-    expect(week.splits).toEqual(['T 1. tund: Kunst / tööõpetus / Kehaline kasvatus']);
+    expect(week.splits).toEqual(['T 1. tund: Kunst / tööõpetus (rühmades ka Kehaline kasvatus)']);
     expect(classWeek(tables, '4c', ['Poisid']).days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
     expect(classWeek(tables, '4c', ['tüdrukud']).days[1]).toEqual(['Kehaline kasvatus', 'Inimeseõpetus']);
     expect(() => classWeek(tables, '4c', ['Rühm 3'])).toThrow(/no group/);
