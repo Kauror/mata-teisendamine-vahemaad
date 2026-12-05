@@ -42,6 +42,8 @@ export type StoreItem = {
 
 export type StoreDashboard = {
   items: StoreItem[];
+  // Kleepsualbum on or off per child (on when the server predates the switch).
+  stickerAlbum?: Record<Learner, boolean>;
   purchases: Array<{ id: number; learner: Learner; titleSnapshot: string; priceSnapshot: number; purchasedAt: string }>;
 };
 

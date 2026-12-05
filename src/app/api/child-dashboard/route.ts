@@ -3,6 +3,7 @@ import { getChildDashboard, todayDateString } from '@/lib/tasks';
 import { getAchievements } from '@/lib/achievements';
 import { getActiveLearningStreak } from '@/lib/learningPoints';
 import { ensureMonthlyPrizeAwarded, getMonthlyCelebration, getMonthlyTrophies } from '@/lib/monthlyCompetition';
+import { isStickerAlbumEnabled } from '@/lib/stickerAlbum';
 import { getStreakFreezeState, settleStreakFreezes } from '@/lib/streakFreeze';
 import { studyDates } from '@/lib/studyDays';
 import { isPeekingRequest } from '@/lib/server/peekRequest';
@@ -34,6 +35,8 @@ export async function GET(req: NextRequest) {
     streakFreeze: getStreakFreezeState(learner, today),
     trophies: getMonthlyTrophies(learner, today),
     monthlyCelebration: getMonthlyCelebration(learner, today),
-    achievements: getAchievements(learner, today, dates)
+    achievements: getAchievements(learner, today, dates),
+    // The parent's Kleepsualbum switch: off hides the header button.
+    albumEnabled: isStickerAlbumEnabled(learner)
   });
 }

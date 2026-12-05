@@ -13,7 +13,7 @@ import { LearningSettingsPanel } from '@/app/components/parent/LearningSettingsP
 import { LibraryPanel } from '@/app/components/parent/LibraryPanel';
 import { ParentAccordionSection } from '@/app/components/parent/ParentAccordionSection';
 import { RewardsPanel } from '@/app/components/parent/RewardsPanel';
-import { SchoolPanel } from '@/app/components/parent/SchoolPanel';
+import { SchoolPanel, TimetableSyncNotice } from '@/app/components/parent/SchoolPanel';
 import { StarsPanel } from '@/app/components/parent/StarsPanel';
 import { StorePanel } from '@/app/components/parent/StorePanel';
 import { TasksPanel } from '@/app/components/parent/TasksPanel';
@@ -125,6 +125,7 @@ function ParentHubView({ view, tab }: { view: ParentView; tab?: ParentHaldaTab }
         {view === 'tana' && (
           <>
             <DeviceBindingNotice />
+            <TimetableSyncNotice />
             <ApprovalsPanel />
             <KaardimangPlayCard />
             <TodayChildren />

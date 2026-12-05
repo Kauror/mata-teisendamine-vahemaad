@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { itemWord } from '@/lib/history';
 import { learnerLabel, parseWeekdays, STOCK_LABELS, timeLabel, VISIBILITY_LABELS, WEEKDAYS } from './format';
 import { failureMessage, jsonInit } from './parentApi';
-import type { StoreDashboard, StoreItem, StoreStockType, StoreVisibility } from './types';
+import type { Learner, StoreDashboard, StoreItem, StoreStockType, StoreVisibility } from './types';
 import { useParentApi, useParentResource, useParentSaving } from './useParentApi';
 
 const emptyStoreForm = {
@@ -51,6 +51,19 @@ export function StorePanel({ onSummary, adding = false, onAddDone }: { onSummary
   useEffect(() => {
     if (itemCount !== null) onSummary(`${itemCount} ${itemWord(itemCount)}`);
   }, [itemCount, onSummary]);
+
+  const setAlbum = (learner: Learner, enabled: boolean) => api.guarded(async () => {
+    api.setError('');
+    api.setNotice('');
+    const res = await api.request('/api/parent/sticker-album', jsonInit('POST', { learner, enabled }));
+    if (!res.ok) {
+      api.setError(await failureMessage(res, 'Albumi seadet ei saanud muuta.'));
+      return;
+    }
+    const body = await res.json().catch(() => ({})) as { stickerAlbum?: Record<Learner, boolean> };
+    if (body.stickerAlbum) setStore((current) => current ? { ...current, stickerAlbum: body.stickerAlbum } : current);
+    api.setNotice(`${learnerLabel(learner)}: kleepsualbum ${enabled ? 'sees' : 'väljas'}.`);
+  });
 
   const resetStoreForm = () => {
     setEditingStoreId(null);
@@ -168,6 +181,22 @@ export function StorePanel({ onSummary, adding = false, onAddDone }: { onSummary
           ))}
           {!store && <p className='pv-hint'>Laadin...</p>}
           {store && store.items.length === 0 && <p className='pv-hint'>Poe esemeid ei ole loodud. Lisa esimene nupuga „+ Lisa“.</p>}
+        </div>
+      </section>
+      <section className='parent-card pv-card' aria-label='Kleepsualbum'>
+        <h3>Kleepsualbum</h3>
+        <p className='pv-hint'>Välja lülitatud album kaob lapse poest ja avalehelt ning kleepse osta ei saa. Ostetud kleepsud jäävad alles.</p>
+        <div className='parent-form'>
+          {(['kiur', 'kirsi'] as const).map((learner) => (
+            <label key={learner} className='parent-checkbox'>
+              <input
+                type='checkbox'
+                checked={store?.stickerAlbum?.[learner] ?? true}
+                disabled={!store}
+                onChange={(event) => void setAlbum(learner, event.target.checked)}
+              /> {learnerLabel(learner)}: album sees
+            </label>
+          ))}
         </div>
       </section>
       <section className='parent-card pv-card' aria-label='Ostud'>

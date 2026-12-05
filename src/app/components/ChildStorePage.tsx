@@ -59,6 +59,8 @@ type StoreData = {
   items: StoreItem[];
   purchases: Purchase[];
   streakFreeze: StreakFreezeState;
+  // The parent's Kleepsualbum switch; absent from an older server means on.
+  albumEnabled?: boolean;
 };
 
 function childName(learner: Learner) {
@@ -248,14 +250,14 @@ export default function ChildStorePage({ learner }: { learner: Learner }) {
           </section>
         )}
 
-        <Link className='album-card' href={CHILD_PROFILES[learner].album}>
+        {data?.albumEnabled !== false && <Link className='album-card' href={CHILD_PROFILES[learner].album}>
           <span className='album-card-icon' aria-hidden>📒</span>
           <span className='album-card-text'>
             <strong>Kleepsualbum</strong>
             <small>Osta tähtede eest kleepse ja täida albumi lehed</small>
           </span>
           <span aria-hidden>›</span>
-        </Link>
+        </Link>}
 
         {/* A plain list, dearest first: the price is what the children compare. */}
         <ul className='store-list' aria-label='Poe esemed'>
