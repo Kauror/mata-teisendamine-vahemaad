@@ -19,6 +19,8 @@ const ON_OPEN = [
   '/api/parent/kaardimang/competition',
   '/api/parent/monthly-prize',
   '/api/parent/task-reviews',
+  // A failed automatic EduPage timetable check is shown on Today (5.12).
+  '/api/parent/timetable-sync',
   '/api/parent/today'
 ];
 
