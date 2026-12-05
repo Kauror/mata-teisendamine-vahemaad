@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { formatStars } from '@/lib/formatStars';
 import LogicVisualView from '@/app/components/logic/LogicVisualView';
 import {
   generateLogicSession,
@@ -11,7 +11,6 @@ import {
   LOGIC_SUBJECT,
   LOGIC_TOPIC,
   logicExerciseId,
-  logicRoute,
   logicRunnerId,
   type LogicPuzzle,
   type LogicPuzzleType,
@@ -38,12 +37,6 @@ import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runne
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
 import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 import type { Learner } from '@/lib/shared/types';
-
-type Reward = {
-  awardedAmount: number;
-  balanceAfter: number;
-  capReached: boolean;
-} | null;
 
 // What is saved for each answered puzzle. `logicVisual` lets the result screens
 // draw the puzzle again; the score itself is recomputed by the server from the
@@ -88,6 +81,7 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
   const exerciseId = logicExerciseId(learner);
   const runnerId = logicRunnerId(learner);
   const homeHref = `/${learner}`;
+  const router = useRouter();
 
   const [runId, setRunId] = useState<string | null>(null);
   const [seed, setSeed] = useState<number | null>(null);
@@ -96,7 +90,6 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
   const [score, setScore] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
-  const [reward, setReward] = useState<Reward>(null);
   const [saved, setSaved] = useState(false);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
@@ -143,7 +136,11 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
       // the catalogue in which it was hidden; a run stamped with that one
       // would have its stars held. Fetch the current catalogue first.
       const match = { exerciseId, subject: LOGIC_SUBJECT, topic: LOGIC_TOPIC, category: LOGIC_CATEGORY };
-      if (!await isExercisePermittedOffline(learner, match)) await syncNow('nuputamine-catalogue').catch(() => undefined);
+      for (let attempt = 0; attempt < 6 && !await isExercisePermittedOffline(learner, match); attempt += 1) {
+        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 500));
+        await syncNow('nuputamine-catalogue').catch(() => undefined);
+        if (cancelled) return;
+      }
       if (cancelled) return;
       const nextSeed = Date.now();
       const questions = generateLogicSession(learner, nextSeed);
@@ -208,7 +205,7 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
     setSaved(true);
 
     void (async () => {
-      const outcome = await finalizeRunnerSession({
+      await finalizeRunnerSession({
         ...runnerFinalizeContract(runnerId, contractRef.current),
         runId,
         seed: seed ?? 0,
@@ -224,12 +221,15 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
         elapsedSeconds: Math.max(1, elapsedSeconds),
         questions: reviewItems
       });
-      setReward((outcome.reward as Reward) ?? null);
+      // The shared result screen shows the score, the stars' status and every
+      // puzzle again with its solution. A client-side move, like the other
+      // runners: a full page load would cut off the upload just started.
+      router.push(`/tulemus?clientId=${encodeURIComponent(runId)}`);
     })().catch((error) => {
       setSaved(false);
       setStorageError(runnerStorageFailure(error).message);
     });
-  }, [elapsedSeconds, exerciseActive, exerciseId, index, learner, reviewItems, runId, runnerId, saved, score, seed, session, sessionReady]);
+  }, [elapsedSeconds, exerciseActive, exerciseId, index, learner, reviewItems, router, runId, runnerId, saved, score, seed, session, sessionReady]);
 
   const choose = (option: string) => {
     if (exerciseActive !== true || !current || answered || storageError) return;
@@ -280,37 +280,7 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
   }
 
   if (session.length > 0 && index >= session.length) {
-    return (
-      <main className='np-page np-result-page'>
-        <section className='sprint-result-panel np-result-panel'>
-          <header className='sprint-result-header'>
-            <div className='sprint-result-emoji' aria-hidden>🧭</div>
-            <h1 className='sprint-result-title'>Tulemus</h1>
-            <p className='sprint-result-subtitle'>{score === session.length ? 'Kõik mõistatused on lahendatud!' : 'Rada on läbitud.'}</p>
-          </header>
-          <div className='sprint-result-stats-grid'>
-            <article className='sprint-result-stat-card'>
-              <p className='sprint-result-stat-label'>Õigeid</p>
-              <p className='sprint-result-stat-value'>{score}/{LOGIC_QUESTION_COUNT}</p>
-            </article>
-            <article className='sprint-result-stat-card'>
-              <p className='sprint-result-stat-label'>Tähed</p>
-              <p className='sprint-result-stat-value'>{reward ? `+${formatStars(reward.awardedAmount)}` : '...'}</p>
-            </article>
-          </div>
-          {reward ? (
-            <section className='reading-correction-card sprint-reward-card'>
-              <p>Tähed kokku: <strong>{formatStars(reward.balanceAfter)} ⭐</strong></p>
-              {reward.capReached && reward.awardedAmount === 0 ? <p>Tänane õppimise punktipiir on täis.</p> : null}
-            </section>
-          ) : null}
-          <div className='sprint-result-actions'>
-            <button className='sprint-primary-button' onClick={() => window.location.assign(logicRoute(learner))}>▶ Uus rada</button>
-            <Link className='sprint-secondary-button' href={homeHref}>← Harjutused</Link>
-          </div>
-        </section>
-      </main>
-    );
+    return <main className={MAIN_CLASS}><section className={SHELL_CLASS}><p className='np-loading'>Salvestan tulemust...</p></section></main>;
   }
 
   if (!current) return null;

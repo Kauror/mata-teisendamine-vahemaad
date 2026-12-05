@@ -64,7 +64,6 @@ for (const learner of ['kirsi', 'kiur'] as const) {
     await expect(card).toHaveAttribute('href', `/${learner}/nuputamine`);
     await navigateStable(page, `/${learner}/nuputamine`);
 
-    page.on('response', async (response) => { if (response.url().includes('/api/offline/') && process.env.NUPUTAMINE_DEBUG) console.log(response.url(), response.status(), ((await response.text().catch(() => "")).match(/"(reasonCode|rewardSettlementStatus|reviewReasonCode|message|status)":"[^"]*"/g) ?? []).join(" ")); });
     let right = 0;
     for (let step = 1; step <= 8; step += 1) {
       await expect(page.locator('.np-kind')).toContainText(`${step}/8`);
@@ -103,14 +102,17 @@ for (const learner of ['kirsi', 'kiur'] as const) {
       await page.locator('.np-next').click();
     }
 
-    await expect(page.getByRole('heading', { name: 'Tulemus' })).toBeVisible();
-    await expect(page.locator('.sprint-result-stat-value').first()).toHaveText(`${right}/8`);
-    // The server has scored the run itself and answered with the stars.
-    await expect(page.locator('.sprint-result-stat-value').nth(1)).toHaveText(/^\+\d/, { timeout: 20_000 });
+    // The shared result screen: the score, and each puzzle drawn again.
+    await expect(page).toHaveURL(/\/tulemus\?clientId=/);
+    await expect(page.getByRole('heading', { name: 'Harjutus tehtud!' })).toBeVisible();
+    await expect(page.getByText(`${right} / 8 õiget`)).toBeVisible();
+    // The server scored the run itself and found nothing to hold the stars for.
+    await expect(page.locator('.offline-stale-chip')).toHaveText('Salvestatud', { timeout: 20_000 });
+    await expect(page.locator('.result-held-notice')).toHaveCount(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${learner}-result.png`, fullPage: true });
 
-    const history = await page.evaluate(async () => (await fetch('/api/history')).json()) as { attempts?: Array<{ id: number; subject: string; learner: string; score: number; questionCount: number }> } | Array<{ id: number; subject: string; learner: string; score: number; questionCount: number }>;
-    const rows = Array.isArray(history) ? history : history.attempts ?? [];
+    const history = await page.evaluate(async () => (await fetch('/api/history')).json()) as { items?: Array<{ id: number; subject: string; learner: string; score: number; questionCount: number }> } | Array<{ id: number; subject: string; learner: string; score: number; questionCount: number }>;
+    const rows = Array.isArray(history) ? history : history.items ?? [];
     const saved = rows.find((entry) => entry.subject === 'loogika' && entry.learner === learner);
     expect(saved, JSON.stringify(history).slice(0, 400)).toBeTruthy();
     expect(saved!.score).toBe(right);

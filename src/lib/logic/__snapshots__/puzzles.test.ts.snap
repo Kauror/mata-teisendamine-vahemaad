@@ -23,14 +23,14 @@ exports[`Nuputamine generator fingerprint (logic-2026-12) > matches the recorded
   },
   {
     "correctIndex": 0,
-    "explanation": "Õige tee on ← ↑ ↑.",
+    "explanation": "Õige tee on ←︎ ↑︎ ↑︎.",
     "id": "2-siil-tee",
     "level": 1,
     "optionKind": "program",
     "options": [
-      "← ↑ ↑",
-      "← ↑ ←",
-      "← ↑ →",
+      "←︎ ↑︎ ↑︎",
+      "←︎ ↑︎ ←︎",
+      "←︎ ↑︎ →︎",
     ],
     "prompt": "Milline tee viib siili õunani?",
     "rule": "Siil astub iga noolega ühe ruudu noole suunas.",
@@ -66,8 +66,8 @@ exports[`Nuputamine generator fingerprint (logic-2026-12) > matches the recorded
     "type": "rida",
     "visual": {
       "clues": [
-        "Hirv kõnnib hundist eespool.",
-        "Hunt kõnnib rebasest eespool.",
+        "Rebane kõnnib kõige taga.",
+        "Hunt kõnnib kohe hirve taga.",
       ],
       "kind": "clues",
       "scene": "Loomad kõnnivad metsarajal üksteise järel.",
@@ -188,7 +188,7 @@ exports[`Nuputamine generator fingerprint (logic-2026-12) > matches the recorded
           "label": "C",
         },
       ],
-      "program": "← ← ↑ → →",
+      "program": "←︎ ←︎ ↑︎ →︎ →︎",
       "size": 4,
       "start": 11,
       "trace": [
@@ -275,14 +275,14 @@ exports[`Nuputamine generator fingerprint (logic-2026-12) > matches the recorded
   },
   {
     "correctIndex": 0,
-    "explanation": "Õige tee on 3 × (↑) 3 × (→). Lahti kirjutatult: ↑ ↑ ↑ → → →.",
+    "explanation": "Õige tee on 3 × (↑︎) 3 × (→︎). Lahti kirjutatult: ↑︎ ↑︎ ↑︎ →︎ →︎ →︎.",
     "id": "3-siil-tee",
     "level": 1,
     "optionKind": "program",
     "options": [
-      "3 × (↑) 3 × (→)",
-      "3 × (↑) 2 × (→)",
-      "2 × (↑) 3 × (→)",
+      "3 × (↑︎) 3 × (→︎)",
+      "3 × (↑︎) 2 × (→︎)",
+      "2 × (↑︎) 3 × (→︎)",
     ],
     "prompt": "Milline tee viib siili õunani?",
     "rule": "Siil astub iga noolega ühe ruudu. Arv sulgude ees ütleb, mitu korda sulgudes olevaid samme teha.",
@@ -376,7 +376,7 @@ exports[`Nuputamine generator fingerprint (logic-2026-12) > matches the recorded
   },
   {
     "correctIndex": 2,
-    "explanation": "Lahti kirjutatult: ↑ → ↑ → ↓ ↓ ↓. Siil jõuab ruutu C.",
+    "explanation": "Lahti kirjutatult: ↑︎ →︎ ↑︎ →︎ ↓︎ ↓︎ ↓︎. Siil jõuab ruutu C.",
     "id": "6-siil-kuhu",
     "level": 2,
     "optionKind": "letter",
@@ -410,7 +410,7 @@ exports[`Nuputamine generator fingerprint (logic-2026-12) > matches the recorded
           "label": "D",
         },
       ],
-      "program": "2 × (↑ →) 3 × (↓)",
+      "program": "2 × (↑︎ →︎) 3 × (↓︎)",
       "size": 5,
       "start": 10,
       "trace": [

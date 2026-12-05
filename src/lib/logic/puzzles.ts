@@ -315,7 +315,9 @@ function sudokuPuzzle(rng: RNG, level: 1 | 2 | 3): Draft {
 export type Direction = 'U' | 'D' | 'L' | 'R';
 export type ProgramSegment = { times: number; steps: Direction[] };
 
-const ARROWS: Record<Direction, string> = { U: '↑', D: '↓', L: '←', R: '→' };
+// U+FE0E asks for the plain text arrow: without it iPhones draw some arrows
+// as coloured emoji and others as text, in the same program.
+const ARROWS: Record<Direction, string> = { U: '↑︎', D: '↓︎', L: '←︎', R: '→︎' };
 const OPPOSITE: Record<Direction, Direction> = { U: 'D', D: 'U', L: 'R', R: 'L' };
 const DIRECTIONS: Direction[] = ['U', 'D', 'L', 'R'];
 
@@ -576,7 +578,9 @@ function orderRiddlePuzzle(rng: RNG, level: 1 | 2 | 3, count: 3 | 4): Draft {
     for (const kind of ['first', 'last', 'notFirst', 'notLast'] as const) all.push({ kind, a });
     for (const b of indexes) {
       if (a === b) continue;
-      all.push({ kind: 'rightBehind', a, b }, { kind: 'ahead', a, b });
+      all.push({ kind: 'rightBehind', a, b });
+      // «X kõnnib Y-st eespool» is the harder sentence; Kirsi gets the simpler ones.
+      if (count === 4) all.push({ kind: 'ahead', a, b });
     }
   }
   const trueClues = all.filter((clue) => clueHolds(clue, order));

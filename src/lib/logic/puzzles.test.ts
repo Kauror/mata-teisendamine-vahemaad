@@ -21,7 +21,7 @@ const ARROW_STEP: Record<string, [number, number]> = { '↑': [-1, 0], '↓': [1
 function expandText(program: string): string[] {
   const steps: string[] = [];
   const pattern = /(\d+) × \(([^)]+)\)|([↑↓←→])/g;
-  for (const match of program.matchAll(pattern)) {
+  for (const match of program.replace(/︎/g, '').matchAll(pattern)) {
     if (match[3]) steps.push(match[3]);
     else for (let turn = 0; turn < Number(match[1]); turn += 1) steps.push(...match[2].split(' '));
   }
