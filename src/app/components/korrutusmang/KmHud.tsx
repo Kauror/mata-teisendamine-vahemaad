@@ -18,7 +18,7 @@ export default function KmHud({ overview }: { overview: KmOverview }) {
           aria-label={rank.to === null ? `${rank.xp} kogemuspunkti` : `${rank.xp - rank.from} / ${rank.to - rank.from} kogemuspunkti järgmise tiitlini`} />
       </span>
       <span className='kmg-hud-gems' aria-label={`Kristalle: ${overview.crystals}`}>💎 {overview.crystals}</span>
-      <span className='kmg-hud-time' data-locked={cap.locked} aria-label={cap.lifted ? 'Täna on aega rohkem' : `Tänast mänguaega jäänud ${left} minutit`}>
+      <span className='kmg-hud-time' data-locked={cap.locked} aria-label={cap.lifted ? 'Täna võib kauem mängida' : `Tänast mänguaega jäänud ${left} minutit`}>
         ⏳ {cap.lifted ? '∞' : `${left} min`}
       </span>
     </div>

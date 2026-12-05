@@ -122,7 +122,7 @@ export function skipCount(rng: RNG, id: string, step: number, maxShown: number):
     options: numberOptions(rng, answer, [answer + 1, answer - 1, answer + step]),
     answer: String(answer),
     explanation: {
-      what: `Iga hüpe on ${step} võrra pikem.`,
+      what: `Iga hüppega tuleb ${step} juurde.`,
       how: `${sequence[sequence.length - 1]} + ${step} = ${answer}.`,
       why: `${STEP_WORD[step][0].toUpperCase()}${STEP_WORD[step].slice(1)} kaupa lugedes liidame iga kord ${step}. Nii saab hiljem kiiresti korrutada.`
     }
@@ -143,7 +143,7 @@ export function arrayCount(rng: RNG, id: string, maxRows: number, maxCols: numbe
     options: input === 'choice' ? numberOptions(rng, total, [total + cols, total - rows, rows + cols]) : [],
     answer: String(total),
     explanation: {
-      what: `Igas reas on ${cols} ja ridu on ${rows}.`,
+      what: `Ridu on ${rows} ja igas reas on ${cols} ${flower.many}.`,
       how: `${repeatedSum(cols, rows)} = ${total}, ehk ${rows} ${TIMES} ${cols} = ${total}.`,
       why: 'Read on nagu korvid: igas reas on sama palju.'
     }
@@ -186,7 +186,7 @@ export function pictureMultiplication(rng: RNG, id: string, maxGroups: number, m
     explanation: {
       what: `${groups} ${TIMES} ${size} tähendab ${groups} ${thing.container}, igas ${size} ${thing.many}.`,
       how: `${repeatedSum(size, groups)} = ${total}.`,
-      why: 'Korrutamine on sama arvu kiire liitmine.'
+      why: 'Korrutamine on sama arvu korduv liitmine, lihtsalt lühemalt kirja pandud.'
     }
   };
 }
@@ -206,8 +206,8 @@ export function fairShare(rng: RNG, id: string, maxParts: number, maxEach: numbe
     answer: String(each),
     explanation: {
       what: `${total} asja tuleb jagada ${parts} lapse vahel nii, et kõigil oleks sama palju.`,
-      how: `Jaga ükshaaval kordamööda: iga laps saab ${each}. Kontroll: ${repeatedSum(each, parts)} = ${total}.`,
-      why: `Võrdne jagamine on korrutamise vastupidi: ${total} ${DIVIDE} ${parts} = ${each}, sest ${parts} ${TIMES} ${each} = ${total}.`
+      how: `Jaga ükshaaval, kordamööda igale lapsele: iga laps saab ${each}. Kontroll: ${repeatedSum(each, parts)} = ${total}.`,
+      why: `Võrdne jagamine on korrutamise vastand: ${total} ${DIVIDE} ${parts} = ${each}, sest ${parts} ${TIMES} ${each} = ${total}.`
     }
   };
 }

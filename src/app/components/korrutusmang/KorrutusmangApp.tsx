@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { crownsByLevel, levelStates, worldCrowns, worldOpen, type KmLevelState } from '@/lib/korrutusmang/rules';
 import { formatStars } from '@/lib/formatStars';
-import { starWord } from '@/lib/history';
 import { findCompanion } from '@/lib/korrutusmang/game';
 import { generateDuel, generateRound, KM_WORLDS, reviewSlots } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmDuelView, KmFact, KmGain, KmLearner, KmLevel, KmOverview, KmQuestion, KmRoundResult } from '@/lib/korrutusmang/types';
@@ -40,7 +39,7 @@ const TABS: Array<{ id: Tab; emoji: string; label: string }> = [
 
 const NAMES: Record<KmLearner, string> = { kiur: 'Kiur', kirsi: 'Kirsi' };
 
-const KIND_LABEL: Record<KmLevel['kind'], string> = { avasta: 'Avasta', harjuta: 'Harjuta', boss: 'Lõputase' };
+const KIND_LABEL: Record<KmLevel['kind'], string> = { avasta: 'Avasta', harjuta: 'Harjuta', boss: 'Lõpulahing' };
 
 function Crowns({ count, label }: { count: number; label?: string }) {
   return (
@@ -178,7 +177,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
       {error ? <p className='kmg-error' role='alert'>{error}</p> : null}
       {!overview && !error ? <p className='kmg-loading'>Laen kaarti…</p> : null}
       {locked ? (
-        <p className='kmg-banner kmg-cap' role='status'>🌙 Tänaseks on mänguaeg läbi. Homme saab jälle seiklema!</p>
+        <p className='kmg-banner kmg-cap' role='status'>🌙 Tänane mänguaeg on läbi. Homme saab jälle mängida!</p>
       ) : null}
       {overview && overview.duels.incoming && tab !== 'duel' ? (
         <button type='button' className='kmg-banner kmg-challenge' onClick={() => setTab('duel')}>
@@ -265,7 +264,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
             <p className='kmg-sheet-goal'>{screen.level.goal}</p>
             <p className='kmg-sheet-meta'>{screen.level.questionCount} ülesannet · 3 südant</p>
             <Crowns count={crowns.get(screen.level.id) ?? 0} label={`Parim tulemus: ${crowns.get(screen.level.id) ?? 0} krooni 3-st`} />
-            {locked ? <p className='kmg-sheet-meta'>Tänaseks on mänguaeg läbi.</p> : null}
+            {locked ? <p className='kmg-sheet-meta'>Tänane mänguaeg on läbi.</p> : null}
             <div className='kmg-result-actions'>
               <button type='button' className='kmg-primary' onClick={() => startLevel(screen.level)} disabled={locked}>Alusta</button>
               <button type='button' className='kmg-secondary' onClick={() => setScreen({ name: 'map' })}>Tagasi</button>
@@ -298,7 +297,7 @@ function KmResult({ screen, me, rivalName, companion, locked, onAgain, onMap }: 
     if (!duel || duel.status === 'open') {
       emoji = '⚔️';
       title = 'Kutse saadetud!';
-      subtitle = `Kui ${rivalName} mängib, näed duelli lehel, kes võitis.`;
+      subtitle = `Kui ${rivalName} on oma vooru mänginud, näed duellide lehel võitjat.`;
     } else {
       emoji = duel.winner === 'draw' ? '🤝' : duel.winner === me ? '🏆' : '🛡️';
       title = duel.winner === 'draw' ? 'Viik!' : duel.winner === me ? 'Võitsid duelli!' : `Seekord võitis ${rivalName}`;
@@ -317,15 +316,15 @@ function KmResult({ screen, me, rivalName, companion, locked, onAgain, onMap }: 
         <h1 className='kmg-result-title'>{title}</h1>
         {subtitle ? <p className='kmg-result-level'>{subtitle}</p> : null}
         {round.kind === 'level' ? <Crowns count={result.crowns} label={`Selle vooru kroonid: ${result.crowns} / 3`} /> : null}
-        <p className='kmg-result-line'>{round.kind === 'level' ? 'Esimese korraga õigesti' : 'Õigeid'}: {result.firstTryCorrect} / {result.total}</p>
-        {round.kind === 'level' && !result.finished ? <p className='kmg-result-line'>Südamed said otsa, aga kõik, mida õppisid, jääb meelde.</p> : null}
+        <p className='kmg-result-line'>{round.kind === 'level' ? 'Kohe õigesti' : 'Õigeid vastuseid'}: {result.firstTryCorrect}/{result.total}</p>
+        {round.kind === 'level' && !result.finished ? <p className='kmg-result-line'>Südamed said otsa. Proovi uuesti, iga kord läheb paremini!</p> : null}
         {gain ? (
           <ul className='kmg-gains'>
-            {gain.xp ? <li>✨ +{gain.xp} kogemust</li> : null}
+            {gain.xp ? <li>✨ +{gain.xp} kogemuspunkti</li> : null}
             {gain.crystals ? <li>💎 +{gain.crystals}</li> : null}
-            {gain.fast ? <li>⚡ {gain.fast} välkkiiret</li> : null}
-            {gain.learnt ? <li>📜 {gain.learnt} uut tehet selge!</li> : null}
-            {gain.prizeStars ? <li>⭐ +{formatStars(gain.prizeStars)} {starWord(formatStars(gain.prizeStars))} valvuri võidu eest!</li> : null}
+            {gain.fast ? <li>⚡ {gain.fast} {gain.fast === 1 ? 'välkkiire vastus' : 'välkkiiret vastust'}</li> : null}
+            {gain.learnt ? <li>📜 {gain.learnt === 1 ? 'Selgeks sai 1 uus tehe!' : `Selgeks said ${gain.learnt} uut tehet!`}</li> : null}
+            {gain.prizeStars ? <li>+{formatStars(gain.prizeStars)} ⭐ valvuri alistamise eest!</li> : null}
             {gain.rankUp ? <li className='kmg-gain-rank'>🎖️ Uus tiitel!</li> : null}
           </ul>
         ) : null}
@@ -341,7 +340,7 @@ function KmResult({ screen, me, rivalName, companion, locked, onAgain, onMap }: 
             <button type='button' className='kmg-primary' onClick={onAgain} disabled={screen.saved === 'saving' || locked}>Mängi uuesti</button>
           ) : null}
           <button type='button' className={round.kind === 'level' ? 'kmg-secondary' : 'kmg-primary'} onClick={onMap} disabled={screen.saved === 'saving'}>
-            {round.kind === 'level' ? 'Kaardile' : 'Duelli lehele'}
+            {round.kind === 'level' ? 'Tagasi kaardile' : 'Tagasi duellide juurde'}
           </button>
         </div>
       </section>

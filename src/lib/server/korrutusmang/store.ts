@@ -211,7 +211,7 @@ export function finishKorrutusmangRound(learner: KmLearner, body: Record<string,
     `).run(learner, levelId, result.crowns, now);
     const facts = recordFacts(learner, questions, answers, playDate, now);
     const prizeStars = firstBossWin && hasActiveLearningExercise(learner, KORRUTUSMANG_EXERCISE_ID)
-      ? givePrize(learner, 'boss', levelId, getSettings().bossPrizeStars, `Korrutusmäng: võitsid valvuri „${level.title}“`, now, { levelId })
+      ? givePrize(learner, 'boss', levelId, getSettings().bossPrizeStars, `Korrutusmäng: valvur „${level.title}“ alistatud`, now, { levelId })
       : 0;
     gain = { xp, crystals, learnt: facts.learnt, fast: facts.fast, prizeStars, rankUp: rankFor(xpBefore + xp).level > rankFor(xpBefore).level };
   }).immediate();
@@ -324,7 +324,7 @@ export function playKorrutusmangDuel(learner: KmLearner, body: Record<string, un
   if (body.action === 'start') {
     const opponent = otherLearner(learner);
     if (db.prepare("SELECT 1 FROM korrutusmang_duels WHERE status = 'open' AND challenger = ?").get(learner)) {
-      throw new KorrutusmangError(`Sinu eelmine kutse ootab veel, et ${CHILD_PROFILES[opponent].name} vastaks.`);
+      throw new KorrutusmangError(`Sinu eelmine kutse ootab veel ${CHILD_PROFILES[opponent].genitive} vastust.`);
     }
     duelId = randomUUID();
     db.transaction(() => {

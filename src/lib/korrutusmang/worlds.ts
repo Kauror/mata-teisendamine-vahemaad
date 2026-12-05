@@ -22,11 +22,11 @@ const WORLD1_LEVELS: LevelSpec[] = [
   level(1, 1, 'avasta', 'Kadunud korvid', 'Rebane leidis peidetud õunakorvid. Loe kokku, kui palju saaki on.', '🧺', 8, [
     (rng, id) => groupsCount(rng, id, 3, 3)
   ]),
-  level(1, 2, 'harjuta', 'Korvide saladus', 'Iga korv peidab endas liitmist. Leia õige.', '🗝️', 8, [
+  level(1, 2, 'harjuta', 'Korvide saladus', 'Igas korvide reas on peidus liitmistehe. Leia õige tehe.', '🗝️', 8, [
     (rng, id) => groupsCount(rng, id, 4, 4),
     (rng, id) => groupsToAddition(rng, id, 4, 4)
   ]),
-  level(1, 3, 'avasta', 'Jänese salarada', 'Jänes kihutab kahe kaupa. Ennusta, kuhu ta maandub.', '🐇', 8, [
+  level(1, 3, 'avasta', 'Jänese salarada', 'Jänes hüppab kahe kaupa. Arva ära, kuhu ta maandub.', '🐇', 8, [
     (rng, id) => skipCount(rng, id, 2, 5)
   ]),
   level(1, 4, 'harjuta', 'Üle metsajõe', 'Hüppa kividel viie ja kümne kaupa üle jõe.', '🪨', 8, [
@@ -37,7 +37,7 @@ const WORLD1_LEVELS: LevelSpec[] = [
   level(1, 5, 'avasta', 'Kuninga viljapuuaed', 'Puud kasvavad ridades. Loe kogu aed kokku.', '🌳', 8, [
     (rng, id) => arrayCount(rng, id, 4, 4)
   ]),
-  level(1, 6, 'avasta', 'Võlumärk', 'Muuda pikk liitmine üheks võlumärgiks ×.', '✨', 8, [
+  level(1, 6, 'avasta', 'Võlumärk', 'Kirjuta pikk liitmistehe lühidalt võlumärgiga ×.', '✨', 8, [
     (rng, id) => additionToMultiplication(rng, id, 4, 5),
     (rng, id) => pictureMultiplication(rng, id, 3, 4)
   ]),
@@ -55,7 +55,7 @@ const WORLD1_LEVELS: LevelSpec[] = [
 
 const W2_TABLES = [2, 5, 10] as const;
 const WORLD2_LEVELS: LevelSpec[] = [
-  level(2, 1, 'avasta', 'Kümne sõdurid', 'Kümnega korrutades saab arv lõppu nulli.', '🛡️', 8, [
+  level(2, 1, 'avasta', 'Kümne sõdurid', 'Kui korrutad kümnega, saab arv lõppu nulli.', '🛡️', 8, [
     (rng, id) => multiply(rng, id, pickPair(rng, [10]), 'choice')
   ]),
   level(2, 2, 'avasta', 'Kahekordne jõud', 'Kahega korrutamine on kahekordistamine.', '⚔️', 8, [
@@ -72,7 +72,7 @@ const WORLD2_LEVELS: LevelSpec[] = [
   level(2, 5, 'harjuta', 'Aasa tormijooks', 'Kaks, viis ja kümme läbisegi. Kirjuta vastus ise.', '💨', 10, [
     (rng, id) => multiply(rng, id, pickPair(rng, W2_TABLES), 'number')
   ]),
-  level(2, 6, 'avasta', 'Jänese talvevarud', 'Jaga varud võrdselt: jagamine on korrutamise vastupidi.', '🥕', 8, [
+  level(2, 6, 'avasta', 'Jänese talvevarud', 'Jaga varud võrdselt. Jagamine on korrutamise vastand.', '🥕', 8, [
     (rng, id) => divide(rng, id, pickPair(rng, W2_TABLES), 'choice'),
     (rng, id) => trueOrFalse(rng, id, pickPair(rng, W2_TABLES), 'div')
   ]),
@@ -91,20 +91,20 @@ const WORLD2_LEVELS: LevelSpec[] = [
 const W3_TABLES = [3, 4] as const;
 const W3_ALL = [2, 3, 4, 5, 10] as const;
 const WORLD3_LEVELS: LevelSpec[] = [
-  level(3, 1, 'avasta', 'Pööratud sild', 'Tegureid võib ära vahetada, vastus jääb samaks.', '🔄', 8, [
+  level(3, 1, 'avasta', 'Pööratud sild', 'Kui tegurid ära vahetada, jääb vastus samaks.', '🔄', 8, [
     (rng, id) => turnAround(rng, id, pickPair(rng, [2, 5, 10], [3, 4, 6, 7, 8, 9]))
   ]),
   level(3, 2, 'avasta', 'Nelja torni', 'Neljaga korrutamiseks kahekordista kaks korda.', '🏰', 8, [
     (rng, id) => multiply(rng, id, pickPair(rng, [4]), 'choice')
   ]),
-  level(3, 3, 'avasta', 'Kolmikute rada', 'Kolm korda on kaks korda ja veel üks.', '🔱', 8, [
+  level(3, 3, 'avasta', 'Kolmikute rada', 'Kolmega korrutades: kaks korda ja veel üks kord.', '🔱', 8, [
     (rng, id) => multiply(rng, id, pickPair(rng, [3]), 'choice')
   ]),
   level(3, 4, 'harjuta', 'Silla kivid', 'Kolm ja neli läbisegi. Kirjuta vastus ise.', '🪨', 10, [
     (rng, id) => multiply(rng, id, pickPair(rng, W3_TABLES), 'number'),
     (rng, id) => storyMultiply(rng, id, pickPair(rng, W3_TABLES, [2, 3, 4, 5, 6]), 'number')
   ]),
-  level(3, 5, 'avasta', 'Siili sahver', 'Jaga kolme ja nelja kaupa.', '🍎', 8, [
+  level(3, 5, 'avasta', 'Siili sahver', 'Jaga kolme ja neljaga.', '🍎', 8, [
     (rng, id) => divide(rng, id, pickPair(rng, W3_TABLES), 'choice')
   ]),
   level(3, 6, 'avasta', 'Kadunud kivi', 'Leia puuduv arv.', '🧩', 8, [
@@ -115,7 +115,7 @@ const WORLD3_LEVELS: LevelSpec[] = [
     (rng, id) => divide(rng, id, pickPair(rng, W3_ALL), 'number'),
     (rng, id) => turnAround(rng, id, pickPair(rng, W3_ALL, [6, 7, 8, 9]))
   ]),
-  level(3, 8, 'boss', 'Sillatroll', 'Troll laseb üle silla ainult targad.', '🧌', 12, [
+  level(3, 8, 'boss', 'Sillatroll', 'Troll laseb üle silla ainult nutikad rändurid.', '🧌', 12, [
     (rng, id) => multiply(rng, id, pickPair(rng, W3_TABLES), 'number'),
     (rng, id) => divide(rng, id, pickPair(rng, W3_TABLES), 'number'),
     (rng, id) => missingFactor(rng, id, pickPair(rng, W3_ALL), 'number')
@@ -124,19 +124,19 @@ const WORLD3_LEVELS: LevelSpec[] = [
 
 const W4_TABLES = [6, 7, 8, 9] as const;
 const WORLD4_LEVELS: LevelSpec[] = [
-  level(4, 1, 'avasta', 'Kuue koobas', 'Kuus korda on viis korda ja veel üks.', '🕯️', 8, [
+  level(4, 1, 'avasta', 'Kuue koobas', 'Kuuega korrutades: viis korda ja veel üks kord.', '🕯️', 8, [
     (rng, id) => multiply(rng, id, pickPair(rng, [6]), 'choice')
   ]),
-  level(4, 2, 'avasta', 'Üheksa nõidus', 'Üheksa on üks vähem kui kümme.', '🧙', 8, [
+  level(4, 2, 'avasta', 'Üheksa nõidus', 'Üheksaga korrutades: kümme korda ja üks kord maha.', '🧙', 8, [
     (rng, id) => multiply(rng, id, pickPair(rng, [9]), 'choice')
   ]),
-  level(4, 3, 'avasta', 'Kaheksa jalga', 'Kahekordista kolm korda.', '🕷️', 8, [
+  level(4, 3, 'avasta', 'Kaheksa jalga', 'Kaheksaga korrutades: kahekordista kolm korda järjest.', '🕷️', 8, [
     (rng, id) => multiply(rng, id, pickPair(rng, [8]), 'choice')
   ]),
-  level(4, 4, 'avasta', 'Seitsme saladus', 'Seitse on viis ja kaks.', '🗝️', 8, [
+  level(4, 4, 'avasta', 'Seitsme saladus', 'Seitsmega korrutades: viis korda ja veel kaks korda.', '🗝️', 8, [
     (rng, id) => multiply(rng, id, pickPair(rng, [7]), 'choice')
   ]),
-  level(4, 5, 'avasta', 'Peeglisaal', 'Arv korda iseennast: 6 × 6, 7 × 7, 8 × 8.', '🪞', 8, [
+  level(4, 5, 'avasta', 'Peeglisaal', 'Arv korrutatud iseendaga: 6 × 6, 7 × 7, 8 × 8.', '🪞', 8, [
     (rng, id) => {
       const n = [3, 4, 5, 6, 7, 8, 9][Math.floor(rng() * 7)];
       return multiply(rng, id, { table: n, other: n }, 'choice');
@@ -145,7 +145,7 @@ const WORLD4_LEVELS: LevelSpec[] = [
   level(4, 6, 'harjuta', 'Sügav kaevandus', 'Rasked tabelid läbisegi. Kirjuta vastus ise.', '⛏️', 10, [
     (rng, id) => multiply(rng, id, pickPair(rng, W4_TABLES), 'number')
   ]),
-  level(4, 7, 'harjuta', 'Karu meevaras', 'Jaga raskete tabelite kaupa.', '🍯', 10, [
+  level(4, 7, 'harjuta', 'Karu meevaras', 'Jaga kuue, seitsme, kaheksa ja üheksaga.', '🍯', 10, [
     (rng, id) => divide(rng, id, pickPair(rng, W4_TABLES), 'number'),
     (rng, id) => trueOrFalse(rng, id, pickPair(rng, W4_TABLES), 'mul')
   ]),
@@ -161,7 +161,7 @@ const WORLD5_LEVELS: LevelSpec[] = [
   level(5, 1, 'avasta', 'Torni värav', 'Iga korrutamine peidab kaks jagamist.', '🚪', 8, [
     (rng, id) => factFamily(rng, id, pickPair(rng, ALL_TABLES, [2, 3, 4, 5, 6, 7, 8, 9]))
   ]),
-  level(5, 2, 'avasta', 'Öökulli raamatukogu', 'Jaga, mõeldes korrutamisele.', '📜', 8, [
+  level(5, 2, 'avasta', 'Öökulli raamatukogu', 'Jagades mõtle korrutamisele.', '📜', 8, [
     (rng, id) => divide(rng, id, pickPair(rng, ALL_TABLES), 'choice')
   ]),
   level(5, 3, 'avasta', 'Kadunud tegur', 'Leia arv, mis on peidus.', '🔍', 8, [
@@ -177,7 +177,7 @@ const WORLD5_LEVELS: LevelSpec[] = [
   level(5, 6, 'harjuta', 'Öine tormijooks', 'Jagamine kõigi tabelitega. Kirjuta vastus ise.', '🌙', 10, [
     (rng, id) => divide(rng, id, pickPair(rng, ALL_TABLES), 'number')
   ]),
-  level(5, 7, 'harjuta', 'Torni trepp', 'Puuduvad arvud mõlemal pool.', '🪜', 10, [
+  level(5, 7, 'harjuta', 'Torni trepp', 'Leia puuduv arv, ükskõik kus see peidus on.', '🪜', 10, [
     (rng, id) => missingFactor(rng, id, pickPair(rng, ALL_TABLES), 'number'),
     (rng, id) => missingDividend(rng, id, pickPair(rng, ALL_TABLES), 'number')
   ]),

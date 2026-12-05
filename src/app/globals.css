@@ -3085,8 +3085,7 @@ button.kmg-banner{min-height:48px;font-size:16px;cursor:pointer;animation:kmg-gl
 .kmg-launch-shine{position:absolute;top:-20%;bottom:-20%;left:-40%;width:30%;background:var(--kmg-launch-shine);transform:skewX(-20deg);animation:kmg-launch-sweep 3.6s ease-in-out infinite}
 .kmg-launch-crown{font-size:44px;line-height:1;filter:var(--kmg-emoji-shadow) drop-shadow(0 0 10px rgba(246,196,83,.7));animation:kmg-launch-crown 2.8s ease-in-out infinite}
 .kmg-launch-copy{display:grid;gap:2px;min-width:0}
-.kmg-launch-title{font-size:24px;font-weight:900;letter-spacing:.02em;color:var(--kmg-gold-light);text-shadow:0 2px 0 rgba(0,0,0,.45)}
-.kmg-launch-sub{font-size:14px;font-weight:800;color:var(--kmg-light)}
+.kmg-launch-title{font-size:28px;font-weight:900;letter-spacing:.02em;color:var(--kmg-gold-light);text-shadow:0 2px 0 rgba(0,0,0,.45)}
 .kmg-launch-go{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--kmg-primary-bg);color:var(--kmg-primary-ink);font-size:18px;box-shadow:var(--kmg-primary-shadow);animation:kmg-launch-go 1.6s ease-in-out infinite}
 .kmg-launch-done{position:absolute;top:8px;right:74px;padding:2px 8px;border-radius:999px;background:var(--kmg-gold-light);color:var(--kmg-ink);font-size:12px;font-weight:900}
 .kmg-launch .child-exercise-offline{grid-column:1/-1}

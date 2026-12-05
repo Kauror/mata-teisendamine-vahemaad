@@ -22,7 +22,7 @@ export function xpForRound(result: Pick<KmRoundResult, 'firstTryCorrect' | 'crow
 // Ranks the child climbs with experience. Each next rank needs 200 XP more
 // than the step before (0, 200, 600, 1200, …): a perfect round gives about
 // 100–135 XP, so the first ranks come within days and the last in months.
-export const KM_RANKS = ['Õpipoiss', 'Rändur', 'Metsavaht', 'Rüütel', 'Võlur', 'Kangelane', 'Meister', 'Legend'] as const;
+export const KM_RANKS = ['Algaja', 'Rändur', 'Metsavaht', 'Rüütel', 'Võlur', 'Kangelane', 'Meister', 'Legend'] as const;
 
 export type KmRank = { level: number; title: string; xp: number; from: number; to: number | null };
 
@@ -99,15 +99,15 @@ export type KmBadge = { id: string; emoji: string; title: string; text: string; 
 
 const BADGES: Array<{ id: string; emoji: string; title: string; text: string; test: (stats: KmStats) => boolean }> = [
   { id: 'esimene-kroon', emoji: '👑', title: 'Esimene kroon', text: 'Võida esimene kroon.', test: (stats) => stats.crowns >= 1 },
-  { id: 'tapne', emoji: '🎯', title: 'Täpne nool', text: 'Lõpeta voor ilma ühegi veata.', test: (stats) => stats.threeCrownRounds >= 1 },
-  { id: 'valvur', emoji: '🐺', title: 'Valvuri võitja', text: 'Võida esimene valvur.', test: (stats) => stats.bossesBeaten >= 1 },
-  { id: 'kolm-valvurit', emoji: '🛡️', title: 'Kolme valvuri kangelane', text: 'Võida kolm valvurit.', test: (stats) => stats.bossesBeaten >= 3 },
+  { id: 'tapne', emoji: '🎯', title: 'Täpne nool', text: 'Läbi tase ühegi veata.', test: (stats) => stats.threeCrownRounds >= 1 },
+  { id: 'valvur', emoji: '🐺', title: 'Valvuri alistaja', text: 'Alista esimene valvur.', test: (stats) => stats.bossesBeaten >= 1 },
+  { id: 'kolm-valvurit', emoji: '🛡️', title: 'Kolme valvuri kangelane', text: 'Alista kolm valvurit.', test: (stats) => stats.bossesBeaten >= 3 },
   { id: 'kroonikoguja', emoji: '💰', title: 'Kroonikoguja', text: 'Kogu 50 krooni.', test: (stats) => stats.crowns >= 50 },
-  { id: 'teadja-10', emoji: '📜', title: 'Kümne saladuse teadja', text: 'Õpi selgeks 10 tehet.', test: (stats) => stats.learntFacts >= 10 },
-  { id: 'teadja-50', emoji: '📚', title: 'Tarkuse raamat', text: 'Õpi selgeks 50 tehet.', test: (stats) => stats.learntFacts >= 50 },
-  { id: 'paevad-5', emoji: '🔥', title: 'Viie päeva tuli', text: 'Mängi viiel erineval päeval.', test: (stats) => stats.daysPlayed >= 5 },
-  { id: 'duell', emoji: '⚔️', title: 'Duellant', text: 'Võida esimene duell.', test: (stats) => stats.duelsWon >= 1 },
-  { id: 'loomasober', emoji: '🐾', title: 'Loomasõber', text: 'Leia endale uus loomasõber.', test: (stats) => stats.companions >= 2 }
+  { id: 'teadja-10', emoji: '📜', title: 'Saladuste teadja', text: 'Õpi selgeks 10 tehet.', test: (stats) => stats.learntFacts >= 10 },
+  { id: 'teadja-50', emoji: '📚', title: 'Suur tarkus', text: 'Õpi selgeks 50 tehet.', test: (stats) => stats.learntFacts >= 50 },
+  { id: 'paevad-5', emoji: '🔥', title: 'Viis mängupäeva', text: 'Mängi viiel eri päeval.', test: (stats) => stats.daysPlayed >= 5 },
+  { id: 'duell', emoji: '⚔️', title: 'Duellivõitja', text: 'Võida esimene duell.', test: (stats) => stats.duelsWon >= 1 },
+  { id: 'loomasober', emoji: '🐾', title: 'Loomasõber', text: 'Saa endale uus loomasõber.', test: (stats) => stats.companions >= 2 }
 ];
 
 export function badgesFor(stats: KmStats): KmBadge[] {

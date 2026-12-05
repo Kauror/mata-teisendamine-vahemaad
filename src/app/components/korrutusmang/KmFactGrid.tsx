@@ -7,8 +7,8 @@ import type { KmFactLevelName } from '@/lib/korrutusmang/types';
 const NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export const KM_FACT_LEVEL_LABEL: Record<KmFactLevelName, string> = {
-  new: 'pole veel proovinud',
-  growing: 'kasvab',
+  new: 'veel harjutamata',
+  growing: 'õpin veel',
   shaky: 'vajab kordamist',
   learnt: 'selge'
 };
@@ -24,7 +24,7 @@ export default function KmFactGrid({ facts, caption }: { facts: Record<string, K
     <figure className='kmg-grid'>
       <figcaption className='kmg-grid-head'>
         <span>{caption}</span>
-        <span className='kmg-grid-switch' role='group' aria-label='Tehe'>
+        <span className='kmg-grid-switch' role='group' aria-label='Korrutamine või jagamine'>
           <button type='button' aria-pressed={op === 'mul'} onClick={() => setOp('mul')}>×</button>
           <button type='button' aria-pressed={op === 'div'} onClick={() => setOp('div')}>:</button>
         </span>

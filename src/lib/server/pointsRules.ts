@@ -151,7 +151,7 @@ function korrutusmangSection(): PointsRuleSection | null {
   if (!hasActiveLearningExercise('kiur', KORRUTUSMANG_EXERCISE_ID) && !hasActiveLearningExercise('kirsi', KORRUTUSMANG_EXERCISE_ID)) return null;
   const settings = korrutusmangSettings();
   const lines = ['Korrutusmängu voorud annavad tähti nagu teised harjutused.'];
-  if (settings.bossPrizeStars > 0) lines.push(`Iga valvuri esimene võit: +${stars(settings.bossPrizeStars)}.`);
+  if (settings.bossPrizeStars > 0) lines.push(`Valvuri esmakordne alistamine: +${stars(settings.bossPrizeStars)}.`);
   if (settings.weeklyPrizeStars > 0) lines.push(`Nädala võitja (vähemalt 3 mängupäeva): +${stars(settings.weeklyPrizeStars)}.`);
   if (settings.familyGoalStars > 0) lines.push(`Kui pere kogub nädalas ${settings.familyGoalCrowns} krooni: mõlemale +${stars(settings.familyGoalStars)}.`);
   return { id: 'korrutusmang', title: '👑 Korrutusmäng', lines };

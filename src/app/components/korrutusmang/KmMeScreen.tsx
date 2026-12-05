@@ -22,7 +22,7 @@ export default function KmMeScreen({ overview, onChoose }: { overview: KmOvervie
     <div className='kmg-tab-body'>
       <section className='kmg-panel' aria-labelledby='kmg-friends'>
         <h2 id='kmg-friends' className='kmg-panel-title'>Loomasõbrad</h2>
-        <p className='kmg-panel-note'>Sõber käib sinuga kaasas ja ergutab. Uue sõbra leiad kristallidega.</p>
+        <p className='kmg-panel-note'>Sõber on mängus alati sinuga ja ergutab sind. Uue sõbra saad kristallide eest.</p>
         {message ? <p className='kmg-error' role='alert'>{message}</p> : null}
         <ul className='kmg-friends'>
           {KM_COMPANIONS.map((friend) => {
@@ -33,10 +33,10 @@ export default function KmMeScreen({ overview, onChoose }: { overview: KmOvervie
               <li key={friend.id}>
                 <button type='button' className='kmg-friend' data-state={chosen ? 'chosen' : owned ? 'owned' : affordable ? 'buy' : 'locked'}
                   disabled={chosen || busy !== null || (!owned && !affordable)} onClick={() => void choose(friend.id)}
-                  aria-label={chosen ? `${friend.name}, sinu sõber` : owned ? `Vali ${friend.name}` : `${friend.name}, ${friend.cost} kristalli`}>
+                  aria-label={chosen ? `${friend.name}, valitud` : owned ? `Vali ${friend.name}` : `${friend.name}, maksab ${friend.cost} kristalli`}>
                   <span className='kmg-friend-emoji' aria-hidden='true'>{friend.emoji}</span>
                   <span className='kmg-friend-name'>{friend.name}</span>
-                  <span className='kmg-friend-cost'>{chosen ? 'Sinuga' : owned ? 'Vali' : `💎 ${friend.cost}`}</span>
+                  <span className='kmg-friend-cost'>{chosen ? 'Valitud' : owned ? 'Vali' : `💎 ${friend.cost}`}</span>
                 </button>
               </li>
             );

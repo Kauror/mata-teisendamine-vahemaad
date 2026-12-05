@@ -30,7 +30,7 @@ export function strategyFor(table: number, other: number): { how: string; why: s
   const product = table * other;
   switch (table) {
     case 0:
-      return { how: `${times(other, 0)} = 0.`, why: 'Kui ühtegi rühma pole või igas on null, on kokku null.' };
+      return { how: `${times(other, 0)} = 0.`, why: 'Null korda ükskõik mis arv on alati null.' };
     case 1:
       return { how: `${times(other, 1)} = ${other}.`, why: 'Ühega korrutamine jätab arvu samaks.' };
     case 2:
@@ -40,15 +40,15 @@ export function strategyFor(table: number, other: number): { how: string; why: s
     case 4:
       return { how: `Kahekordista kaks korda: ${other} + ${other} = ${2 * other}, ${2 * other} + ${2 * other} = ${product}.`, why: 'Neli on kaks korda kaks, seega kahekordistame kaks korda.' };
     case 5:
-      return { how: `${times(10, other)} = ${10 * other}, pool sellest on ${product}.`, why: 'Viis on pool kümnest, seega on ka vastus pool.' };
+      return { how: `${times(10, other)} = ${10 * other}, pool sellest on ${product}.`, why: 'Viis on pool kümnest, nii et ka vastus on pool.' };
     case 6:
       return { how: `${times(5, other)} = ${5 * other}, lisa veel ${other}: ${5 * other} + ${other} = ${product}.`, why: 'Kuus korda on viis korda ja veel üks kord.' };
     case 7:
-      return { how: `${times(5, other)} = ${5 * other} ja ${times(2, other)} = ${2 * other}. Kokku ${product}.`, why: 'Seitse on viis ja kaks: korruta osade kaupa ja liida.' };
+      return { how: `${times(5, other)} = ${5 * other} ja ${times(2, other)} = ${2 * other}. Kokku ${product}.`, why: 'Seitse on viis pluss kaks: korruta mõlemaga eraldi ja liida tulemused kokku.' };
     case 8:
-      return { how: `Kahekordista kolm korda: ${other} → ${2 * other} → ${4 * other} → ${product}.`, why: 'Kaheksa on kaks korda neli, mis on kaks korda kaks.' };
+      return { how: `Kahekordista kolm korda: ${other} → ${2 * other} → ${4 * other} → ${product}.`, why: 'Kaheksa on 2 × 2 × 2, seega kahekordistame kolm korda järjest.' };
     case 9:
-      return { how: `${times(10, other)} = ${10 * other}, võta üks ${other} ära: ${10 * other} − ${other} = ${product}.`, why: 'Üheksa on üks vähem kui kümme.' };
+      return { how: `${times(10, other)} = ${10 * other}, lahuta üks ${other}: ${10 * other} − ${other} = ${product}.`, why: 'Üheksa on üks vähem kui kümme.' };
     case 10:
       return { how: `Lisa arvule ${other} lõppu null: ${product}.`, why: 'Kümnega korrutades liigub iga number ühe koha võrra vasakule.' };
     default:
@@ -87,7 +87,7 @@ export function multiply(rng: RNG, id: string, pair: Pair, input: 'choice' | 'nu
     fact: { a: Math.min(a, b), b: Math.max(a, b), op: 'mul' },
     explanation: {
       what: `${times(a, b)} tähendab ${a} korda arvu ${b}.`,
-      how: tableFirst ? strategy.how : `Pööra ümber: ${times(b, a)} on sama. ${strategy.how}`,
+      how: tableFirst ? strategy.how : `Vaheta tegurid ära: ${times(b, a)} annab sama vastuse. ${strategy.how}`,
       why: strategy.why
     }
   };
@@ -104,9 +104,9 @@ export function turnAround(rng: RNG, id: string, pair: Pair): KmQuestion {
     answer: String(table),
     fact: { a: Math.min(table, other), b: Math.max(table, other), op: 'mul' },
     explanation: {
-      what: 'Mõlemal pool peab vastus olema sama.',
+      what: 'Võrdusmärgi mõlemal poolel peab olema sama arv.',
       how: `${times(table, other)} = ${table * other} ja ${times(other, table)} = ${table * other}.`,
-      why: 'Tegureid võib ära vahetada: 4 rida, igas 7, on sama palju kui 7 rida, igas 4.'
+      why: 'Tegurite järjekord vastust ei muuda: 4 rida, igas 7 asja, on sama palju kui 7 rida, igas 4 asja.'
     }
   };
 }
@@ -124,9 +124,9 @@ export function divide(rng: RNG, id: string, pair: Pair, input: 'choice' | 'numb
     answer: String(other),
     fact: { a: product, b: divisor, op: 'div' },
     explanation: {
-      what: `Mitu korda mahub ${divisor} arvu ${product} sisse? Või: ${product} jagatakse ${divisor} võrdseks osaks.`,
+      what: `Mitu korda mahub ${divisor} arvu ${product} sisse? Teisiti: kui suur on üks osa, kui ${product} jagada ${divisor} võrdseks osaks?`,
       how: `Mõtle korrutamisele: ${times(other, divisor)} = ${product}, seega ${product} ${DIVIDE} ${divisor} = ${other}.`,
-      why: 'Jagamine on korrutamise vastupidi.'
+      why: 'Jagamine on korrutamise vastand.'
     }
   };
 }
@@ -144,9 +144,9 @@ export function missingFactor(rng: RNG, id: string, pair: Pair, input: 'choice' 
     answer: String(other),
     fact: { a: Math.min(table, other), b: Math.max(table, other), op: 'mul' },
     explanation: {
-      what: `Otsime arvu, mis korda ${table} annab ${product}.`,
+      what: `Otsime arvu, mis korrutatuna ${table}-ga annab ${product}.`,
       how: `Jaga: ${product} ${DIVIDE} ${table} = ${other}. Kontroll: ${times(other, table)} = ${product}.`,
-      why: 'Puuduva teguri leiame jagamisega, sest jagamine on korrutamise vastupidi.'
+      why: 'Puuduva teguri leiame jagamisega, sest jagamine on korrutamise vastand.'
     }
   };
 }
@@ -166,7 +166,7 @@ export function missingDividend(rng: RNG, id: string, pair: Pair, input: 'choice
     explanation: {
       what: `Mis arv jagatuna ${divisor}-ga annab ${other}?`,
       how: `Korruta: ${times(other, divisor)} = ${product}.`,
-      why: 'Kui jagamine annab vastuse, saame algse arvu tagasi korrutades.'
+      why: 'Jagatava saame tagasi, kui korrutame vastuse jagajaga.'
     }
   };
 }
@@ -190,7 +190,7 @@ export function trueOrFalse(rng: RNG, id: string, pair: Pair, op: 'mul' | 'div')
       explanation: {
         what: `Kontrolli, kas ${times(table, other)} on tõesti ${shown}.`,
         how: `${strategyFor(table, other).how}`,
-        why: shown === product ? 'Vastus klapib.' : `Õige vastus on ${product}, mitte ${shown}.`
+        why: shown === product ? 'Jah, see on õige.' : `Õige vastus on ${product}, mitte ${shown}.`
       }
     };
   }
@@ -206,7 +206,7 @@ export function trueOrFalse(rng: RNG, id: string, pair: Pair, op: 'mul' | 'div')
     explanation: {
       what: `Kontrolli korrutamisega: kas ${times(shown, divisor)} = ${product}?`,
       how: `${times(shown, divisor)} = ${shown * divisor}.`,
-      why: shown === other ? 'Klapib, seega on jagamine õige.' : `Ei klapi. Õige on ${product} ${DIVIDE} ${divisor} = ${other}.`
+      why: shown === other ? 'Klapib, seega on tehe õige.' : `Ei klapi. Õige on ${product} ${DIVIDE} ${divisor} = ${other}.`
     }
   };
 }
@@ -223,13 +223,13 @@ export function factFamily(rng: RNG, id: string, pair: Pair): KmQuestion {
   const shown = shuffleWithRng(rng, [...shuffleWithRng(rng, members).slice(0, 2), intruder]);
   return {
     id,
-    prompt: `Arvud ${a}, ${b} ja ${product} on üks pere. Kes ei kuulu siia perre?`,
+    prompt: `Arvud ${a}, ${b} ja ${product} moodustavad tehete pere. Milline tehe sellesse perre ei kuulu?`,
     input: 'choice',
     options: shown,
     answer: intruder,
     fact: { a: Math.min(a, b), b: Math.max(a, b), op: 'mul' },
     explanation: {
-      what: `Pere tehetes on alati arvud ${a}, ${b} ja ${product}.`,
+      what: `Selle pere kõigis tehetes on ainult arvud ${a}, ${b} ja ${product}.`,
       how: `${times(a, b)} = ${product}, ${times(b, a)} = ${product}, ${product} ${DIVIDE} ${a} = ${b} ja ${product} ${DIVIDE} ${b} = ${a}.`,
       why: `Tehtes ${intruder} on arv ${stranger}, mis siia perre ei kuulu.`
     }

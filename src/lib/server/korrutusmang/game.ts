@@ -14,6 +14,8 @@ import type { KmAnswer, KmCap, KmFactLevelName, KmLearner, KmParentSettings, KmP
 // top of the normal exercise rules (plan: "stars only via the normal rules plus
 // boss and weekly prizes").
 
+const dayMonth = (date: string) => `${Number(date.slice(8, 10))}.${Number(date.slice(5, 7))}`;
+
 export const KM_LEARNERS: KmLearner[] = ['kiur', 'kirsi'];
 export const otherLearner = (learner: KmLearner): KmLearner => (learner === 'kiur' ? 'kirsi' : 'kiur');
 
@@ -191,7 +193,7 @@ export function chooseCompanion(learner: KmLearner, companionId: unknown, now = 
   db.transaction(() => {
     db.prepare('INSERT OR IGNORE INTO korrutusmang_profile (learner) VALUES (?)').run(learner);
     if (!ownedCompanions(learner).includes(companion.id)) {
-      if (crystalsOf(learner) < companion.cost) throw new KmShopError('Kristalle jääb veel puudu.');
+      if (crystalsOf(learner) < companion.cost) throw new KmShopError('Sul pole veel piisavalt kristalle.');
       db.prepare('INSERT INTO korrutusmang_companions (learner, companionId, cost, createdAt) VALUES (?, ?, ?, ?)').run(learner, companion.id, companion.cost, now);
       db.prepare('UPDATE korrutusmang_profile SET crystalsSpent = crystalsSpent + ? WHERE learner = ?').run(companion.cost, learner);
     }
@@ -289,11 +291,11 @@ export function settlePastWeeks(today = todayDateString(), now = nowIso()) {
       const familyCrowns = players.reduce((sum, player) => sum + player.crowns, 0);
       const familyReached = familyCrowns >= settings.familyGoalCrowns;
       for (const learner of winners) {
-        givePrize(learner, 'weekly', weekStart, settings.weeklyPrizeStars, `Korrutusmängu nädala võitja (${weekStart})`, now, { weekStart });
+        givePrize(learner, 'weekly', weekStart, settings.weeklyPrizeStars, `Korrutusmängu nädala võitja (${dayMonth(weekStart)}–${dayMonth(addAppDays(weekStart, 6))})`, now, { weekStart });
       }
       if (familyReached) {
         for (const player of players.filter((item) => item.days > 0)) {
-          givePrize(player.learner, 'family', weekStart, settings.familyGoalStars, `Korrutusmängu pere eesmärk täis (${weekStart})`, now, { weekStart, familyCrowns });
+          givePrize(player.learner, 'family', weekStart, settings.familyGoalStars, `Korrutusmängu pere eesmärk täitus (${dayMonth(weekStart)}–${dayMonth(addAppDays(weekStart, 6))})`, now, { weekStart, familyCrowns });
         }
       }
       const result: SettledWeek = { winners, familyReached };

@@ -8,7 +8,7 @@ import KmVisualView from './KmVisualView';
 type Feedback = { correct: boolean; given: string; quick: boolean } | null;
 
 const PRAISE = ['Tubli!', 'Väga hea!', 'Super!', 'Õige!', 'Hästi tehtud!'];
-const COMFORT = ['Pole hullu!', 'Proovime koos!', 'Vaata, kuidas see käib:'];
+const COMFORT = ['Pole hullu!', 'Juhtub ka parimatega!', 'Järgmine kord läheb paremini!'];
 
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'] as const;
 

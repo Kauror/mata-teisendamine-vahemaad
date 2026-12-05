@@ -10,9 +10,9 @@ const FIELDS: Array<{ key: keyof KmParentSettings; label: string; step: number; 
   { key: 'capMinutes', label: 'Mänguaeg päevas (min)', step: 1, hint: 'Kehtib mõlemale lapsele.' },
   { key: 'bossPrizeStars', label: 'Valvuri esimene võit (⭐)', step: 0.5, hint: '0 = ei anna tähti.' },
   { key: 'weeklyPrizeStars', label: 'Nädala võitja (⭐)', step: 0.5, hint: 'Võitja peab mängima vähemalt 3 päeval.' },
-  { key: 'familyGoalCrowns', label: 'Pere eesmärk (krooni nädalas)', step: 1, hint: 'Mõlema laste kroonid kokku.' },
+  { key: 'familyGoalCrowns', label: 'Pere eesmärk (krooni nädalas)', step: 1, hint: 'Mõlema lapse kroonid kokku.' },
   { key: 'familyGoalStars', label: 'Pere eesmärgi auhind (⭐ kummalegi)', step: 0.5, hint: '0 = ei anna tähti.' },
-  { key: 'kiurSpeedSeconds', label: 'Kiuri välkkiire vastus (sek)', step: 1, hint: 'Ainult Kiurile. Kiire vastus ⚡ on vajalik tehte selgeks saamiseks. 0 = kiirus ei loe.' }
+  { key: 'kiurSpeedSeconds', label: 'Kiuri kiire vastuse piir (sekundites)', step: 1, hint: 'Ainult Kiurile. Tehe loetakse selgeks alles siis, kui Kiur on sellele vähemalt korra nii kiiresti vastanud. 0 = kiirust ei arvestata.' }
 ];
 
 // The parent's Korrutusmäng section. Showing or hiding the game for a child
@@ -53,7 +53,7 @@ export default function KorrutusmangParentPanel() {
 
   return (
     <div className='kmg-parent'>
-      <p className='pv-hint'>Mängu näitamine või peitmine käib lehel Harjutused, nagu teistelgi harjutustel. Voorud annavad tähti tavareeglite järgi.</p>
+      <p className='pv-hint'>Mängu saab lapsele näidata või peita lehel Harjutused, nagu teisigi harjutusi. Voorude eest saab tähti tavareeglite järgi.</p>
       {message ? <p role='status'>{message}</p> : null}
       {data.children.map((child) => {
         const facts: Record<string, KmFactLevelName> = Object.fromEntries(child.facts.map((fact) => [factKey(fact), fact.level]));
@@ -64,12 +64,12 @@ export default function KorrutusmangParentPanel() {
               {child.rank.level}. {child.rank.title} · 👑 {child.crowns} · {child.levelsDone} {child.levelsDone === 1 ? 'tase' : 'taset'} läbitud · {child.learnt} {child.learnt === 1 ? 'tehe' : 'tehet'} selge · sel nädalal {child.minutesThisWeek} min
             </p>
             <p>
-              Täna {child.cap.minutesUsed} / {child.cap.capMinutes} min{child.cap.lifted ? ', piirang tänaseks maas' : child.cap.locked ? ', tänane aeg on täis' : ''}.
+              Täna mängitud {child.cap.minutesUsed} min, lubatud {child.cap.capMinutes} min{child.cap.lifted ? ' (täna on lisaaeg lubatud)' : child.cap.locked ? ' (tänane aeg on täis)' : ''}.
             </p>
             <div className='parent-action-row'>
               {child.cap.lifted
-                ? <button type='button' onClick={() => void change({ action: 'unlift', learner: child.learner }, `${child.name}: piirang tagasi.`)}>Pane piirang tagasi</button>
-                : <button type='button' onClick={() => void change({ action: 'lift', learner: child.learner }, `${child.name} võib täna mängida kauem.`)}>Luba täna kauem</button>}
+                ? <button type='button' onClick={() => void change({ action: 'unlift', learner: child.learner }, `${child.name}: tänane piirang taastatud.`)}>Taasta tänane piirang</button>
+                : <button type='button' onClick={() => void change({ action: 'lift', learner: child.learner }, `${child.name} võib täna kauem mängida.`)}>Luba täna kauem mängida</button>}
             </div>
             <div className='kmg-parent-grid'>
               <KmFactGrid facts={facts} caption={`${child.name}: tehted`} />

@@ -18,7 +18,7 @@ export default function KmWeekScreen({ week, learner }: { week: KmWeekView; lear
       {last ? (
         <p className='kmg-banner'>
           {last.winners.length ? `🏆 Eelmise nädala võitja: ${last.winners.map((winner) => names[winner]).join(' ja ')}!` : 'Eelmisel nädalal võitjat ei olnud.'}
-          {last.familyReached ? ' 🤝 Pere eesmärk sai täis!' : ''}
+          {last.familyReached ? ' 🤝 Pere eesmärk täitus!' : ''}
         </p>
       ) : null}
       <section className='kmg-panel' aria-labelledby='kmg-week'>
@@ -34,16 +34,16 @@ export default function KmWeekScreen({ week, learner }: { week: KmWeekView; lear
           ))}
         </ol>
         <p className='kmg-panel-note'>
-          Punkte annab iga kroon, iga selgeks õpitud tehe (3), iga mängupäev (5) ja iga võidetud duell (3).
-          {week.weeklyPrize > 0 ? ` Nädala võitja saab +${formatStars(week.weeklyPrize)} ⭐, kui mängis vähemalt ${week.minDays} päeval.` : ''}
+          Punkte saab iga krooni (1), iga selgeks õpitud tehte (3), iga mängupäeva (5) ja iga võidetud duelli (3) eest.
+          {week.weeklyPrize > 0 ? ` Nädala võitja saab +${formatStars(week.weeklyPrize)} ⭐, kui on mänginud vähemalt ${week.minDays} päeval.` : ''}
         </p>
       </section>
       <section className='kmg-panel' aria-labelledby='kmg-family'>
         <h2 id='kmg-family' className='kmg-panel-title'>🤝 Pere eesmärk</h2>
-        <progress className='kmg-family-bar' max={week.familyGoal} value={Math.min(week.familyGoal, week.familyCrowns)} aria-label={`Koos ${week.familyCrowns} / ${week.familyGoal} krooni`} />
+        <progress className='kmg-family-bar' max={week.familyGoal} value={Math.min(week.familyGoal, week.familyCrowns)} aria-label={`Kroone kokku ${week.familyCrowns}, eesmärk ${week.familyGoal}`} />
         <p className='kmg-panel-note'>
-          Koos {week.familyCrowns} / {week.familyGoal} krooni.
-          {week.familyPrize > 0 ? ` Kui eesmärk saab täis, saavad mõlemad +${formatStars(week.familyPrize)} ⭐.` : ''}
+          Kroone kokku: {week.familyCrowns}/{week.familyGoal}.
+          {week.familyPrize > 0 ? ` Kui eesmärk täitub, saavad mõlemad +${formatStars(week.familyPrize)} ⭐.` : ''}
         </p>
       </section>
     </div>

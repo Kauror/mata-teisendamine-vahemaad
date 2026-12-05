@@ -1,5 +1,6 @@
 'use client';
 
+import { CHILD_PROFILES } from '@/lib/profiles';
 import { findCompanion } from '@/lib/korrutusmang/game';
 import type { KmDuelView, KmLearner, KmOverview } from '@/lib/korrutusmang/types';
 
@@ -28,15 +29,15 @@ export default function KmDuelScreen({ overview, onStart, onAccept }: { overview
         </div>
         {incoming ? (
           <>
-            <p className='kmg-banner'>{rival.name} kutsus sind duellile ja sai {incoming.challengerScore} / 10. Kas saad rohkem?</p>
+            <p className='kmg-banner'>{rival.name} kutsus sind duellile. Tema tulemus on {incoming.challengerScore}/10. Kas suudad paremini?</p>
             <button type='button' className='kmg-primary' onClick={() => onAccept(incoming)} disabled={locked}>Võta väljakutse vastu</button>
           </>
         ) : outgoing ? (
-          <p className='kmg-panel-note'>Sinu kutse ootab: said {outgoing.challengerScore} / 10. Kui {rival.name} mängib, näed siin, kes võitis.</p>
+          <p className='kmg-panel-note'>Sinu tulemus on {outgoing.challengerScore}/10. Kui {rival.name} on oma vooru mänginud, selgub siin võitja.</p>
         ) : (
           <>
-            <p className='kmg-panel-note'>10 ülesannet, kumbki oma tasemel. Võidab, kellel on rohkem õigeid; kui on võrdselt, siis kiirem.</p>
-            <button type='button' className='kmg-primary' onClick={onStart} disabled={locked}>Kutsu {rival.name} duellile</button>
+            <p className='kmg-panel-note'>Kumbki lahendab 10 ülesannet oma tasemel. Võidab see, kellel on rohkem õigeid vastuseid. Kui tulemus on sama, võidab kiirem.</p>
+            <button type='button' className='kmg-primary' onClick={onStart} disabled={locked}>Kutsu {CHILD_PROFILES[rival.learner].genitive} duellile</button>
           </>
         )}
       </section>
