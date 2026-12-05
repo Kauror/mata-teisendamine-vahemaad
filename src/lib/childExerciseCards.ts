@@ -1,4 +1,5 @@
 import { KIUR_MATH_TOPICS } from '@/lib/kiurMathTopics';
+import { KORRUTUSMANG_EXERCISE_ID, korrutusmangRoute } from '@/lib/korrutusmang/exercise';
 import { STUDY_PAGE_BY_EXERCISE_ID, studyPageRoute } from '@/lib/studyPages';
 import type { CatalogueEntry as LearningExerciseRow, Learner, LearningExerciseStatus } from '@/lib/shared/types';
 
@@ -144,6 +145,10 @@ function metadataFor(exercise: LearningExerciseRow) {
     };
   }
 
+  if (exercise.id === KORRUTUSMANG_EXERCISE_ID) {
+    return { emoji: '👑', accent: 'amber' as const, description: 'Korrutamise ja jagamise mäng: läbi metsade ja muinasjutumaade.' };
+  }
+
   if (exercise.subject === 'matemaatika') {
     return KIRSI_EXERCISE_META[exercise.category] ?? { emoji: '🧮', accent: 'blue' as const, description: undefined };
   }
@@ -152,6 +157,7 @@ function metadataFor(exercise: LearningExerciseRow) {
 }
 
 function routeFor(exercise: LearningExerciseRow, learner: Learner) {
+  if (exercise.id === KORRUTUSMANG_EXERCISE_ID) return korrutusmangRoute(learner);
   const staticRoute = STATIC_EXERCISE_META[exercise.id]?.route;
   if (staticRoute) return staticRoute;
   if (exercise.subject === 'matemaatika') return testRoute(exercise, learner);

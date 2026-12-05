@@ -1,6 +1,7 @@
 import { isArchivedExercise } from '@/lib/childExerciseCards';
 import db from '@/lib/db';
 import { KIUR_MATH_TOPICS } from '@/lib/kiurMathTopics';
+import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
 import { nowIso, todayDateString, type Learner } from '@/lib/tasks';
 import { DAILY_EXERCISE_LIMIT, selectTodaysLearningExercises as selectTodaysLearningExercisesPure } from '@/lib/shared/rotation';
 import type { LearningExerciseStatus, LearningExerciseSubject } from '@/lib/shared/types';
@@ -118,6 +119,19 @@ const STATIC_LEARNING_EXERCISES: LearningExerciseCatalogEntry[] = [
     routePath: '/kiur/lugemine',
     sortOrder: 600
   },
+  // Korrutusmäng, the multiplication and division game (Kaur 5.12). One entry
+  // for both children; each child's card opens their own map. Starts hidden:
+  // the parent turns it on per child.
+  {
+    id: KORRUTUSMANG_EXERCISE_ID,
+    title: 'Korrutusmäng',
+    learnerScope: ['kiur', 'kirsi'],
+    subject: 'matemaatika',
+    topic: 'korrutusmang',
+    category: 'Korrutusmäng',
+    routePath: '/korrutusmang',
+    sortOrder: 290
+  },
   // Archived (FIXED_CHILD_EXERCISES in childExerciseCards.ts): still synced so
   // its row and status survive, but left out of getLearningExerciseCatalog.
   {
@@ -158,7 +172,8 @@ const STATIC_LEARNING_EXERCISES: LearningExerciseCatalogEntry[] = [
 // card would take one of the child's daily rotation slots.
 const DEFAULT_STATUS: Record<string, LearningExerciseStatus> = {
   'kiur.science.loodusopetus': 'permanent',
-  'kiur.english.vocabulary': 'hidden'
+  'kiur.english.vocabulary': 'hidden',
+  [KORRUTUSMANG_EXERCISE_ID]: 'hidden'
 };
 
 function parseLearnerScope(value: string): Learner[] {
