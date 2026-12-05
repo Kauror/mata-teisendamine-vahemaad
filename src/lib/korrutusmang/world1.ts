@@ -22,8 +22,8 @@ const THINGS: readonly Thing[] = [
 ];
 
 const FLOWERS = [
-  { emoji: '🌼', many: 'lille' },
-  { emoji: '🍓', many: 'maasikat' },
+  { emoji: '🌳', many: 'puud' },
+  { emoji: '🍎', many: 'õuna' },
   { emoji: '🌲', many: 'kuuske' }
 ] as const;
 

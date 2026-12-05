@@ -18,32 +18,32 @@ function level(world: number, index: number, kind: KmLevel['kind'], title: strin
 }
 
 const WORLD1_LEVELS: LevelSpec[] = [
-  level(1, 1, 'avasta', 'Õunakorvid', 'Igas korvis on sama palju. Mitu on kokku?', '🧺', 8, [
+  level(1, 1, 'avasta', 'Kadunud korvid', 'Rebane leidis peidetud õunakorvid. Loe kokku, kui palju saaki on.', '🧺', 8, [
     (rng, id) => groupsCount(rng, id, 3, 3)
   ]),
-  level(1, 2, 'harjuta', 'Korvid ja liitmine', 'Leia liitmine, mis sobib pildiga.', '➕', 8, [
+  level(1, 2, 'harjuta', 'Korvide saladus', 'Iga korv peidab endas liitmist. Leia õige.', '🗝️', 8, [
     (rng, id) => groupsCount(rng, id, 4, 4),
     (rng, id) => groupsToAddition(rng, id, 4, 4)
   ]),
-  level(1, 3, 'avasta', 'Kahe kaupa', 'Hüppa kahe kaupa nagu jänes.', '🐇', 8, [
+  level(1, 3, 'avasta', 'Jänese salarada', 'Jänes kihutab kahe kaupa. Ennusta, kuhu ta maandub.', '🐇', 8, [
     (rng, id) => skipCount(rng, id, 2, 5)
   ]),
-  level(1, 4, 'harjuta', 'Viie ja kümne kaupa', 'Hüppa viie ja kümne kaupa.', '🐸', 8, [
+  level(1, 4, 'harjuta', 'Üle metsajõe', 'Hüppa kividel viie ja kümne kaupa üle jõe.', '🪨', 8, [
     (rng, id) => skipCount(rng, id, 5, 5),
     (rng, id) => skipCount(rng, id, 10, 5),
     (rng, id) => skipCount(rng, id, 2, 6)
   ]),
-  level(1, 5, 'avasta', 'Read', 'Loe ridadena: igas reas on sama palju.', '🌼', 8, [
+  level(1, 5, 'avasta', 'Kuninga viljapuuaed', 'Puud kasvavad ridades. Loe kogu aed kokku.', '🌳', 8, [
     (rng, id) => arrayCount(rng, id, 4, 4)
   ]),
-  level(1, 6, 'avasta', 'Märk ×', 'Sama arvu liitmine on korrutamine.', '✖️', 8, [
+  level(1, 6, 'avasta', 'Võlumärk', 'Muuda pikk liitmine üheks võlumärgiks ×.', '✨', 8, [
     (rng, id) => additionToMultiplication(rng, id, 4, 5),
     (rng, id) => pictureMultiplication(rng, id, 3, 4)
   ]),
-  level(1, 7, 'avasta', 'Jagame võrdselt', 'Jaga nii, et kõigil oleks sama palju.', '🧒', 8, [
+  level(1, 7, 'avasta', 'Saagi jagamine', 'Jaga saak ausalt, et keegi ei jääks ilma.', '⚖️', 8, [
     (rng, id) => fairShare(rng, id, 3, 4)
   ]),
-  level(1, 8, 'boss', 'Metsavaht', 'Kõik metsa ülesanded koos.', '🦊', 10, [
+  level(1, 8, 'boss', 'Õunametsa valvur', 'Valvur laseb edasi ainult need, kes oskavad kõike.', '🐺', 10, [
     (rng, id) => groupsCount(rng, id, 4, 5),
     (rng, id) => skipCount(rng, id, 5, 5),
     (rng, id) => arrayCount(rng, id, 4, 5, 'number'),

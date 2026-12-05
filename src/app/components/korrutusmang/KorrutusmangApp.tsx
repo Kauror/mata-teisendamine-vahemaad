@@ -99,7 +99,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
         <KmScene world={level.world} variant='play' />
         {result.finished ? (
           <div className='kmg-confetti' aria-hidden='true'>
-            {['🍎', '👑', '⭐', '🍏', '🌼', '👑', '🍎', '⭐', '🍏', '🌼'].map((emoji, index) => <span key={index} className={`kmg-confetti-${index + 1}`}>{emoji}</span>)}
+            {['✨', '👑', '⭐', '🍎', '✨', '👑', '⭐', '✨', '🍎', '👑'].map((emoji, index) => <span key={index} className={`kmg-confetti-${index + 1}`}>{emoji}</span>)}
           </div>
         ) : null}
         <section className='kmg-result' aria-live='polite'>
@@ -146,7 +146,6 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
                   <span className='kmg-world-emoji' aria-hidden='true'>{world.emoji}</span>
                   <span className='kmg-world-text'>
                     <span className='kmg-world-name'>{world.id}. {world.name}</span>
-                    <span className='kmg-world-desc'>{world.description}</span>
                   </span>
                   {open ? <span className='kmg-world-count' aria-label={`Kroone ${have} / ${of}`}>👑 {have}/{of}</span> : <span className='kmg-world-lock'>{world.ready ? '🔒' : 'Tulekul'}</span>}
                 </div>
@@ -154,6 +153,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
                   <div className='kmg-path-wrap'>
                     <KmScene world={world.id} variant='map' />
                     <svg className='kmg-path-line' width={160} height={world.levels.length * KM_ROW} aria-hidden='true'>
+                      <polyline points={pathPoints(world.levels)} />
                       <polyline points={pathPoints(world.levels)} />
                     </svg>
                     <ol className='kmg-path'>

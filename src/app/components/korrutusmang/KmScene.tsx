@@ -1,19 +1,22 @@
-// The painted background of a world: sky, hills and the world's own trees and
-// animals, placed by CSS (.kmg-deco-N). Purely decorative, so hidden from
-// screen readers. Each world gets its own set when it is built.
+// The painted background of a world: a dusk sky with the moon and stars,
+// mountain ridges, dark tree lines and drifting fireflies. Everything is
+// placed by CSS (.kmg-scene …); `data-world` lets each world recolour it when
+// it is built. Purely decorative, so hidden from screen readers.
 
-const DECOR: Record<number, string[]> = {
-  1: ['☁️', '🌳', '🍎', '🌲', '🍄', '🦔', '🌼', '🐿️', '🌳', '🍏', '🌲', '🦋']
-};
+const STARS = 9;
+const TREES = 11;
+const FIREFLIES = 7;
 
 export default function KmScene({ world, variant }: { world: number; variant: 'map' | 'play' }) {
-  const items = DECOR[world] ?? DECOR[1];
   return (
     <div className='kmg-scene' data-world={world} data-variant={variant} aria-hidden='true'>
-      <span className='kmg-scene-sun' />
-      <span className='kmg-scene-hill kmg-scene-hill-back' />
-      <span className='kmg-scene-hill kmg-scene-hill-front' />
-      {items.map((emoji, index) => <span key={index} className={`kmg-deco kmg-deco-${index + 1}`}>{emoji}</span>)}
+      <span className='kmg-moon' />
+      {Array.from({ length: STARS }, (_, index) => <span key={`s${index}`} className={`kmg-star kmg-star-${index + 1}`} />)}
+      <span className='kmg-ridge kmg-ridge-far' />
+      <span className='kmg-ridge kmg-ridge-near' />
+      <span className='kmg-mist' />
+      {Array.from({ length: TREES }, (_, index) => <span key={`t${index}`} className={`kmg-tree kmg-tree-${index + 1}`}>🌲</span>)}
+      {Array.from({ length: FIREFLIES }, (_, index) => <span key={`f${index}`} className={`kmg-fly kmg-fly-${index + 1}`} />)}
     </div>
   );
 }
