@@ -11,7 +11,7 @@ import { gradeRound, KM_START_WORLD } from '@/lib/korrutusmang/rules';
 import { duelWorldFor, findLevel, generateDuel, generateRound, KM_DUEL_GENERATOR_VERSION, KM_DUEL_QUESTIONS, KM_GENERATOR_VERSION, reviewSlots } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmDuelResponse, KmDuelView, KmFact, KmFinishResponse, KmGain, KmLearner, KmLevelProgress, KmOverview, KmQuestion, KmRoundResult } from '@/lib/korrutusmang/types';
 import {
-  badges, capFor, companionOf, crystalsOf, factLevels, getSettings, givePrize, highestOpenWorld, otherLearner, ownedCompanions,
+  badges, capFor, companionOf, crystalsOf, factLevels, getSettings, givePrize, highestOpenWorld, levelOpenFor, otherLearner, ownedCompanions,
   playerCard, recordFacts, reviewFor, roundSeconds, speedSecondsFor, totalXp, weekView
 } from '@/lib/server/korrutusmang/game';
 
@@ -178,6 +178,7 @@ export function finishKorrutusmangRound(learner: KmLearner, body: Record<string,
     if (existing.learner !== learner || existing.levelId !== levelId) throw new KorrutusmangError('See voor on juba salvestatud.');
     return { result: resultOf(existing), bestCrowns: bestCrowns(learner, levelId), gain: { ...NO_GAIN, xp: existing.xp, crystals: existing.crystals }, overview: getKorrutusmangOverview(learner) };
   }
+  if (!levelOpenFor(learner, levelId)) throw new KorrutusmangError('See tase on veel lukus.');
 
   const review = parseReview(body.review, reviewSlots(level));
   const questions = generateRound(levelId, seed, review);

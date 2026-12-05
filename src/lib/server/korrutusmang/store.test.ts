@@ -94,8 +94,23 @@ describe('Korrutusmäng rounds', () => {
   });
 
   it('refuses review facts beyond the level and odd ones', () => {
+    clearWorld1('kiur');
     expect(() => finishKorrutusmangRound('kiur', { clientRoundId: roundId(), levelId: 'w1-l1', seed: 1, answers: [], review: [{ a: 2, b: 3, op: 'mul' }] })).toThrow(KorrutusmangError);
     expect(() => finishKorrutusmangRound('kiur', { clientRoundId: roundId(), levelId: 'w2-l5', seed: 1, answers: [], review: [{ a: 7, b: 3, op: 'div' }] })).toThrow(KorrutusmangError);
+  });
+
+  it('refuses a round for a level the map has not opened yet, so no boss prize out of order', () => {
+    expect(() => finish('kiur', 'w1-l2')).toThrow('See tase on veel lukus.');
+    expect(() => finish('kiur', 'w1-l8')).toThrow('See tase on veel lukus.');
+    expect(() => finish('kiur', 'w2-l1')).toThrow('See tase on veel lukus.');
+    expect(() => finish('kiur', 'w8-l8')).toThrow('See tase on veel lukus.');
+    expect(db.prepare("SELECT COUNT(*) AS count FROM korrutusmang_rounds WHERE learner = 'kiur'").get()).toEqual({ count: 0 });
+    expect(ledger('kiur', 'korrutusmang_prize')).toBe(0);
+    finish('kiur', 'w1-l1');
+    expect(finish('kiur', 'w1-l2').result.finished).toBe(true);
+    clearWorld1('kiur');
+    expect(finish('kiur', 'w2-l1').result.finished).toBe(true);
+    expect(() => finish('kiur', 'w3-l1')).toThrow('See tase on veel lukus.');
   });
 });
 
@@ -139,6 +154,7 @@ describe('fact mastery', () => {
 
   it('offers wrongly answered facts for review', () => {
     clearWorld1('kirsi');
+    for (const levelId of ['w2-l1', 'w2-l2', 'w2-l3', 'w2-l4']) finish('kirsi', levelId, { minutes: 1 });
     const questions = generateRound('w2-l5', 3);
     const answers: KmAnswer[] = [{ questionIndex: 0, answer: '999' }, ...questions.map((question, questionIndex) => ({ questionIndex, answer: question.answer }))];
     finish('kirsi', 'w2-l5', { seed: 3, answers });
@@ -199,5 +215,29 @@ describe('the weekly challenge', () => {
     expect(week.lastWeek).toEqual({ weekStart: '2026-11-30', winners: ['kiur'], familyReached: true });
     settlePastWeeks();
     expect(ledger('kiur', 'korrutusmang_prize')).toBe(4);
+  });
+
+  it('gives no weekly or family stars to a child whose game is hidden, and leaves their rounds out', () => {
+    saveSettings({ familyGoalCrowns: 20 });
+    updateChildLearningExerciseStatus(KORRUTUSMANG_EXERCISE_ID, 'kirsi', 'hidden');
+    for (const day of ['2026-11-30', '2026-12-01', '2026-12-02']) {
+      at(`${day}T09:00:00.000Z`);
+      finish('kiur', 'w1-l1', { minutes: 1 });
+      finish('kiur', 'w1-l2', { minutes: 1 });
+      finish('kirsi', 'w1-l1', { minutes: 1 });
+      finish('kirsi', 'w1-l2', { minutes: 1 });
+      finish('kirsi', 'w1-l3', { minutes: 1 });
+    }
+    at('2026-12-07T09:00:00.000Z');
+    settlePastWeeks();
+    // Kirsi had more crowns, but her game was hidden: Kiur wins, and his 18
+    // crowns alone fall short of the family goal of 20.
+    expect(ledger('kirsi', 'korrutusmang_prize')).toBe(0);
+    expect(ledger('kiur', 'korrutusmang_prize')).toBe(3);
+    expect(parentKorrutusmangOverview().week.lastWeek).toEqual({ weekStart: '2026-11-30', winners: ['kiur'], familyReached: false });
+    // Switching the game on later does not pay a closed week.
+    updateChildLearningExerciseStatus(KORRUTUSMANG_EXERCISE_ID, 'kirsi', 'permanent');
+    settlePastWeeks();
+    expect(ledger('kirsi', 'korrutusmang_prize')).toBe(0);
   });
 });

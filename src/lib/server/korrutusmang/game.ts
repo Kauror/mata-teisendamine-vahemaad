@@ -1,10 +1,12 @@
 import db from '@/lib/db';
 import { addAppDays, isoToAppDate, startOfAppWeek, todayDateString } from '@/lib/appDate';
+import { hasActiveLearningExercise } from '@/lib/learningExercises';
 import { CHILD_PROFILES } from '@/lib/profiles';
 import { nowIso } from '@/lib/tasks';
+import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
 import { factKey } from '@/lib/korrutusmang/facts';
 import { badgesFor, factLevel, KM_COMPANIONS, KM_DEFAULT_COMPANION, KM_WEEK_MIN_DAYS, rankFor, weakFacts, weekPoints, type KmFactRow } from '@/lib/korrutusmang/game';
-import { crownsByLevel, KM_START_WORLD, worldOpen } from '@/lib/korrutusmang/rules';
+import { crownsByLevel, KM_START_WORLD, levelStates, worldOpen } from '@/lib/korrutusmang/rules';
 import { findLevel, KM_WORLDS } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmCap, KmFactLevelName, KmLearner, KmParentSettings, KmPlayerCard, KmQuestion, KmWeekPlayer, KmWeekView } from '@/lib/korrutusmang/types';
 
@@ -205,9 +207,23 @@ export function crownTotal(learner: KmLearner): number {
   return (db.prepare('SELECT COALESCE(SUM(bestCrowns), 0) AS crowns FROM korrutusmang_progress WHERE learner = ?').get(learner) as { crowns: number }).crowns;
 }
 
-export function highestOpenWorld(learner: KmLearner): number {
+function learnerCrowns(learner: KmLearner): Map<string, number> {
   const progress = db.prepare('SELECT levelId, bestCrowns, plays FROM korrutusmang_progress WHERE learner = ?').all(learner) as Array<{ levelId: string; bestCrowns: number; plays: number }>;
-  const crowns = crownsByLevel(progress);
+  return crownsByLevel(progress);
+}
+
+// The same open/locked rules as the map: a round for a level the child cannot
+// reach yet is refused, so a boss prize cannot be won out of map order.
+export function levelOpenFor(learner: KmLearner, levelId: string): boolean {
+  const world = KM_WORLDS.find((item) => item.levels.some((level) => level.id === levelId));
+  if (!world) return false;
+  const crowns = learnerCrowns(learner);
+  if (!worldOpen(KM_WORLDS, world.id, KM_START_WORLD[learner], crowns)) return false;
+  return levelStates(world, KM_START_WORLD[learner], crowns)[levelId] !== 'locked';
+}
+
+export function highestOpenWorld(learner: KmLearner): number {
+  const crowns = learnerCrowns(learner);
   let highest = 1;
   for (const world of KM_WORLDS) if (worldOpen(KM_WORLDS, world.id, KM_START_WORLD[learner], crowns)) highest = Math.max(highest, world.id);
   return highest;
@@ -284,17 +300,22 @@ export function settlePastWeeks(today = todayDateString(), now = nowIso()) {
   const settings = getSettings();
   db.transaction(() => {
     for (const weekStart of due) {
+      // Prize stars only for a child the parent has the game switched on for
+      // at settlement: rounds the parent tried on a hidden profile neither win
+      // the week nor count towards the family goal.
       const players = KM_LEARNERS.map((learner) => weekEffort(learner, weekStart));
-      const eligible = players.filter((player) => player.days >= KM_WEEK_MIN_DAYS && player.points > 0);
+      const active = new Set(KM_LEARNERS.filter((learner) => hasActiveLearningExercise(learner, KORRUTUSMANG_EXERCISE_ID)));
+      const counted = players.filter((player) => active.has(player.learner));
+      const eligible = counted.filter((player) => player.days >= KM_WEEK_MIN_DAYS && player.points > 0);
       const best = Math.max(0, ...eligible.map((player) => player.points));
       const winners = eligible.filter((player) => player.points === best).map((player) => player.learner);
-      const familyCrowns = players.reduce((sum, player) => sum + player.crowns, 0);
+      const familyCrowns = counted.reduce((sum, player) => sum + player.crowns, 0);
       const familyReached = familyCrowns >= settings.familyGoalCrowns;
       for (const learner of winners) {
         givePrize(learner, 'weekly', weekStart, settings.weeklyPrizeStars, `Korrutusmängu nädala võitja (${dayMonth(weekStart)}–${dayMonth(addAppDays(weekStart, 6))})`, now, { weekStart });
       }
       if (familyReached) {
-        for (const player of players.filter((item) => item.days > 0)) {
+        for (const player of counted.filter((item) => item.days > 0)) {
           givePrize(player.learner, 'family', weekStart, settings.familyGoalStars, `Korrutusmängu pere eesmärk täitus (${dayMonth(weekStart)}–${dayMonth(addAppDays(weekStart, 6))})`, now, { weekStart, familyCrowns });
         }
       }
