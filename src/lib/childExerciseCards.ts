@@ -1,4 +1,5 @@
 import { KIUR_MATH_TOPICS } from '@/lib/kiurMathTopics';
+import { KORRUTUSMANG_EXERCISE_ID, korrutusmangRoute } from '@/lib/korrutusmang/exercise';
 import { STUDY_PAGE_BY_EXERCISE_ID, studyPageRoute } from '@/lib/studyPages';
 import type { CatalogueEntry as LearningExerciseRow, Learner, LearningExerciseStatus } from '@/lib/shared/types';
 
@@ -112,7 +113,9 @@ const STATIC_EXERCISE_META: Record<string, Pick<ChildExerciseCard, 'emoji' | 'ac
   'kiur.english.vocabulary': { emoji: '📚', accent: 'blue', description: 'Õpi õpiku sõnad kaartidega ja tee test.', route: '/kiur/inglise-keel' },
   'kiur.reading.loe-ja-vasta': { emoji: '📖', accent: 'green', description: 'Loe tekst läbi ja vasta küsimusele.', route: '/kiur/lugemine' },
   'kirsi.reading.pilt-ja-sona': { emoji: '🖼️', accent: 'pink', description: 'Ühenda pilt õige sõnaga.', route: '/kirsi/lugemine/pilt-ja-sona' },
-  'kirsi.reading.esimene-haalik': { emoji: '🔤', accent: 'violet', description: 'Leia sõna esimene häälik.', route: '/kirsi/lugemine/esimene-haalik' }
+  'kirsi.reading.esimene-haalik': { emoji: '🔤', accent: 'violet', description: 'Leia sõna esimene häälik.', route: '/kirsi/lugemine/esimene-haalik' },
+  'kirsi.logic.nuputamine': { emoji: '🧭', accent: 'amber', description: 'Mustrid, siili teekond ja mõistatused.', route: '/kirsi/nuputamine' },
+  'kiur.logic.nuputamine': { emoji: '🧭', accent: 'amber', description: 'Sudoku, siili teekond ja mõistatused.', route: '/kiur/nuputamine' }
 };
 
 function testRoute(exercise: LearningExerciseRow, learner: Learner) {
@@ -144,6 +147,10 @@ function metadataFor(exercise: LearningExerciseRow) {
     };
   }
 
+  if (exercise.id === KORRUTUSMANG_EXERCISE_ID) {
+    return { emoji: '👑', accent: 'amber' as const, description: 'Korrutamise ja jagamise mäng: läbi metsade ja muinasjutumaade.' };
+  }
+
   if (exercise.subject === 'matemaatika') {
     return KIRSI_EXERCISE_META[exercise.category] ?? { emoji: '🧮', accent: 'blue' as const, description: undefined };
   }
@@ -152,6 +159,7 @@ function metadataFor(exercise: LearningExerciseRow) {
 }
 
 function routeFor(exercise: LearningExerciseRow, learner: Learner) {
+  if (exercise.id === KORRUTUSMANG_EXERCISE_ID) return korrutusmangRoute(learner);
   const staticRoute = STATIC_EXERCISE_META[exercise.id]?.route;
   if (staticRoute) return staticRoute;
   if (exercise.subject === 'matemaatika') return testRoute(exercise, learner);
