@@ -31,7 +31,7 @@ function optionColumns(options: string[]): number {
 export type KmPlayMode =
   | { kind: 'level' }
   // A duel: every question once, no hearts. `ghost` is the sibling's run to race.
-  | { kind: 'duel'; rivalName: string; ghost: KmDuelView['ghost'] | null };
+  | { kind: 'duel'; rivalName: string; rivalCompanion: string; ghost: KmDuelView['ghost'] | null };
 
 // One round. In a level a wrong answer costs a heart, shows the solution and
 // the question comes back at the end; the round ends when the queue is empty
@@ -56,6 +56,8 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
   // Thinking time so far (duel clock): the answers' ms plus the open question.
   const [clock, setClock] = useState(0);
   const [confirmQuit, setConfirmQuit] = useState(false);
+  // A duel opens with a short "you vs. sibling" splash; the clock starts after it.
+  const [versus, setVersus] = useState(mode.kind === 'duel');
   const nextRef = useRef<HTMLButtonElement>(null);
 
   const current = queue[0];
@@ -70,6 +72,15 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
     const timer = window.setInterval(() => setClock(thought + Date.now() - shownAt.current), 250);
     return () => window.clearInterval(timer);
   }, [duel, feedback, thought]);
+
+  useEffect(() => {
+    if (!versus) return undefined;
+    const timer = window.setTimeout(() => {
+      shownAt.current = Date.now();
+      setVersus(false);
+    }, 1900);
+    return () => window.clearTimeout(timer);
+  }, [versus]);
 
   // Keyboard and switch users land on "Edasi" as soon as the verdict shows.
   useEffect(() => {
@@ -154,6 +165,11 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
 
       <div className='kmg-stage'>
         <div className='kmg-question' key={`${current}-${answers.length - (feedback ? 1 : 0)}`} data-feedback={feedback ? verdict : 'none'}>
+          {feedback?.correct ? (
+            <span className='kmg-sparkles' aria-hidden='true'>
+              {Array.from({ length: 8 }, (_, index) => <span key={index}>{index % 2 ? '⭐' : '✨'}</span>)}
+            </span>
+          ) : null}
           {question.review ? <span className='kmg-review-tag'>Kordamine</span> : null}
           {question.visual ? <KmVisualView visual={question.visual} /> : null}
           <p className='kmg-prompt' data-size={size} aria-live='polite'>
@@ -216,6 +232,16 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
           )}
           {!feedback.correct && !duel ? <p className='kmg-feedback-note'>See ülesanne tuleb hiljem uuesti.</p> : null}
           <button ref={nextRef} type='button' className='kmg-next' onClick={proceed}>Edasi</button>
+        </div>
+      ) : null}
+
+      {feedback?.quick ? <span className='kmg-zap-flash' aria-hidden='true' /> : null}
+
+      {versus && duel ? (
+        <div className='kmg-versus-splash' aria-hidden='true'>
+          <span className='kmg-vs-side kmg-vs-me'><span className='kmg-vs-emoji'>{companion}</span>Sina</span>
+          <span className='kmg-vs-mark'>VS</span>
+          <span className='kmg-vs-side kmg-vs-rival'><span className='kmg-vs-emoji'>{duel.rivalCompanion}</span>{duel.rivalName}</span>
         </div>
       ) : null}
 

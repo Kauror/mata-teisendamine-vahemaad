@@ -154,7 +154,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
         <KmPlay
           title={round.kind === 'level' ? round.level.title : 'Duell'}
           questions={screen.questions}
-          mode={round.kind === 'level' ? { kind: 'level' } : { kind: 'duel', rivalName, ghost: round.duel?.ghost ?? null }}
+          mode={round.kind === 'level' ? { kind: 'level' } : { kind: 'duel', rivalName, rivalCompanion: findCompanion(overview?.rival.companion).emoji, ghost: round.duel?.ghost ?? null }}
           companion={companion}
           speedSeconds={overview?.speedSeconds ?? 0}
           onQuit={() => backToTab(round.kind === 'level' ? 'map' : 'duel')}
@@ -168,7 +168,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
     return (
       <main className='kmg-page' data-learner={learner} data-screen='play'>
         <KmScene world={screen.round.kind === 'level' ? screen.round.level.world : screen.round.world} variant='play' />
-        <KmResult screen={screen} me={learner} rivalName={overview?.rival.name ?? ''} companion={companion} locked={locked}
+        <KmResult screen={screen} rankTitle={overview?.rank.title ?? ''} me={learner} rivalName={overview?.rival.name ?? ''} companion={companion} locked={locked}
           onAgain={() => (screen.round.kind === 'level' ? startLevel(screen.round.level) : backToTab('duel'))}
           onMap={() => backToTab(screen.round.kind === 'level' ? 'map' : 'duel')} />
       </main>
@@ -287,8 +287,9 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
 const CONFETTI = ['✨', '👑', '⭐', '💎', '✨', '👑', '⭐', '✨', '💎', '👑'];
 
 // After a round: crowns (level) or who won (duel), and what was gained.
-function KmResult({ screen, me, rivalName, companion, locked, onAgain, onMap }: {
+function KmResult({ screen, rankTitle, me, rivalName, companion, locked, onAgain, onMap }: {
   screen: Extract<Screen, { name: 'result' }>;
+  rankTitle: string;
   me: KmLearner;
   rivalName: string;
   companion: string;
@@ -320,6 +321,7 @@ function KmResult({ screen, me, rivalName, companion, locked, onAgain, onMap }: 
         </div>
       ) : null}
       <section className='kmg-result' aria-live='polite'>
+        {gain?.rankUp ? <p className='kmg-rankup'>🎖️ Uus tiitel: {rankTitle}!</p> : null}
         <p className='kmg-result-emoji' aria-hidden='true'>{emoji}</p>
         <h1 className='kmg-result-title'>{title}</h1>
         {subtitle ? <p className='kmg-result-level'>{subtitle}</p> : null}
@@ -329,11 +331,10 @@ function KmResult({ screen, me, rivalName, companion, locked, onAgain, onMap }: 
         {gain ? (
           <ul className='kmg-gains'>
             {gain.xp ? <li>✨ +{gain.xp} kogemuspunkti</li> : null}
-            {gain.crystals ? <li>💎 +{gain.crystals}</li> : null}
+            {gain.crystals ? <li className='kmg-gain-gem'>💎 +{gain.crystals}</li> : null}
             {gain.fast ? <li>⚡ {gain.fast} {gain.fast === 1 ? 'välkkiire vastus' : 'välkkiiret vastust'}</li> : null}
             {gain.learnt ? <li>📜 {gain.learnt === 1 ? 'Selgeks sai 1 uus tehe!' : `Selgeks said ${gain.learnt} uut tehet!`}</li> : null}
             {gain.prizeStars ? <li>+{formatStars(gain.prizeStars)} ⭐ valvuri alistamise eest!</li> : null}
-            {gain.rankUp ? <li className='kmg-gain-rank'>🎖️ Uus tiitel!</li> : null}
           </ul>
         ) : null}
         {screen.saved === 'saving' ? <p className='kmg-result-note'>Salvestan…</p> : null}
