@@ -48,7 +48,7 @@ export const STICKER_PAGES: readonly StickerPage[] = [
     family: true,
     stickers: [
       { id: 'pere-sipsu', emoji: '🐈', name: 'Sipsu', fact: 'Sipsu on meie pere kass.' },
-      { id: 'pere-linnu', emoji: '🐕', name: 'Linnu', fact: 'Linnu on meie pere koer.' }
+      { id: 'pere-linnu', emoji: '🐕', name: 'Linnu', fact: 'Linnu on meie pere koer.', image: '/stickers/linnu.webp' }
     ]
   },
   {

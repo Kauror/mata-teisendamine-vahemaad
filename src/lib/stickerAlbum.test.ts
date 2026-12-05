@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import db from '@/lib/db';
 import { getStickerAlbum, purchaseSticker } from '@/lib/stickerAlbum';
@@ -20,6 +22,13 @@ describe('sticker catalogue', () => {
     for (const page of STICKER_PAGES.filter((entry) => !entry.family)) {
       expect(page.stickers.filter((sticker) => sticker.golden), page.id).toHaveLength(1);
       expect(page.stickers.length, page.id).toBe(8);
+    }
+  });
+
+  it('has a file in public/ for every sticker photo', () => {
+    for (const sticker of ALL_STICKERS.filter((entry) => entry.image)) {
+      expect(sticker.image, sticker.id).toMatch(/^\/stickers\/[a-z0-9-]+\.webp$/);
+      expect(existsSync(path.join(process.cwd(), 'public', sticker.image!)), sticker.id).toBe(true);
     }
   });
 
