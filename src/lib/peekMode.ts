@@ -83,6 +83,8 @@ export function isChildWritePath(pathname: string) {
     || pathname.startsWith('/api/textbook/')
     // Kaardimäng rounds (the preview lives under /api/parent/kaardimang).
     || pathname.startsWith('/api/kaardimang/')
+    // Korrutusmäng finished rounds.
+    || pathname.startsWith('/api/korrutusmang/')
     || pathname === '/api/tasks/complete'
     || pathname === '/api/remediation'
     || pathname.startsWith('/api/remediation/')

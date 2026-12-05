@@ -94,6 +94,8 @@ for (const learner of ['kirsi', 'kiur'] as const) {
       expect(layout.lastOptionBottom).toBeLessThanOrEqual(812);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${learner}-${step}-q.png` });
 
+      // A child takes at least 1.5 s a puzzle; faster runs are held as too_fast.
+      await page.waitForTimeout(1_700);
       await options.first().click();
       const feedback = page.locator('.np-feedback');
       await expect(feedback).toBeVisible();
@@ -125,3 +127,37 @@ for (const learner of ['kirsi', 'kiur'] as const) {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${learner}-history.png`, fullPage: true });
   });
 }
+
+test('the parent can try both children’s puzzles from the parent area without saving anything', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await authenticateFamilyWithCatalogue(page);
+  const isOn = async () => ({ kirsi: (await activeIds(page, 'kirsi')).includes('kirsi.logic.nuputamine'), kiur: (await activeIds(page, 'kiur')).includes('kiur.logic.nuputamine') });
+  const activeBefore = await isOn();
+  await parentLogin(page);
+  await navigateStable(page, '/vanem/halda?tab=sisu');
+  await page.getByRole('button', { name: /^Nuputamine/ }).click();
+  for (const learner of ['kirsi', 'kiur'] as const) {
+    const link = page.getByRole('link', { name: learner === 'kirsi' ? /Proovi Kirsi omi/ : /Proovi Kiuri omi/ });
+    await expect(link).toHaveAttribute('href', `/vanem/nuputamine/${learner}`);
+  }
+  const logicRuns = async () => {
+    const body = await page.evaluate(async () => (await fetch('/api/history')).json()) as { items?: Array<{ subject: string }> };
+    return (body.items ?? []).filter((entry) => entry.subject === 'loogika').length;
+  };
+  const runsBefore = await logicRuns();
+  for (const learner of ['kirsi', 'kiur'] as const) {
+    await navigateStable(page, `/vanem/nuputamine/${learner}`);
+    await expect(page.locator('.np-preview-note')).toContainText('ei salvestata');
+    for (let step = 1; step <= 8; step += 1) {
+      await expect(page.locator('.np-kind')).toContainText(`${step}/8`);
+      await page.locator('.np-option').first().click();
+      await page.locator('.np-next').click();
+    }
+    await expect(page.getByText('Midagi ei salvestatud ja tähti ei antud.')).toBeVisible();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/preview-${learner}.png` });
+  }
+  // Nothing was switched on or uploaded by trying.
+  expect(await isOn()).toEqual(activeBefore);
+  expect(await logicRuns()).toBe(runsBefore);
+});

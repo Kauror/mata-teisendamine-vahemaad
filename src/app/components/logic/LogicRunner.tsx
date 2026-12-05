@@ -77,10 +77,14 @@ const KIND_LABELS: Record<LogicPuzzleType, string> = {
 const MAIN_CLASS = 'np-page';
 const SHELL_CLASS = 'np-shell';
 
-export default function LogicRunner({ learner }: { learner: Learner }) {
+// `preview`: the parent trying a child's puzzles from the parent area. Nothing
+// is stored on the phone or sent to the server, no stars, no history, and the
+// exercise does not have to be switched on for the child.
+export default function LogicRunner({ learner, preview = false }: { learner: Learner; preview?: boolean }) {
   const exerciseId = logicExerciseId(learner);
   const runnerId = logicRunnerId(learner);
-  const homeHref = `/${learner}`;
+  const homeHref = preview ? '/vanem/halda?tab=sisu' : `/${learner}`;
+  const backLabel = preview ? '← Vanema ala' : '← Harjutused';
   const router = useRouter();
 
   const [runId, setRunId] = useState<string | null>(null);
@@ -102,10 +106,19 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
   const correctOption = current ? current.options[current.correctIndex] : '';
   const isCorrect = Boolean(current && selected === correctOption);
 
-  const exerciseActive = useExerciseActive({ learner, exerciseId, subject: LOGIC_SUBJECT, topic: LOGIC_TOPIC, category: LOGIC_CATEGORY });
+  const exerciseActive = useExerciseActive({ learner: preview ? null : learner, exerciseId, subject: LOGIC_SUBJECT, topic: LOGIC_TOPIC, category: LOGIC_CATEGORY });
+
+  // The parent's trial round lives only in this page's memory.
+  useEffect(() => {
+    if (!preview || sessionReady) return;
+    const nextSeed = Date.now();
+    setSeed(nextSeed);
+    setSession(generateLogicSession(learner, nextSeed));
+    setSessionReady(true);
+  }, [learner, preview, sessionReady]);
 
   useEffect(() => {
-    if (exerciseActive !== true || sessionReady) return;
+    if (preview || exerciseActive !== true || sessionReady) return;
     let cancelled = false;
     void (async () => {
       const id = ensureRunIdInCurrentUrl();
@@ -136,8 +149,10 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
       // the catalogue in which it was hidden; a run stamped with that one
       // would have its stars held. Fetch the current catalogue first.
       const match = { exerciseId, subject: LOGIC_SUBJECT, topic: LOGIC_TOPIC, category: LOGIC_CATEGORY };
-      for (let attempt = 0; attempt < 6 && !await isExercisePermittedOffline(learner, match); attempt += 1) {
-        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 500));
+      // A sync already running (the app's own start-up pull) makes syncNow return
+      // early, so keep asking for a while; give up after about 15 s (offline).
+      for (let attempt = 0; attempt < 20 && !await isExercisePermittedOffline(learner, match); attempt += 1) {
+        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 750));
         await syncNow('nuputamine-catalogue').catch(() => undefined);
         if (cancelled) return;
       }
@@ -181,7 +196,7 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
       if (!cancelled) setStorageError(runnerStorageFailure(error).message);
     });
     return () => { cancelled = true; };
-  }, [exerciseActive, exerciseId, learner, runnerId, sessionReady]);
+  }, [exerciseActive, exerciseId, learner, preview, runnerId, sessionReady]);
 
   const snapshotRef = useRunnerAutosave<LogicSession>({
     currentIndex: index,
@@ -191,17 +206,17 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
     runnerState: { score, selected, reviewItems, showStopConfirm },
     status: storageError ? 'paused' : 'active'
   }, {
-    enabled: sessionReady && !saved && !storageError && !(session.length > 0 && index >= session.length),
+    enabled: !preview && sessionReady && !saved && !storageError && !(session.length > 0 && index >= session.length),
     runId,
     setStorageError,
     changes: [index, reviewItems, runId, saved, score, selected, session.length, sessionReady, showStopConfirm, storageError]
   });
 
   useVisibleElapsedTimer(sessionReady && !saved && !storageError && index < session.length, setElapsedSeconds);
-  useRunnerCheckpoint<LogicSession>({ enabled: sessionReady && !saved, runId, snapshotRef, setStorageError });
+  useRunnerCheckpoint<LogicSession>({ enabled: !preview && sessionReady && !saved, runId, snapshotRef, setStorageError });
 
   useEffect(() => {
-    if (!sessionReady || !runId || index < session.length || saved || exerciseActive !== true || !session.length) return;
+    if (preview || !sessionReady || !runId || index < session.length || saved || exerciseActive !== true || !session.length) return;
     setSaved(true);
 
     void (async () => {
@@ -229,10 +244,10 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
       setSaved(false);
       setStorageError(runnerStorageFailure(error).message);
     });
-  }, [elapsedSeconds, exerciseActive, exerciseId, index, learner, reviewItems, router, runId, runnerId, saved, score, seed, session, sessionReady]);
+  }, [elapsedSeconds, exerciseActive, exerciseId, index, learner, preview, reviewItems, router, runId, runnerId, saved, score, seed, session, sessionReady]);
 
   const choose = (option: string) => {
-    if (exerciseActive !== true || !current || answered || storageError) return;
+    if ((!preview && exerciseActive !== true) || !current || answered || storageError) return;
     const correct = option === correctOption;
     setSelected(option);
     if (correct) setScore((value) => value + 1);
@@ -260,19 +275,35 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
     return <RunnerPausedScreen variant='practice' mainClassName={MAIN_CLASS} shellClassName='np-shell np-card' message={storageError} backHref={homeHref} />;
   }
 
-  if (exerciseActive === null || (exerciseActive && (seed === null || !sessionReady))) {
+  if (!preview && (exerciseActive === null || (exerciseActive && (seed === null || !sessionReady)))) {
     return <main className={MAIN_CLASS}><section className={SHELL_CLASS}><p className='np-loading'>Laadin harjutust...</p></section></main>;
   }
 
-  if (!exerciseActive) {
+  if (!preview && !exerciseActive) {
     return (
       <main className={MAIN_CLASS}>
         <section className={SHELL_CLASS}>
           <div className='np-top'>
-            <Link className='np-back' href={homeHref}>← Harjutused</Link>
+            <Link className='np-back' href={homeHref}>{backLabel}</Link>
           </div>
           <article className='np-card'>
             <h1 className='np-question'>Harjutus ei ole praegu saadaval</h1>
+          </article>
+        </section>
+      </main>
+    );
+  }
+
+  if (preview && session.length > 0 && index >= session.length) {
+    return (
+      <main className={MAIN_CLASS}>
+        <section className={SHELL_CLASS}>
+          <article className='np-card'>
+            <p className='np-kind'>Proovimäng · {learner === 'kirsi' ? 'Kirsi' : 'Kiur'}</p>
+            <h1 className='np-question'>{score}/{session.length} õiget</h1>
+            <p className='np-rule'>Midagi ei salvestatud ja tähti ei antud.</p>
+            <button type='button' className='np-next' onClick={() => { setSessionReady(false); setIndex(0); setScore(0); setSelected(null); setReviewItems([]); }}>Uus rada</button>
+            <Link className='np-back np-back-light' href={homeHref}>{backLabel}</Link>
           </article>
         </section>
       </main>
@@ -283,13 +314,13 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
     return <main className={MAIN_CLASS}><section className={SHELL_CLASS}><p className='np-loading'>Salvestan tulemust...</p></section></main>;
   }
 
-  if (!current) return null;
+  if (!current) return <main className={MAIN_CLASS}><section className={SHELL_CLASS}><p className='np-loading'>Laadin harjutust...</p></section></main>;
 
   return (
     <main className={MAIN_CLASS}>
       <section className={SHELL_CLASS}>
         <div className='np-top'>
-          <Link className='np-back' href={homeHref}>← Harjutused</Link>
+          <Link className='np-back' href={homeHref}>{backLabel}</Link>
           <ol className='np-trail' aria-label={`Mõistatus ${index + 1}/${LOGIC_QUESTION_COUNT}`}>
             {session.map((puzzle, step) => {
               const done = reviewItems[step];
@@ -298,6 +329,7 @@ export default function LogicRunner({ learner }: { learner: Learner }) {
             })}
           </ol>
         </div>
+        {preview ? <p className='np-preview-note'>Proovimäng · {learner === 'kirsi' ? 'Kirsi' : 'Kiuri'} ülesanded · ei salvestata</p> : null}
         <article className='np-card'>
           <p className='np-kind'>{KIND_LABELS[current.type]} · {index + 1}/{LOGIC_QUESTION_COUNT}</p>
           <h1 className='np-question'>{current.prompt}</h1>

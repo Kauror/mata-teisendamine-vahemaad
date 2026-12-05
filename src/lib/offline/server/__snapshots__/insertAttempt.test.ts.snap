@@ -3,7 +3,7 @@
 exports[`insertAttempt > stores the synced attempt row exactly as pinned 1`] = `
 {
   "attemptFingerprint": "<fingerprint 64>",
-  "catalogueVersion": "f0146e77005ae053",
+  "catalogueVersion": "bc549617fa7a3bcb",
   "category": "Segaharjutus",
   "clientAttemptId": "<uuid0>",
   "clientCorrectedCompletedAt": "<time0>",
