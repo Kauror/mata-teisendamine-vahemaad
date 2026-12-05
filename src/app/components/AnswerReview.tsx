@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import AnalogClockVisual from '@/app/components/AnalogClockVisual';
+import LogicVisualView from '@/app/components/logic/LogicVisualView';
 import {
   resolveCorrectAnswer,
   resolveCorrectOrder,
@@ -121,6 +122,7 @@ export function SavedQuestionReview({
         <>
           {q.type === 'counting' ? <CountingObjects emoji={q.emoji} count={q.count} objectLabel={q.objectLabel} /> : null}
           <ClockFace hour={q.clockHour} minutes={q.clockMinutes} />
+          {q.logicVisual ? <LogicVisualView visual={q.logicVisual} revealed answer={resolveCorrectAnswer(q, ctx)} /> : null}
         </>
       )}
       lines={lines}
