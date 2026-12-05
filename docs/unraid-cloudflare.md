@@ -46,8 +46,9 @@ docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts
 docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --kiur 4c --kirsi 1b
 ```
 
-Where a class splits into groups with different subjects, the script stops and
-names the groups; add `--kiur-group "<name>"` or `--kirsi-group "<name>"`. A
+Lessons of every group count (English is English, whichever group). Where
+groups have different subjects at the same time, the commoner one is shown;
+`--kiur-group "<name>"` or `--kirsi-group "<name>"` narrows it to one group. A
 subject the app does not know yet stops it too, naming the subject. On a
 development machine the same is `npm run timetable:sync -- …`, with
 `--file data/school-timetable.json`.

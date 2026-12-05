@@ -63,6 +63,11 @@ describe('the EduPage timetable', () => {
   it('maps EduPage subject names onto the app subjects', () => {
     expect(appSubjectName('matemaatika')).toBe('Matemaatika');
     expect(appSubjectName('Tööõpetus')).toBe('Kunst / tööõpetus');
+    expect(appSubjectName('Kunst/Tööõpetus')).toBe('Kunst / tööõpetus');
+    expect(appSubjectName('Digitund')).toBe('Digioskused');
+    expect(appSubjectName('TAÕ')).toBe('Tehnoloogiline avastusõpe');
+    expect(appSubjectName('Klassijuhataja infotund')).toBe('Klassijuhataja tund');
+    expect(appSubjectName('Mudilaskoor')).toBe('Mudilaskoor');
     expect(appSubjectName('Alkeemia')).toBeNull();
   });
 
@@ -70,8 +75,10 @@ describe('the EduPage timetable', () => {
     expect(classWeek(tables, '1b').days).toEqual([[null, 'Matemaatika', 'Eesti keel', 'Eesti keel'], [], [], [], []]);
   });
 
-  it('asks for groups where the class splits, and follows the chosen group', () => {
-    expect(() => classWeek(tables, '4c')).toThrow(/Tuesday lesson 1 splits.*Poisid, Tüdrukud/);
+  it('takes every group by default, and follows a chosen group', () => {
+    const week = classWeek(tables, '4c');
+    expect(week.days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
+    expect(week.splits).toEqual(['T 1. tund: Kunst / tööõpetus / Kehaline kasvatus']);
     expect(classWeek(tables, '4c', ['Poisid']).days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
     expect(classWeek(tables, '4c', ['tüdrukud']).days[1]).toEqual(['Kehaline kasvatus', 'Inimeseõpetus']);
     expect(() => classWeek(tables, '4c', ['Rühm 3'])).toThrow(/no group/);

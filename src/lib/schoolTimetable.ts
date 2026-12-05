@@ -9,7 +9,7 @@ import type { Learner } from '@/lib/shared/types';
 // development lives in schoolTimetable.example.json. Everything below is pure;
 // the client computes "now" itself in the family's timezone.
 
-export type SubjectKey = 'mat' | 'est' | 'eng' | 'keh' | 'kun' | 'loo' | 'muu' | 'dig' | 'teh' | 'ini';
+export type SubjectKey = 'mat' | 'est' | 'eng' | 'keh' | 'kun' | 'loo' | 'muu' | 'dig' | 'teh' | 'ini' | 'kla' | 'koo';
 
 type Subject = { key: SubjectKey; short: string };
 
@@ -24,7 +24,9 @@ const SUBJECTS: Record<string, Subject> = {
   'Muusika': { key: 'muu', short: 'Muusika' },
   'Digioskused': { key: 'dig', short: 'Digi' },
   'Tehnoloogiline avastusõpe': { key: 'teh', short: 'Tehno' },
-  'Inimeseõpetus': { key: 'ini', short: 'Inimese' }
+  'Inimeseõpetus': { key: 'ini', short: 'Inimese' },
+  'Klassijuhataja tund': { key: 'kla', short: 'Klassi' },
+  'Mudilaskoor': { key: 'koo', short: 'Koor' }
 };
 
 // The subject names the timetable file may use (EduPage names are mapped onto
