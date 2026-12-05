@@ -11,7 +11,6 @@ export default function KmDuelScreen({ overview, onStart, onAccept }: { overview
   const { incoming, outgoing, recent } = overview.duels;
   const rival = overview.rival;
   const me = overview.learner;
-  const locked = overview.cap.locked;
   const outcome = (duel: KmDuelView) => {
     if (duel.winner === 'draw') return '🤝 Viik';
     return duel.winner === me ? '🏆 Võitsid' : `${rival.name} võitis`;
@@ -30,14 +29,14 @@ export default function KmDuelScreen({ overview, onStart, onAccept }: { overview
         {incoming ? (
           <>
             <p className='kmg-banner'>{rival.name} kutsus sind duellile. Tema tulemus on {incoming.challengerScore}/10. Kas suudad paremini?</p>
-            <button type='button' className='kmg-primary' onClick={() => onAccept(incoming)} disabled={locked}>Võta väljakutse vastu</button>
+            <button type='button' className='kmg-primary' onClick={() => onAccept(incoming)}>Võta väljakutse vastu</button>
           </>
         ) : outgoing ? (
           <p className='kmg-panel-note'>Sinu tulemus on {outgoing.challengerScore}/10. Kui {rival.name} on oma vooru mänginud, selgub siin võitja.</p>
         ) : (
           <>
             <p className='kmg-panel-note'>Kumbki lahendab 10 ülesannet oma tasemel. Võidab see, kellel on rohkem õigeid vastuseid. Kui tulemus on sama, võidab kiirem.</p>
-            <button type='button' className='kmg-primary' onClick={onStart} disabled={locked}>Kutsu {CHILD_PROFILES[rival.learner].genitive} duellile</button>
+            <button type='button' className='kmg-primary' onClick={onStart}>Kutsu {CHILD_PROFILES[rival.learner].genitive} duellile</button>
           </>
         )}
       </section>

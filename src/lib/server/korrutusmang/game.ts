@@ -8,7 +8,7 @@ import { factKey } from '@/lib/korrutusmang/facts';
 import { badgesFor, companionsFor, factLevel, KM_STARTER, KM_WEEK_MIN_DAYS, rankFor, weakFacts, weekPoints, type KmFactRow } from '@/lib/korrutusmang/game';
 import { crownsByLevel, KM_START_WORLD, levelStates, worldOpen } from '@/lib/korrutusmang/rules';
 import { findLevel, KM_WORLDS } from '@/lib/korrutusmang/worlds';
-import type { KmAnswer, KmCap, KmFactLevelName, KmLearner, KmParentSettings, KmPlayerCard, KmQuestion, KmWeekPlayer, KmWeekView } from '@/lib/korrutusmang/types';
+import type { KmAnswer, KmFactLevelName, KmLearner, KmParentSettings, KmPlayerCard, KmQuestion, KmWeekPlayer, KmWeekView } from '@/lib/korrutusmang/types';
 
 // Korrutusmäng game layer on the server: the parent's settings, the daily
 // time cap and its lift, fact mastery, crystals, ranks, badges and the weekly
@@ -29,13 +29,12 @@ export const KM_MAX_ROUND_SECONDS = 600;
 
 export function getSettings(): KmParentSettings {
   const row = db.prepare(`
-    SELECT capMinutes, bossPrizeStars, weeklyPrizeStars, familyGoalCrowns, familyGoalStars, kiurSpeedSeconds FROM korrutusmang_settings WHERE id = 1
+    SELECT bossPrizeStars, weeklyPrizeStars, familyGoalCrowns, familyGoalStars, kiurSpeedSeconds FROM korrutusmang_settings WHERE id = 1
   `).get() as KmParentSettings | undefined;
-  return row ?? { capMinutes: 20, bossPrizeStars: 2, weeklyPrizeStars: 3, familyGoalCrowns: 120, familyGoalStars: 1, kiurSpeedSeconds: 8 };
+  return row ?? { bossPrizeStars: 2, weeklyPrizeStars: 3, familyGoalCrowns: 120, familyGoalStars: 1, kiurSpeedSeconds: 8 };
 }
 
 const SETTING_LIMITS: Record<keyof KmParentSettings, { min: number; max: number; step: number }> = {
-  capMinutes: { min: 5, max: 120, step: 1 },
   bossPrizeStars: { min: 0, max: 20, step: 0.5 },
   weeklyPrizeStars: { min: 0, max: 30, step: 0.5 },
   familyGoalCrowns: { min: 5, max: 300, step: 1 },
@@ -57,9 +56,9 @@ export function saveSettings(input: Record<string, unknown>, now = nowIso()): Km
     next[key] = value;
   }
   db.prepare(`
-    UPDATE korrutusmang_settings SET capMinutes = ?, bossPrizeStars = ?, weeklyPrizeStars = ?, familyGoalCrowns = ?, familyGoalStars = ?, kiurSpeedSeconds = ?, updatedAt = ?
+    UPDATE korrutusmang_settings SET bossPrizeStars = ?, weeklyPrizeStars = ?, familyGoalCrowns = ?, familyGoalStars = ?, kiurSpeedSeconds = ?, updatedAt = ?
     WHERE id = 1
-  `).run(next.capMinutes, next.bossPrizeStars, next.weeklyPrizeStars, next.familyGoalCrowns, next.familyGoalStars, next.kiurSpeedSeconds, now);
+  `).run(next.bossPrizeStars, next.weeklyPrizeStars, next.familyGoalCrowns, next.familyGoalStars, next.kiurSpeedSeconds, now);
   return next;
 }
 
@@ -67,23 +66,11 @@ export function speedSecondsFor(learner: KmLearner, settings = getSettings()): n
   return learner === 'kiur' ? settings.kiurSpeedSeconds : 0;
 }
 
-/* ------------------------------------------------------------ daily cap */
+/* ------------------------------------------------------------ play time */
 
-export function secondsPlayed(learner: KmLearner, playDate: string): number {
-  const row = db.prepare('SELECT COALESCE(SUM(elapsedSeconds), 0) AS seconds FROM korrutusmang_rounds WHERE learner = ? AND playDate = ?').get(learner, playDate) as { seconds: number };
-  return row.seconds;
-}
-
-export function capFor(learner: KmLearner, playDate = todayDateString(), settings = getSettings()): KmCap {
-  const minutesUsed = Math.floor(secondsPlayed(learner, playDate) / 60);
-  const lifted = Boolean(db.prepare('SELECT 1 FROM korrutusmang_cap_lifts WHERE learner = ? AND playDate = ?').get(learner, playDate));
-  return { minutesUsed, capMinutes: settings.capMinutes, lifted, locked: !lifted && minutesUsed >= settings.capMinutes };
-}
-
-export function setCapLift(learner: KmLearner, lifted: boolean, playDate = todayDateString(), now = nowIso()) {
-  if (lifted) db.prepare('INSERT OR IGNORE INTO korrutusmang_cap_lifts (learner, playDate, createdAt) VALUES (?, ?, ?)').run(learner, playDate, now);
-  else db.prepare('DELETE FROM korrutusmang_cap_lifts WHERE learner = ? AND playDate = ?').run(learner, playDate);
-}
+// There is no daily play limit any more (Kaur 5.12). The time of each round is
+// still kept for the parent's statistics; the old cap columns and the
+// korrutusmang_cap_lifts table stay in the database, unused.
 
 // Time a finished round adds to the day: from the device's start to the
 // server's finish, at most KM_MAX_ROUND_SECONDS, at least 3 s per answer when

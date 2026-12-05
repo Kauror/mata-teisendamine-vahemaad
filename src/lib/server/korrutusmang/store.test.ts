@@ -4,12 +4,12 @@ import { syncLearningExerciseCatalog, updateChildLearningExerciseStatus } from '
 import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
 import { generateDuel, generateRound, KM_WORLDS } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmLearner } from '@/lib/korrutusmang/types';
-import { chooseCompanion, KmShopError, saveSettings, setCapLift, settlePastWeeks } from '@/lib/server/korrutusmang/game';
-import { parentKorrutusmangOverview } from '@/lib/server/korrutusmang/parent';
-import { finishKorrutusmangRound, getKorrutusmangOverview, KorrutusmangCapError, KorrutusmangError, playKorrutusmangDuel } from '@/lib/server/korrutusmang/store';
+import { chooseCompanion, KmShopError, saveSettings, settlePastWeeks } from '@/lib/server/korrutusmang/game';
+import { korrutusmangStats, parentKorrutusmangOverview } from '@/lib/server/korrutusmang/parent';
+import { finishKorrutusmangRound, getKorrutusmangOverview, KorrutusmangError, playKorrutusmangDuel } from '@/lib/server/korrutusmang/store';
 
 // Korrutusmäng on a real (test) database: grading and progress, the stars
-// attempt, the boss prize, the daily cap and its lift, fact mastery, crystals
+// attempt, the boss prize, play time (no daily limit), fact mastery, crystals
 // and friends, duels and the weekly challenge.
 
 let counter = 0;
@@ -114,23 +114,20 @@ describe('Korrutusmäng rounds', () => {
   });
 });
 
-describe('the daily cap', () => {
-  it('locks after the set minutes, and a parent lift opens today only', () => {
-    finish('kirsi', 'w1-l1', { minutes: 7 });
-    finish('kirsi', 'w1-l2', { minutes: 7 });
-    finish('kirsi', 'w1-l1', { minutes: 7, seed: 8 });
-    expect(getKorrutusmangOverview('kirsi').cap).toMatchObject({ minutesUsed: 21, locked: true });
-    expect(() => finish('kirsi', 'w1-l3')).toThrow(KorrutusmangCapError);
-    setCapLift('kirsi', true);
-    expect(getKorrutusmangOverview('kirsi').cap).toMatchObject({ lifted: true, locked: false });
-    finish('kirsi', 'w1-l3');
-    at('2026-12-04T09:00:00.000Z');
-    expect(getKorrutusmangOverview('kirsi').cap).toMatchObject({ minutesUsed: 0, lifted: false, locked: false });
+describe('play time', () => {
+  it('has no daily limit: a long day of play keeps going', () => {
+    db.exec('UPDATE korrutusmang_settings SET capMinutes = 5');
+    finish('kirsi', 'w1-l1', { minutes: 10 });
+    finish('kirsi', 'w1-l2', { minutes: 10 });
+    finish('kirsi', 'w1-l3', { minutes: 10 });
+    expect(finish('kirsi', 'w1-l4', { minutes: 10 }).result.finished).toBe(true);
+    expect(getKorrutusmangOverview('kirsi')).not.toHaveProperty('cap');
+    expect(korrutusmangStats('kirsi', '2026-12-03').today).toMatchObject({ minutes: 40, rounds: 4 });
   });
 
   it('counts a forgotten round as at most ten minutes', () => {
     finish('kiur', 'w1-l1', { minutes: 90 });
-    expect(getKorrutusmangOverview('kiur').cap.minutesUsed).toBe(10);
+    expect(korrutusmangStats('kiur', '2026-12-03').today.minutes).toBe(10);
   });
 });
 
@@ -250,5 +247,78 @@ describe('the weekly challenge', () => {
     updateChildLearningExerciseStatus(KORRUTUSMANG_EXERCISE_ID, 'kirsi', 'permanent');
     settlePastWeeks();
     expect(ledger('kirsi', 'korrutusmang_prize')).toBe(0);
+  });
+});
+
+describe('parent statistics', () => {
+  const studyStars = (learner: KmLearner) => (db.prepare(`
+    SELECT COALESCE(SUM(amount), 0) AS total FROM point_ledger
+    WHERE learner = ? AND source = 'reward_v2' AND json_extract(metadataJson, '$.componentKey') = 'study'
+  `).get(learner) as { total: number }).total;
+  const round2 = (value: number) => Math.round(value * 100) / 100;
+
+  it('counts play, progress and stars, and the stars match the ledger', () => {
+    clearWorld1('kiur');
+    const seed = 5;
+    const questions = generateRound('w2-l1', seed);
+    const answers: KmAnswer[] = [{ questionIndex: 0, answer: `${questions[0].answer}9` }, ...rightAnswers('w2-l1', seed)];
+    finish('kiur', 'w2-l1', { seed, answers, minutes: 3 });
+
+    const stats = korrutusmangStats('kiur', '2026-12-03');
+    expect(stats.totals).toMatchObject({ rounds: 9, levelsDone: 9, levelsTotal: 64, bossesBeaten: 1, crownsPossible: 192 });
+    expect(stats.totals.questions).toBe(8 * 7 + 10 + 8);
+    expect(stats.today.rounds).toBe(9);
+    expect(stats.today.firstTryPercent).toBe(Math.round(((stats.totals.questions - 1) / stats.totals.questions) * 100));
+    expect(stats.week.rounds).toBe(9);
+    expect(stats.days).toHaveLength(7);
+    expect(stats.days.at(-1)).toMatchObject({ date: '2026-12-03', rounds: 9 });
+    expect(stats.days.slice(0, 6).every((day) => day.rounds === 0)).toBe(true);
+    expect(stats.current).toMatchObject({ world: 2, worldName: 'Jänese aas' });
+    expect(stats.current.levelTitle).toBe(KM_WORLDS[1].levels[1].title);
+
+    expect(stats.stars.boss).toBe(ledger('kiur', 'korrutusmang_prize'));
+    expect(stats.stars.rounds).toBe(round2(studyStars('kiur')));
+    expect(stats.stars.rounds).toBeGreaterThan(0);
+    expect(stats.stars.total).toBe(round2(studyStars('kiur') + ledger('kiur', 'korrutusmang_prize')));
+
+    expect(stats.recent).toHaveLength(9);
+    expect(stats.recent[0]).toMatchObject({ levelTitle: KM_WORLDS[1].levels[0].title, world: 2, firstTryCorrect: 7, total: 8, seconds: 180, duel: false });
+    expect(Object.values(stats.facts).reduce((sum, count) => sum + count, 0)).toBe(155);
+    expect(stats.weakest[0]).toMatchObject({ wrong: 1 });
+    expect(korrutusmangStats('kirsi', '2026-12-03').totals.rounds).toBe(0);
+  });
+
+  it('shows the weekly and family prizes and only the last fifteen rounds', () => {
+    saveSettings({ familyGoalCrowns: 25 });
+    for (const day of ['2026-11-30', '2026-12-01', '2026-12-02']) {
+      at(`${day}T09:00:00.000Z`);
+      finish('kiur', 'w1-l1', { minutes: 1, seed: 1 });
+      finish('kiur', 'w1-l2', { minutes: 1, seed: 2 });
+      finish('kiur', 'w1-l3', { minutes: 1, seed: 3 });
+      finish('kiur', 'w1-l4', { minutes: 1, seed: 4 });
+      finish('kiur', 'w1-l5', { minutes: 1, seed: 5 });
+      finish('kiur', 'w1-l6', { minutes: 1, seed: 6 });
+      finish('kirsi', 'w1-l1', { minutes: 1 });
+    }
+    at('2026-12-07T09:00:00.000Z');
+    settlePastWeeks();
+    const stats = korrutusmangStats('kiur', '2026-12-07');
+    expect(stats.stars).toMatchObject({ weekly: 3, family: 1, boss: 0 });
+    expect(stats.stars.weekly + stats.stars.family).toBe(ledger('kiur', 'korrutusmang_prize'));
+    expect(stats.recent).toHaveLength(15);
+    expect(stats.recent[0].completedAt >= stats.recent[14].completedAt).toBe(true);
+    expect(stats.week.rounds).toBe(0);
+    expect(stats.days.map((day) => day.rounds)).toEqual([6, 6, 0, 0, 0, 0, 0]);
+  });
+
+  it('shows no round stars while the game is hidden, and writes nothing', () => {
+    updateChildLearningExerciseStatus(KORRUTUSMANG_EXERCISE_ID, 'kirsi', 'hidden');
+    finish('kirsi', 'w1-l1');
+    const count = () => (db.prepare('SELECT (SELECT COUNT(*) FROM point_ledger) + (SELECT COUNT(*) FROM korrutusmang_rounds) + (SELECT COUNT(*) FROM korrutusmang_profile) AS n').get() as { n: number }).n;
+    const before = count();
+    const stats = parentKorrutusmangOverview('2026-12-03').children.find((child) => child.learner === 'kirsi')!.stats;
+    expect(stats.totals.rounds).toBe(1);
+    expect(stats.stars.total).toBe(0);
+    expect(count()).toBe(before);
   });
 });

@@ -11,7 +11,7 @@ import { gradeRound, KM_START_WORLD } from '@/lib/korrutusmang/rules';
 import { duelWorldFor, findLevel, generateDuel, generateRound, KM_DUEL_GENERATOR_VERSION, KM_DUEL_QUESTIONS, KM_GENERATOR_VERSION, reviewSlots } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmDuelResponse, KmDuelView, KmFact, KmFinishResponse, KmGain, KmLearner, KmLevelProgress, KmOverview, KmQuestion, KmRoundResult } from '@/lib/korrutusmang/types';
 import {
-  badges, capFor, companionOf, crystalsOf, factLevels, getSettings, givePrize, highestOpenWorld, levelOpenFor, otherLearner, ownedCompanions,
+  badges, companionOf, crystalsOf, factLevels, getSettings, givePrize, highestOpenWorld, levelOpenFor, otherLearner, ownedCompanions,
   playerCard, recordFacts, reviewFor, roundSeconds, speedSecondsFor, totalXp, weekView
 } from '@/lib/server/korrutusmang/game';
 
@@ -22,7 +22,6 @@ import {
 // exercise rules (and are held back while the parent has the game hidden).
 
 export class KorrutusmangError extends Error {}
-export class KorrutusmangCapError extends Error {}
 
 export const KM_ROUND_ID_PATTERN = /^[A-Za-z0-9_-]{8,80}$/u;
 const DUEL_ID_PATTERN = /^[a-f0-9-]{36}$/u;
@@ -52,7 +51,6 @@ export function getKorrutusmangOverview(learner: KmLearner, today = todayDateStr
     badges: badges(learner),
     facts: factLevels(learner),
     review: reviewFor(learner),
-    cap: capFor(learner, today),
     speedSeconds: speedSecondsFor(learner),
     duelWorld: duelWorldFor(highestOpenWorld(learner)),
     rival: playerCard(otherLearner(learner)),
@@ -144,10 +142,6 @@ function recordAttempt(learner: KmLearner, clientRoundId: string, title: string,
   });
 }
 
-function assertNotCapped(learner: KmLearner, playDate: string) {
-  if (capFor(learner, playDate).locked) throw new KorrutusmangCapError('Tänane mänguaeg on läbi. Homme saab jälle mängida!');
-}
-
 /* ---------------------------------------------------------------- rounds */
 
 type StoredRound = { total: number; firstTryCorrect: number; wrong: number; finished: number; crowns: number; levelId: string; learner: string; xp: number; crystals: number };
@@ -185,7 +179,6 @@ export function finishKorrutusmangRound(learner: KmLearner, body: Record<string,
   const answers = parseAnswers(body.answers, questions.length);
   const result = gradeRound(questions, answers);
   const playDate = isoToAppDate(now) ?? now.slice(0, 10);
-  assertNotCapped(learner, playDate);
 
   const seconds = roundSeconds(startedAt, now, answers.length);
   const xpBefore = totalXp(learner);
@@ -313,7 +306,6 @@ export function playKorrutusmangDuel(learner: KmLearner, body: Record<string, un
     const row = db.prepare('SELECT * FROM korrutusmang_duels WHERE id = ?').get(replay.duelId) as DuelRow;
     return { duel: duelView(row), gain: { ...NO_GAIN, xp: replay.xp, crystals: replay.crystals }, overview: getKorrutusmangOverview(learner) };
   }
-  assertNotCapped(learner, playDate);
   const world = worldOf(body, learner);
   const questions = generateDuel(seed, world);
   const answers = parseAnswers(body.answers, KM_DUEL_QUESTIONS);

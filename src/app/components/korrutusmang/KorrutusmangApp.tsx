@@ -93,7 +93,6 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
     document.querySelector('.kmg-node-row[data-current="true"]')?.scrollIntoView({ block: 'center' });
   }, [overview, tab, screen.name]);
   const startWorld = overview?.startWorld ?? 1;
-  const locked = overview?.cap.locked ?? false;
   const companion = findCompanion(overview?.companion).emoji;
 
   const begin = (round: Round) => {
@@ -168,7 +167,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
     return (
       <main className='kmg-page' data-learner={learner} data-screen='play'>
         <KmScene world={screen.round.kind === 'level' ? screen.round.level.world : screen.round.world} variant='play' />
-        <KmResult screen={screen} rankTitle={overview?.rank.title ?? ''} me={learner} rivalName={overview?.rival.name ?? ''} companion={companion} locked={locked}
+        <KmResult screen={screen} rankTitle={overview?.rank.title ?? ''} me={learner} rivalName={overview?.rival.name ?? ''} companion={companion}
           onAgain={() => (screen.round.kind === 'level' ? startLevel(screen.round.level) : backToTab('duel'))}
           onMap={() => backToTab(screen.round.kind === 'level' ? 'map' : 'duel')} />
       </main>
@@ -184,9 +183,6 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
       {overview ? <KmHud overview={overview} /> : null}
       {error ? <p className='kmg-error' role='alert'>{error}</p> : null}
       {!overview && !error ? <p className='kmg-loading'>Laen kaarti…</p> : null}
-      {locked ? (
-        <p className='kmg-banner kmg-cap' role='status'>🌙 Tänane mänguaeg on läbi. Homme saab jälle mängida!</p>
-      ) : null}
       {overview && overview.duels.incoming && tab !== 'duel' ? (
         <button type='button' className='kmg-banner kmg-challenge' onClick={() => setTab('duel')}>
           ⚔️ {overview.rival.name} kutsus sind duellile!
@@ -272,9 +268,8 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
             <p className='kmg-sheet-goal'>{screen.level.goal}</p>
             <p className='kmg-sheet-meta'>{screen.level.questionCount} ülesannet · 3 südant</p>
             <Crowns count={crowns.get(screen.level.id) ?? 0} label={`Parim tulemus: ${crowns.get(screen.level.id) ?? 0} krooni 3-st`} />
-            {locked ? <p className='kmg-sheet-meta'>Tänane mänguaeg on läbi.</p> : null}
             <div className='kmg-result-actions'>
-              <button type='button' className='kmg-primary' onClick={() => startLevel(screen.level)} disabled={locked}>Alusta</button>
+              <button type='button' className='kmg-primary' onClick={() => startLevel(screen.level)}>Alusta</button>
               <button type='button' className='kmg-secondary' onClick={() => setScreen({ name: 'map' })}>Tagasi</button>
             </div>
           </section>
@@ -287,13 +282,12 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
 const CONFETTI = ['✨', '👑', '⭐', '💎', '✨', '👑', '⭐', '✨', '💎', '👑'];
 
 // After a round: crowns (level) or who won (duel), and what was gained.
-function KmResult({ screen, rankTitle, me, rivalName, companion, locked, onAgain, onMap }: {
+function KmResult({ screen, rankTitle, me, rivalName, companion, onAgain, onMap }: {
   screen: Extract<Screen, { name: 'result' }>;
   rankTitle: string;
   me: KmLearner;
   rivalName: string;
   companion: string;
-  locked: boolean;
   onAgain: () => void;
   onMap: () => void;
 }) {
@@ -346,7 +340,7 @@ function KmResult({ screen, rankTitle, me, rivalName, companion, locked, onAgain
         ) : null}
         <div className='kmg-result-actions'>
           {round.kind === 'level' ? (
-            <button type='button' className='kmg-primary' onClick={onAgain} disabled={screen.saved === 'saving' || locked}>Mängi uuesti</button>
+            <button type='button' className='kmg-primary' onClick={onAgain} disabled={screen.saved === 'saving'}>Mängi uuesti</button>
           ) : null}
           <button type='button' className={round.kind === 'level' ? 'kmg-secondary' : 'kmg-primary'} onClick={onMap} disabled={screen.saved === 'saving'}>
             {round.kind === 'level' ? 'Tagasi kaardile' : 'Tagasi duellide juurde'}

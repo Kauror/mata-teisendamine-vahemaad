@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import type { KmFactLevelName, KmParentOverview, KmParentSettings } from '@/lib/korrutusmang/types';
 import { factKey } from '@/lib/korrutusmang/facts';
 import KmFactGrid from './KmFactGrid';
+import KmParentStats from './KmParentStats';
 import { parentKorrutusmangClient } from './korrutusmangClient';
 
 const FIELDS: Array<{ key: keyof KmParentSettings; label: string; step: number; hint: string }> = [
-  { key: 'capMinutes', label: 'Mänguaeg päevas (min)', step: 1, hint: 'Kehtib mõlemale lapsele.' },
   { key: 'bossPrizeStars', label: 'Valvuri esimene võit (⭐)', step: 0.5, hint: '0 = ei anna tähti.' },
   { key: 'weeklyPrizeStars', label: 'Nädala võitja (⭐)', step: 0.5, hint: 'Võitja peab mängima vähemalt 3 päeval.' },
   { key: 'familyGoalCrowns', label: 'Pere eesmärk (krooni nädalas)', step: 1, hint: 'Mõlema lapse kroonid kokku.' },
@@ -16,13 +16,14 @@ const FIELDS: Array<{ key: keyof KmParentSettings; label: string; step: number; 
 ];
 
 // The parent's Korrutusmäng section. Showing or hiding the game for a child
-// is done in Harjutused like every other exercise; here are the time cap
-// (and lifting it for today), the prizes, Kiur's speed rule and each child's
-// table of facts.
+// is done in Harjutused like every other exercise; here are each child's
+// statistics and table of facts, the prizes and Kiur's speed rule. There is
+// no daily time limit.
 export default function KorrutusmangParentPanel() {
   const [data, setData] = useState<KmParentOverview | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
 
   const load = (next: KmParentOverview) => {
     setData(next);
@@ -51,32 +52,32 @@ export default function KorrutusmangParentPanel() {
 
   if (!data) return <p>{message ?? 'Laadin...'}</p>;
 
+  const selected = data.children.find((child) => child.learner === shown) ?? data.children[0];
+  const facts: Record<string, KmFactLevelName> = selected ? Object.fromEntries(selected.facts.map((fact) => [factKey(fact), fact.level])) : {};
+
   return (
     <div className='kmg-parent'>
       <p className='pv-hint'>Mängu saab lapsele näidata või peita lehel Harjutused, nagu teisigi harjutusi. Voorude eest saab tähti tavareeglite järgi.</p>
       {message ? <p role='status'>{message}</p> : null}
-      {data.children.map((child) => {
-        const facts: Record<string, KmFactLevelName> = Object.fromEntries(child.facts.map((fact) => [factKey(fact), fact.level]));
-        return (
-          <section key={child.learner} className='kmg-parent-child'>
-            <h3>{child.name}</h3>
-            <p>
-              {child.rank.level}. {child.rank.title} · 👑 {child.crowns} · {child.levelsDone} {child.levelsDone === 1 ? 'tase' : 'taset'} läbitud · {child.learnt} {child.learnt === 1 ? 'tehe' : 'tehet'} selge · sel nädalal {child.minutesThisWeek} min
-            </p>
-            <p>
-              Täna mängitud {child.cap.minutesUsed} min, lubatud {child.cap.capMinutes} min{child.cap.lifted ? ' (täna on lisaaeg lubatud)' : child.cap.locked ? ' (tänane aeg on täis)' : ''}.
-            </p>
-            <div className='parent-action-row'>
-              {child.cap.lifted
-                ? <button type='button' onClick={() => void change({ action: 'unlift', learner: child.learner }, `${child.name}: tänane piirang taastatud.`)}>Taasta tänane piirang</button>
-                : <button type='button' onClick={() => void change({ action: 'lift', learner: child.learner }, `${child.name} võib täna kauem mängida.`)}>Luba täna kauem mängida</button>}
-            </div>
-            <div className='kmg-parent-grid'>
-              <KmFactGrid facts={facts} caption={`${child.name}: tehted`} />
-            </div>
-          </section>
-        );
-      })}
+      <div className='pv-chips' role='group' aria-label='Kelle mängu näidata'>
+        {data.children.map((child) => (
+          <button key={child.learner} type='button' className='pv-chip' aria-pressed={child.learner === selected?.learner} onClick={() => setShown(child.learner)}>
+            {child.name}
+          </button>
+        ))}
+      </div>
+      {selected ? (
+        <section key={selected.learner} className='kmg-parent-child'>
+          <h3>{selected.name}</h3>
+          <p>
+            {selected.rank.level}. {selected.rank.title} · 👑 {selected.crowns} · {selected.levelsDone} {selected.levelsDone === 1 ? 'tase' : 'taset'} läbitud · {selected.learnt} {selected.learnt === 1 ? 'tehe' : 'tehet'} selge
+          </p>
+          <KmParentStats name={selected.name} stats={selected.stats} />
+          <div className='kmg-parent-grid'>
+            <KmFactGrid facts={facts} caption={`${selected.name}: tehted`} />
+          </div>
+        </section>
+      ) : null}
       <form className='parent-form parent-task-form' onSubmit={saveSettings}>
         <h3>Seaded</h3>
         {FIELDS.map((field) => (

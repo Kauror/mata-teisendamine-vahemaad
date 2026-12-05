@@ -4,11 +4,10 @@ import { findCompanion } from '@/lib/korrutusmang/game';
 import type { KmOverview } from '@/lib/korrutusmang/types';
 
 // The player strip above every tab: the friend, rank and experience towards
-// the next rank, crystals and today's time.
+// the next rank and crystals. There is no daily time limit (Kaur 5.12).
 export default function KmHud({ overview }: { overview: KmOverview }) {
-  const { rank, cap } = overview;
+  const { rank } = overview;
   const companion = findCompanion(overview.companion);
-  const left = Math.max(0, cap.capMinutes - cap.minutesUsed);
   return (
     <div className='kmg-hud'>
       <span className='kmg-hud-friend' aria-label={`Loomasõber: ${companion.name}`}>{companion.emoji}</span>
@@ -18,9 +17,6 @@ export default function KmHud({ overview }: { overview: KmOverview }) {
           aria-label={rank.to === null ? `${rank.xp} kogemuspunkti` : `${rank.xp - rank.from} / ${rank.to - rank.from} kogemuspunkti järgmise tiitlini`} />
       </span>
       <span className='kmg-hud-gems' aria-label={`Kristalle: ${overview.crystals}`}>💎 {overview.crystals}</span>
-      <span className='kmg-hud-time' data-locked={cap.locked} aria-label={cap.lifted ? 'Täna võib kauem mängida' : `Tänast mänguaega jäänud ${left} minutit`}>
-        ⏳ {cap.lifted ? '∞' : `${left} min`}
-      </span>
     </div>
   );
 }

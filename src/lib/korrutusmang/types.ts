@@ -82,8 +82,6 @@ export type KmLevelProgress = { levelId: string; bestCrowns: number; plays: numb
 
 export type KmFactLevelName = 'new' | 'growing' | 'shaky' | 'learnt';
 
-export type KmCap = { minutesUsed: number; capMinutes: number; lifted: boolean; locked: boolean };
-
 export type KmRankView = { level: number; title: string; xp: number; from: number; to: number | null };
 
 export type KmBadgeView = { id: string; emoji: string; title: string; text: string; earned: boolean };
@@ -139,7 +137,6 @@ export type KmOverview = {
   badges: KmBadgeView[];
   facts: Record<string, KmFactLevelName>;
   review: KmFact[];
-  cap: KmCap;
   // Seconds for a quick answer (⚡), 0 when the speed rule is off. Kiur only.
   speedSeconds: number;
   duelWorld: number;
@@ -180,7 +177,6 @@ export type KmDuelRequest = {
 export type KmDuelResponse = { duel: KmDuelView; gain: KmGain; overview: KmOverview };
 
 export type KmParentSettings = {
-  capMinutes: number;
   bossPrizeStars: number;
   weeklyPrizeStars: number;
   familyGoalCrowns: number;
@@ -191,13 +187,37 @@ export type KmParentSettings = {
 export type KmParentChild = {
   learner: KmLearner;
   name: string;
-  cap: KmCap;
   rank: KmRankView;
   crowns: number;
   levelsDone: number;
   learnt: number;
   minutesThisWeek: number;
   facts: Array<{ key: string; a: number; b: number; op: KmFact['op']; level: KmFactLevelName; seen: number; wrong: number }>;
+  stats: KmParentStats;
+};
+
+// What the parent sees of one child's play: read from the rounds, the
+// progress, the prizes and the stars ledger; nothing here is stored.
+export type KmPlaySpan = { minutes: number; rounds: number; questions: number; firstTryPercent: number | null };
+export type KmParentRound = {
+  completedAt: string; playDate: string; levelTitle: string; world: number | null; duel: boolean;
+  crowns: number; finished: boolean; firstTryCorrect: number; total: number; seconds: number;
+};
+export type KmParentStats = {
+  today: KmPlaySpan;
+  week: KmPlaySpan;
+  days: Array<{ date: string; minutes: number; rounds: number }>;
+  totals: {
+    rounds: number; questions: number; firstTryPercent: number | null; minutes: number;
+    crowns: number; crownsPossible: number; levelsDone: number; levelsTotal: number; bossesBeaten: number;
+    xp: number; crystals: number;
+  };
+  current: { world: number; worldName: string; worldEmoji: string; levelTitle: string | null };
+  stars: { rounds: number; boss: number; weekly: number; family: number; total: number };
+  duels: { wins: number; losses: number; draws: number };
+  facts: Record<KmFactLevelName, number>;
+  weakest: Array<{ a: number; b: number; op: KmFact['op']; wrong: number; firstTry: number }>;
+  recent: KmParentRound[];
 };
 
 export type KmParentOverview = { settings: KmParentSettings; children: KmParentChild[]; week: KmWeekView };
