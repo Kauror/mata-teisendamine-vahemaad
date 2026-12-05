@@ -16,6 +16,7 @@ import { middleware } from '@/middleware';
 import { POST as purchase } from '@/app/api/store/purchase/route';
 import { POST as freeze } from '@/app/api/store/freeze/route';
 import { POST as gift } from '@/app/api/store/gift/route';
+import { POST as sticker } from '@/app/api/store/sticker/route';
 import { POST as complete } from '@/app/api/tasks/complete/route';
 import { POST as remediationStart } from '@/app/api/remediation/route';
 import { POST as remediationSubmit } from '@/app/api/remediation/[sessionId]/route';
@@ -123,6 +124,7 @@ const lessonParams = { params: Promise.resolve({ courseId: 'loodusopetus', unitI
 const routes: Array<{ name: string; call: (learner: 'kiur' | 'kirsi', cookie: string) => Promise<Response>; fixedLearner?: 'kiur' }> = [
   { name: 'store/purchase', call: (l, c) => purchase(post('/api/store/purchase', { learner: l, itemId: 987654 }, c)) },
   { name: 'store/freeze', call: (l, c) => freeze(post('/api/store/freeze', { learner: l }, c)) },
+  { name: 'store/sticker', call: (l, c) => sticker(post('/api/store/sticker', { learner: l, pageId: 'mets' }, c)) },
   { name: 'store/gift', call: (l, c) => gift(post('/api/store/gift', { from: l, to: l === 'kiur' ? 'kirsi' : 'kiur', amount: 1 }, c)) },
   { name: 'tasks/complete', call: (l, c) => complete(post('/api/tasks/complete', { learner: l, assignmentId: 987654 }, c)) },
   { name: 'remediation', call: (l, c) => remediationStart(post('/api/remediation', { learner: l }, c)) },

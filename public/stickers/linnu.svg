@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- curly ears -->
+  <g fill="#23232a">
+    <ellipse cx="44" cy="124" rx="28" ry="58" transform="rotate(12 44 124)"/>
+    <ellipse cx="156" cy="124" rx="28" ry="58" transform="rotate(-12 156 124)"/>
+  </g>
+  <g fill="none" stroke="#4a4a56" stroke-width="4" stroke-linecap="round">
+    <path d="M34 92 q8 -6 14 2 q6 8 -2 14"/><path d="M28 124 q8 -6 14 2 q6 8 -2 14"/><path d="M34 156 q8 -6 14 2 q6 8 -2 14"/>
+    <path d="M166 92 q-8 -6 -14 2 q-6 8 2 14"/><path d="M172 124 q-8 -6 -14 2 q-6 8 2 14"/><path d="M166 156 q-8 -6 -14 2 q-6 8 2 14"/>
+  </g>
+  <g fill="#9ca3af"><circle cx="40" cy="108" r="2"/><circle cx="50" cy="140" r="2"/><circle cx="36" cy="170" r="2"/><circle cx="160" cy="108" r="2"/><circle cx="150" cy="140" r="2"/><circle cx="164" cy="170" r="2"/></g>
+  <!-- head -->
+  <ellipse cx="100" cy="100" rx="54" ry="60" fill="#2a2a31"/>
+  <!-- white curly forelock -->
+  <path d="M86 50 Q80 38 92 36 Q96 28 106 32 Q118 30 116 42 Q124 48 114 56 Q108 66 100 76 Q92 66 86 58 Q78 54 86 50 Z" fill="#f5f5f4"/>
+  <path d="M94 44 q4 -4 8 0 M102 54 q4 -4 8 0" stroke="#d6d3d1" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- grey speckled muzzle -->
+  <ellipse cx="100" cy="140" rx="36" ry="28" fill="#6b6b78"/>
+  <g fill="#e7e5e4"><circle cx="80" cy="140" r="2.5"/><circle cx="88" cy="152" r="2"/><circle cx="118" cy="146" r="2.5"/><circle cx="112" cy="156" r="2"/><circle cx="76" cy="128" r="2"/><circle cx="124" cy="132" r="2"/></g>
+  <!-- puppy eyes -->
+  <ellipse cx="78" cy="104" rx="14" ry="15" fill="#fff"/>
+  <ellipse cx="122" cy="104" rx="14" ry="15" fill="#fff"/>
+  <circle cx="78" cy="100" r="11" fill="#4a2c17"/>
+  <circle cx="122" cy="100" r="11" fill="#4a2c17"/>
+  <circle cx="78" cy="100" r="5" fill="#111"/>
+  <circle cx="122" cy="100" r="5" fill="#111"/>
+  <circle cx="82" cy="95" r="4" fill="#fff"/>
+  <circle cx="126" cy="95" r="4" fill="#fff"/>
+  <!-- worried brows -->
+  <path d="M64 84 Q74 76 88 84" stroke="#55555f" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M136 84 Q126 76 112 84" stroke="#55555f" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <!-- nose and mouth -->
+  <ellipse cx="100" cy="128" rx="16" ry="11" fill="#111"/>
+  <ellipse cx="95" cy="124" rx="5" ry="3" fill="#57534e"/>
+  <path d="M100 139 L100 148 M100 148 Q90 156 82 150 M100 148 Q110 156 118 150" stroke="#1c1917" stroke-width="3" stroke-linecap="round" fill="none"/>
+</svg>

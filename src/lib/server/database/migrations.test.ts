@@ -38,10 +38,11 @@ describe('versioned SQLite migrations', () => {
         { id: 19, name: 'parent_session_revocations', length: 64 },
         { id: 20, name: 'remediation_spaced_review', length: 64 },
         { id: 21, name: 'english_unit_test_unlocks', length: 64 },
-        { id: 22, name: 'learning_activity_indexes', length: 64 }
+        { id: 22, name: 'learning_activity_indexes', length: 64 },
+        { id: 23, name: 'sticker_album', length: 64 }
       ]);
       runMigrations(connection);
-      expect((connection.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get() as { count: number }).count).toBe(22);
+      expect((connection.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get() as { count: number }).count).toBe(23);
       expect(connection.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_attempts_created_at'").get()).toBeTruthy();
       expect(connection.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_store_purchases_item'").get()).toBeTruthy();
       expect(verifyDatabase(connection).integrity).toBe('ok');
@@ -111,7 +112,7 @@ describe('versioned SQLite migrations', () => {
     const result = await prepareDatabaseForStartup(file, path.join(directory, 'backups'));
     expect(result.backupFile).toBeTruthy();
     expect(fs.existsSync(result.backupFile!)).toBe(true);
-    expect(result.verification.migrationCount).toBe(22);
+    expect(result.verification.migrationCount).toBe(23);
 
     // RTM2-H01: the backup must be the PRE-migration database, so it can restore
     // the original if a migration corrupts data. Prove it lacks anything the
