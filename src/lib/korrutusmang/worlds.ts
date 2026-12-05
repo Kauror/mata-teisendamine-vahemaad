@@ -214,7 +214,7 @@ const WORLD6_LEVELS: LevelSpec[] = [
     (rng, id) => missingPower(rng, id, bigPower(rng), 'number'),
     (rng, id) => roundTimes(rng, id, 'number')
   ]),
-  level(6, 7, 'avasta', 'Kotkapesa', 'Jaga suur arv kümneteks ja üheliteks ning korruta osad eraldi.', '🦅', 10, [
+  level(6, 7, 'avasta', 'Kotkapesa', 'Jaota suur arv kümneteks ja üheliteks ning korruta osad eraldi.', '🦅', 10, [
     (rng, id) => splitTimes(rng, id, 'choice')
   ]),
   level(6, 8, 'boss', 'Mäehiiglane', 'Hiiglane laseb mäest üle ainult need, kes suuri arve ei karda.', '🗿', 12, [

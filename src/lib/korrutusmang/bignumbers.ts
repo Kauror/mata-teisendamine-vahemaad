@@ -163,7 +163,7 @@ export function splitTimes(rng: RNG, id: string, input: 'choice' | 'number', max
     options: choices(rng, input, product, [tens * small, product + 10, product - small]),
     answer: String(product),
     explanation: {
-      what: `Jaga arv ${big} kaheks osaks: ${tens} ja ${ones}.`,
+      what: `Jaota arv ${big} kaheks osaks: ${tens} ja ${ones}.`,
       how: `${times(tens, small)} = ${tens * small} ja ${times(ones, small)} = ${ones * small}. Kokku ${tens * small} + ${ones * small} = ${product}.`,
       why: 'Iga osa korrutame eraldi ja liidame tulemused kokku. Nii saab suure tehte teha peast.'
     }
@@ -187,7 +187,7 @@ export function splitDivide(rng: RNG, id: string, input: 'choice' | 'number'): K
     options: choices(rng, input, answer, [answer + 1, answer - 1, answer + 10]),
     answer: String(answer),
     explanation: {
-      what: `Jaga arv ${dividend} osadeks, mida on kerge jagada: ${dividend} = ${firstPart} + ${rest}.`,
+      what: `Jaota arv ${dividend} osadeks, mida on kerge jagada: ${dividend} = ${firstPart} + ${rest}.`,
       how: `${firstPart} ${DIVIDE} ${divisor} = ${tensAnswer} ja ${rest} ${DIVIDE} ${divisor} = ${answer - tensAnswer}. Kokku ${tensAnswer} + ${answer - tensAnswer} = ${answer}.`,
       why: `Kontroll: ${times(answer, divisor)} = ${dividend}.`
     }
