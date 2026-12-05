@@ -29,6 +29,7 @@ export default function ChildHomeDashboard({
   exercises,
   remediationHref,
   remediationCount,
+  remediationReviewCount,
   loodusopetusHref,
   completedExerciseCounts
 }: {
@@ -36,6 +37,7 @@ export default function ChildHomeDashboard({
   exercises: ChildExerciseCard[];
   remediationHref?: string;
   remediationCount?: number;
+  remediationReviewCount?: number;
   loodusopetusHref?: string;
   completedExerciseCounts?: Record<string, number>;
 }) {
@@ -78,6 +80,7 @@ export default function ChildHomeDashboard({
           initialExercises={exercises}
           remediationHref={remediationHref}
           remediationCount={remediationCount}
+          remediationReviewCount={remediationReviewCount}
           loodusopetusHref={loodusopetusHref}
           completedExerciseCounts={completedExerciseCounts ?? {}}
         />

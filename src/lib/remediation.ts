@@ -4,7 +4,7 @@ import { isFairFirstSoundDistractor, KIRSI_FIRST_SOUND_TASKS } from '@/lib/kirsi
 import { generateSiblingQuestion, hasSiblingGenerator, questionContentKey } from '@/lib/exercises/siblingQuestion';
 import { KIRSI_READING_PAIRS } from '@/lib/kirsiReadingPairs';
 import { kiurTextProblemPoolV5 } from '@/lib/kiurTextProblems';
-import { isoToAppDate } from '@/lib/appDate';
+import { addAppDays, isoToAppDate } from '@/lib/appDate';
 import { exerciseKeyForAttempt, getStudyReward } from '@/lib/learningPoints';
 import { insertServerAttempt, settleServerAttempt } from '@/lib/server/attempts/attemptRow';
 import { foldedMistakeKey, plainTextKey } from '@/lib/shared/answerNormalize';
@@ -32,9 +32,13 @@ export type { RemediationQuestion, RemediationRendererType } from '@/lib/shared/
 // fill it without asking the same question twice.
 export const REMEDIATION_QUESTION_COUNT = 15;
 export const REMEDIATION_MIN_OPEN_MISTAKES = 5;
-// A mistake clears after this many right answers on different app days; one
-// lucky answer the same afternoon used to clear it for good.
-export const REMEDIATION_CORRECT_DAYS_TO_CLEAR = 2;
+// Smart review (spaced repetition, as in Anki or a Leitner box): once a
+// mistake is answered right in Kordamine it comes back after 1, 3, 7 and 21
+// days. Right on the 21-day review as well, it counts as learned and leaves the
+// pool. A wrong answer at any step starts the schedule again from the top.
+// A right answer counts once per app day, so one lucky afternoon cannot rush it.
+export const REMEDIATION_REVIEW_INTERVAL_DAYS = [1, 3, 7, 21] as const;
+export const REMEDIATION_CORRECT_DAYS_TO_CLEAR = REMEDIATION_REVIEW_INTERVAL_DAYS.length + 1;
 
 type SavedQuestion = {
   id?: string;
@@ -417,22 +421,57 @@ export function captureMistakesForAttempt(input: {
   }
 }
 
+// The app day a mistake is next due, or null when it is due now: never yet
+// answered right in Kordamine, or wrong again since. Derived from the two
+// columns the day count already keeps, so mistakes saved before smart review
+// fall into the schedule as they are, with no migration.
+export function remediationNextReviewDate(reviewCorrectCount: number, lastCorrectReviewDate: string | null): string | null {
+  if (reviewCorrectCount <= 0 || !lastCorrectReviewDate) return null;
+  const step = Math.min(reviewCorrectCount, REMEDIATION_REVIEW_INTERVAL_DAYS.length) - 1;
+  return addAppDays(lastCorrectReviewDate, REMEDIATION_REVIEW_INTERVAL_DAYS[step]);
+}
+
+function remediationToday() {
+  return isoToAppDate(nowIso()) ?? nowIso().slice(0, 10);
+}
+
+function isDue(row: Pick<MistakeRow, 'reviewCorrectCount' | 'lastCorrectReviewDate'>, today: string) {
+  const next = remediationNextReviewDate(row.reviewCorrectCount, row.lastCorrectReviewDate);
+  return next === null || next <= today;
+}
+
 // A mistake is only usable when this build knows its renderer type AND can
 // rebuild a complete question from the stored snapshot. Both the badge and the
 // session are built from this one list, so the count a child sees can never
-// promise more than the session can actually deliver.
-function openRenderableMistakes(learner: Learner) {
+// promise more than the session can actually deliver. Only what is due today
+// is listed: a mistake answered right waits for its next review day.
+function dueRenderableMistakes(learner: Learner) {
   const rows = db.prepare(`
     SELECT *
     FROM mistake_pool
     WHERE learner = ? AND status = 'open'
     ORDER BY wrongCount DESC, lastWrongAt DESC, id ASC
   `).all(learner) as MistakeRow[];
-  return rows.filter((row) => isRemediationRendererType(row.rendererType) && questionForMistake(row, 0) !== null);
+  const today = remediationToday();
+  const due = rows.filter((row) => isDue(row, today) && isRemediationRendererType(row.rendererType) && questionForMistake(row, 0) !== null);
+  // Scheduled reviews first: they are the ones a missed day would push back.
+  return [...due.filter((row) => row.reviewCorrectCount > 0), ...due.filter((row) => row.reviewCorrectCount <= 0)];
+}
+
+// Kordamine opens once five fresh mistakes have gathered, as before, and also
+// on any day a scheduled review falls due, so a review is never left waiting
+// for unrelated mistakes to pile up.
+function remediationOpens(rows: MistakeRow[]) {
+  return rows.length >= REMEDIATION_MIN_OPEN_MISTAKES || rows.some((row) => row.reviewCorrectCount > 0);
+}
+
+export function getRemediationStatus(learner: Learner) {
+  const rows = dueRenderableMistakes(learner);
+  return { dueCount: rows.length, reviewCount: rows.filter((row) => row.reviewCorrectCount > 0).length, opens: remediationOpens(rows) };
 }
 
 export function getOpenRenderableMistakeCount(learner: Learner) {
-  return openRenderableMistakes(learner).length;
+  return dueRenderableMistakes(learner).length;
 }
 
 function parseSnapshot(raw: string): PromptSnapshot | null {
@@ -620,8 +659,8 @@ function planRemediationRound(openRows: MistakeRow[]) {
 }
 
 export function startRemediationSession(learner: Learner): { sessionId: number; questions: RemediationQuestion[] } {
-  const openRows = openRenderableMistakes(learner);
-  if (openRows.length < REMEDIATION_MIN_OPEN_MISTAKES) {
+  const openRows = dueRenderableMistakes(learner);
+  if (!remediationOpens(openRows)) {
     throw new Error(`Kordamine avaneb siis, kui kogunenud on ${REMEDIATION_MIN_OPEN_MISTAKES} asja.`);
   }
 
@@ -684,7 +723,7 @@ export function submitRemediationSession(input: {
       // A retry never settles anything again: it reports the reward the first
       // submission recorded, from whichever engine settled it.
       const stored = db.prepare('SELECT questionCount FROM attempts WHERE id = ?').get(session.historyAttemptId) as { questionCount: number } | undefined;
-      return { historyAttemptId: session.historyAttemptId, score: session.score ?? 0, questionCount: stored?.questionCount ?? REMEDIATION_QUESTION_COUNT, reward: savedRemediationReward(session.historyAttemptId), resolvedCount: 0 };
+      return { historyAttemptId: session.historyAttemptId, score: session.score ?? 0, questionCount: stored?.questionCount ?? REMEDIATION_QUESTION_COUNT, reward: savedRemediationReward(session.historyAttemptId), resolvedCount: 0, comebackCount: 0 };
     }
 
     const items = db.prepare('SELECT * FROM remediation_session_items WHERE sessionId = ? ORDER BY position ASC').all(input.sessionId) as SessionItemRow[];
@@ -743,10 +782,12 @@ export function submitRemediationSession(input: {
       questionsJson: JSON.stringify(historyQuestions)
     });
 
-    // Spaced: a right answer counts once per app day; the second day with a
-    // right answer clears the mistake. A wrong answer starts the count again.
+    // Spaced: a right answer counts once per app day and schedules the next
+    // review (REMEDIATION_REVIEW_INTERVAL_DAYS); right on the last one, the
+    // mistake is learned. A wrong answer starts the schedule again.
     const reviewDay = remediationCompletionDate(createdAt);
     let resolvedCount = 0;
+    let comebackCount = 0;
     for (const [mistakeId, state] of latestByMistake.entries()) {
       if (state.allCorrect) {
         const row = db.prepare('SELECT reviewCorrectCount, lastCorrectReviewDate FROM mistake_pool WHERE id = ?').get(mistakeId) as { reviewCorrectCount: number; lastCorrectReviewDate: string | null } | undefined;
@@ -765,6 +806,7 @@ export function submitRemediationSession(input: {
             SET reviewCorrectCount = ?, lastCorrectReviewDate = ?, lastReviewedAt = ?, updatedAt = ?
             WHERE id = ?
           `).run(days, reviewDay, createdAt, createdAt, mistakeId);
+          comebackCount += 1;
         }
       } else if (state.anyWrong) {
         db.prepare(`
@@ -779,7 +821,7 @@ export function submitRemediationSession(input: {
       UPDATE remediation_sessions
       SET completedAt = ?, score = ?, historyAttemptId = ?, metadataJson = ?
       WHERE id = ?
-    `).run(createdAt, score, attemptId, JSON.stringify({ resolvedCount }), input.sessionId);
+    `).run(createdAt, score, attemptId, JSON.stringify({ resolvedCount, comebackCount }), input.sessionId);
 
     // Settled by the same canonical v2 projection as every other exercise, so
     // Kordamine shares the one daily cap, decay and streak with them (SRV-06).
@@ -789,7 +831,7 @@ export function submitRemediationSession(input: {
     settleServerAttempt(input.learner, attemptId, remediationCompletionDate(createdAt));
     const reward = remediationRewardV2(attemptId);
     db.prepare('UPDATE remediation_sessions SET earnedStars = ? WHERE id = ?').run(reward?.awardedAmount ?? 0, input.sessionId);
-    return { historyAttemptId: attemptId, score, questionCount: items.length, reward, resolvedCount };
+    return { historyAttemptId: attemptId, score, questionCount: items.length, reward, resolvedCount, comebackCount };
   });
 
   return tx();
