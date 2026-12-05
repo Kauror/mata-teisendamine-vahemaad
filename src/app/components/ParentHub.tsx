@@ -31,7 +31,7 @@ const KaardimangPanel = dynamic(() => import('@/app/components/kaardimang/Kaardi
 const KorrutusmangPanel = dynamic(() => import('@/app/components/korrutusmang/KorrutusmangParentPanel'), { loading: loadingPanel });
 const OfflineReadiness = dynamic(() => import('@/app/components/offline/OfflineReadiness').then((module) => module.OfflineReadiness), { loading: loadingPanel });
 
-type ParentSectionId = 'stars' | 'weekly' | 'school' | 'offline' | 'notice' | 'learning' | 'vocabulary' | 'unitTests' | 'textbook' | 'kaardimang' | 'korrutusmang' | 'password' | 'device' | 'rewards' | 'history' | 'eluka';
+type ParentSectionId = 'stars' | 'weekly' | 'school' | 'offline' | 'notice' | 'learning' | 'vocabulary' | 'unitTests' | 'textbook' | 'kaardimang' | 'korrutusmang' | 'nuputamine' | 'password' | 'device' | 'rewards' | 'history' | 'eluka';
 type CountedSection = 'library' | 'textbook' | 'tasks' | 'store' | 'rewards' | 'history';
 
 // What a section header says before its panel has loaded its own data; the
@@ -173,6 +173,13 @@ function ParentHubView({ view, tab }: { view: ParentView; tab?: ParentHaldaTab }
                 </ParentAccordionSection>
                 <ParentAccordionSection title='Korrutusmäng' summary='Mänguaeg, auhinnad, laste tehted' {...section('korrutusmang')}>
                   <KorrutusmangPanel />
+                </ParentAccordionSection>
+                <ParentAccordionSection title='Nuputamine' summary='Loogikaülesanded, proovi ise' {...section('nuputamine')}>
+                  <p className='pv-hint'>Proovi laste loogikaülesandeid enne, kui need lastele avad. Midagi ei salvestata ja tähti ei anta. Lastele lülitad need sisse Harjutuste all (aine Loogika).</p>
+                  <div className='pv-np-links'>
+                    <Link className='pv-km-play' href='/vanem/nuputamine/kirsi'><strong>Proovi Kirsi omi</strong><small>1. klassi tase</small></Link>
+                    <Link className='pv-km-play' href='/vanem/nuputamine/kiur'><strong>Proovi Kiuri omi</strong><small>4. klassi tase</small></Link>
+                  </div>
                 </ParentAccordionSection>
               </div>
             </HaldaTab>
