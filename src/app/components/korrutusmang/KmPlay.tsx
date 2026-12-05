@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { KM_HEARTS, gradeRound } from '@/lib/korrutusmang/rules';
 import type { KmAnswer, KmDuelView, KmQuestion, KmRoundResult } from '@/lib/korrutusmang/types';
 import KmVisualView from './KmVisualView';
@@ -11,6 +11,22 @@ const PRAISE = ['Tubli!', 'Väga hea!', 'Super!', 'Õige!', 'Hästi tehtud!'];
 const COMFORT = ['Pole hullu!', 'Juhtub ka parimatega!', 'Järgmine kord läheb paremini!'];
 
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'] as const;
+
+// The question is the hero of the screen (Kaur 5.12: "the exercise has to be
+// bigger than the answer"): a bare equation is drawn large, a word problem at
+// reading size. Answers sit lower, in the thumb zone, and are visibly smaller.
+function promptSize(prompt: string): 'equation' | 'short' | 'story' {
+  if (prompt.length <= 24 && /^[\d\s×:+\-−=?.,]+$/u.test(prompt)) return 'equation';
+  return prompt.length <= 40 ? 'short' : 'story';
+}
+
+// Short answers side by side (one glance, one thumb), longer ones stacked.
+function optionColumns(options: string[]): number {
+  const longest = Math.max(...options.map((option) => option.length));
+  if (longest <= 4) return Math.min(options.length, 4);
+  if (longest <= 10 && options.length <= 2) return 2;
+  return 1;
+}
 
 export type KmPlayMode =
   | { kind: 'level' }
@@ -39,6 +55,8 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
   const shownAt = useRef(Date.now());
   // Thinking time so far (duel clock): the answers' ms plus the open question.
   const [clock, setClock] = useState(0);
+  const [confirmQuit, setConfirmQuit] = useState(false);
+  const nextRef = useRef<HTMLButtonElement>(null);
 
   const current = queue[0];
   const question = questions[current];
@@ -52,6 +70,13 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
     const timer = window.setInterval(() => setClock(thought + Date.now() - shownAt.current), 250);
     return () => window.clearInterval(timer);
   }, [duel, feedback, thought]);
+
+  // Keyboard and switch users land on "Edasi" as soon as the verdict shows.
+  useEffect(() => {
+    if (feedback) nextRef.current?.focus();
+  }, [feedback]);
+
+  const quit = () => (answers.length ? setConfirmQuit(true) : onQuit());
 
   const submit = (given: string) => {
     if (feedback || !given) return;
@@ -99,16 +124,23 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
 
   const ghostDone = duel?.ghost ? duel.ghost.filter((item) => item.at * 1000 <= clock).length : 0;
 
+  const size = promptSize(question.prompt);
+  // A typed answer is written straight into the equation, where the ? was.
+  const slotted = question.input === 'number' && question.prompt.includes('?');
+  const verdict = feedback ? (feedback.correct ? 'right' : 'wrong') : 'idle';
+  const parts = slotted ? question.prompt.split('?') : [question.prompt];
+
   return (
-    <section className='kmg-play' aria-label={title}>
+    <section className='kmg-play' aria-label={title} data-feedback={Boolean(feedback)}>
       <header className='kmg-play-top'>
-        <button type='button' className='kmg-quit' onClick={onQuit} aria-label='Lõpeta voor'>✕</button>
-        <progress className='kmg-progress' max={questions.length} value={solved} aria-label='Lahendatud ülesanded' />
+        <button type='button' className='kmg-quit' onClick={quit} aria-label='Lõpeta voor'>✕</button>
+        <progress className='kmg-progress' max={questions.length} value={solved} aria-label={`Lahendatud ${solved} ülesannet ${questions.length}-st`} />
+        <span className='kmg-count' aria-hidden='true'>{solved}/{questions.length}</span>
         {duel ? (
-          <span className='kmg-duel-tag'>⚔️ Duell</span>
+          <span className='kmg-duel-tag'>⚔️</span>
         ) : (
           <span className='kmg-hearts' aria-label={`Südameid alles: ${hearts}`}>
-            {Array.from({ length: KM_HEARTS }, (_, index) => <span key={index}>{index < hearts ? '❤️' : '🤍'}</span>)}
+            {Array.from({ length: KM_HEARTS }, (_, index) => <span key={index} data-on={index < hearts}>{index < hearts ? '❤️' : '🤍'}</span>)}
           </span>
         )}
       </header>
@@ -120,44 +152,55 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
         </div>
       ) : null}
 
-      <div className='kmg-question' key={`${current}-${answers.length - (feedback ? 1 : 0)}`} data-feedback={feedback ? (feedback.correct ? 'right' : 'wrong') : 'none'}>
-        {question.review ? <span className='kmg-review-tag'>Kordamine</span> : null}
-        {question.visual ? <KmVisualView visual={question.visual} /> : null}
-        <p className='kmg-prompt'>{question.prompt}</p>
+      <div className='kmg-stage'>
+        <div className='kmg-question' key={`${current}-${answers.length - (feedback ? 1 : 0)}`} data-feedback={feedback ? verdict : 'none'}>
+          {question.review ? <span className='kmg-review-tag'>Kordamine</span> : null}
+          {question.visual ? <KmVisualView visual={question.visual} /> : null}
+          <p className='kmg-prompt' data-size={size} aria-live='polite'>
+            {parts.map((part, index) => (
+              <Fragment key={index}>
+                {part}
+                {index < parts.length - 1 ? <span className='kmg-slot' data-state={verdict} data-empty={!typed}>{typed || '?'}</span> : null}
+              </Fragment>
+            ))}
+          </p>
+        </div>
       </div>
 
-      {question.input === 'choice' ? (
-        <div className='kmg-options'>
-          {question.options.map((option) => {
-            const state = feedback
-              ? option === question.answer ? 'right' : option === feedback.given ? 'wrong' : 'idle'
-              : 'idle';
-            return (
-              <button key={option} type='button' className='kmg-option' data-state={state} disabled={Boolean(feedback)} onClick={() => submit(option)}>
-                {option}
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className='kmg-typed-wrap'>
-          <output className='kmg-typed' data-state={feedback ? (feedback.correct ? 'right' : 'wrong') : 'idle'} aria-live='polite'>{typed || ' '}</output>
-          <div className='kmg-keypad'>
-            {KEYPAD.map((key) => (
-              <button key={key} type='button' className='kmg-key' data-key={key === 'OK' ? 'ok' : key === '⌫' ? 'back' : 'digit'} disabled={Boolean(feedback) || (key === 'OK' && !typed)} onClick={() => press(key)} aria-label={key === '⌫' ? 'Kustuta' : key === 'OK' ? 'Kontrolli' : key}>
-                {key}
-              </button>
-            ))}
+      <div className='kmg-answers'>
+        {question.input === 'choice' ? (
+          <div className='kmg-options' data-columns={optionColumns(question.options)}>
+            {question.options.map((option) => {
+              const state = feedback
+                ? option === question.answer ? 'right' : option === feedback.given ? 'wrong' : 'idle'
+                : 'idle';
+              return (
+                <button key={option} type='button' className='kmg-option' data-state={state} disabled={Boolean(feedback)} onClick={() => submit(option)}>
+                  {option}
+                </button>
+              );
+            })}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className='kmg-typed-wrap'>
+            {slotted ? null : <output className='kmg-typed' data-state={verdict} aria-live='polite'>{typed || ' '}</output>}
+            <div className='kmg-keypad'>
+              {KEYPAD.map((key) => (
+                <button key={key} type='button' className='kmg-key' data-key={key === 'OK' ? 'ok' : key === '⌫' ? 'back' : 'digit'} disabled={Boolean(feedback) || (key === 'OK' && !typed)} onClick={() => press(key)} aria-label={key === '⌫' ? 'Kustuta' : key === 'OK' ? 'Kontrolli' : key}>
+                  {key}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {feedback ? (
         <div className='kmg-feedback' data-correct={feedback.correct} role='status'>
           <div className='kmg-mascot-row'>
             <span className='kmg-mascot' aria-hidden='true'>{companion}</span>
             <p className='kmg-feedback-title'>
-              <span className='kmg-feedback-cheer'>{feedback.correct ? PRAISE[answers.length % PRAISE.length] : COMFORT[answers.length % COMFORT.length]}</span>
+              <span className='kmg-feedback-cheer'>{feedback.correct ? `✓ ${PRAISE[answers.length % PRAISE.length]}` : COMFORT[answers.length % COMFORT.length]}</span>
               {feedback.quick ? <span className='kmg-feedback-quick'>⚡ Välkkiire!</span> : null}
               {feedback.correct ? null : <span className='kmg-feedback-answer'>Õige vastus on {question.answer}</span>}
             </p>
@@ -172,7 +215,21 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
             <button type='button' className='kmg-why-button' onClick={() => setShowWhy(true)}>Miks?</button>
           )}
           {!feedback.correct && !duel ? <p className='kmg-feedback-note'>See ülesanne tuleb hiljem uuesti.</p> : null}
-          <button type='button' className='kmg-next' onClick={proceed}>Edasi</button>
+          <button ref={nextRef} type='button' className='kmg-next' onClick={proceed}>Edasi</button>
+        </div>
+      ) : null}
+
+      {confirmQuit ? (
+        <div className='kmg-sheet-backdrop' role='presentation' onClick={() => setConfirmQuit(false)}>
+          <section className='kmg-sheet' role='alertdialog' aria-modal='true' aria-labelledby='kmg-quit-title' onClick={(event) => event.stopPropagation()}>
+            <p className='kmg-sheet-emoji' aria-hidden='true'>{companion}</p>
+            <h2 id='kmg-quit-title' className='kmg-sheet-title'>Kas lõpetad?</h2>
+            <p className='kmg-sheet-goal'>Kui praegu lõpetad, jääb selle vooru tulemus salvestamata.</p>
+            <div className='kmg-result-actions'>
+              <button type='button' className='kmg-primary' onClick={() => setConfirmQuit(false)}>Mängin edasi</button>
+              <button type='button' className='kmg-secondary' onClick={onQuit}>Lõpetan</button>
+            </div>
+          </section>
         </div>
       ) : null}
     </section>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { crownsByLevel, levelStates, worldCrowns, worldOpen, type KmLevelState } from '@/lib/korrutusmang/rules';
 import { formatStars } from '@/lib/formatStars';
 import { findCompanion } from '@/lib/korrutusmang/game';
@@ -84,6 +84,14 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
   }, [client]);
 
   const crowns = useMemo(() => crownsByLevel(overview?.progress ?? []), [overview]);
+  // On opening the map, bring the child's next level into view: a child in
+  // world 4 should not have to scroll past three finished worlds to find it.
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!overview || scrolled.current || tab !== 'map' || screen.name !== 'map') return;
+    scrolled.current = true;
+    document.querySelector('.kmg-node-row[data-current="true"]')?.scrollIntoView({ block: 'center' });
+  }, [overview, tab, screen.name]);
   const startWorld = overview?.startWorld ?? 1;
   const locked = overview?.cap.locked ?? false;
   const companion = findCompanion(overview?.companion).emoji;
