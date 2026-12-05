@@ -9,7 +9,7 @@ import type { Learner } from '@/lib/shared/types';
 // development lives in schoolTimetable.example.json. Everything below is pure;
 // the client computes "now" itself in the family's timezone.
 
-export type SubjectKey = 'mat' | 'est' | 'eng' | 'keh' | 'kun' | 'loo' | 'muu' | 'dig' | 'teh';
+export type SubjectKey = 'mat' | 'est' | 'eng' | 'keh' | 'kun' | 'loo' | 'muu' | 'dig' | 'teh' | 'ini';
 
 type Subject = { key: SubjectKey; short: string };
 
@@ -23,8 +23,13 @@ const SUBJECTS: Record<string, Subject> = {
   'Loodusõpetus': { key: 'loo', short: 'Loodus' },
   'Muusika': { key: 'muu', short: 'Muusika' },
   'Digioskused': { key: 'dig', short: 'Digi' },
-  'Tehnoloogiline avastusõpe': { key: 'teh', short: 'Tehno' }
+  'Tehnoloogiline avastusõpe': { key: 'teh', short: 'Tehno' },
+  'Inimeseõpetus': { key: 'ini', short: 'Inimese' }
 };
+
+// The subject names the timetable file may use (EduPage names are mapped onto
+// these by lib/edupageTimetable.ts).
+export const KNOWN_SUBJECTS: ReadonlyArray<string> = Object.keys(SUBJECTS);
 
 export function isKnownSubject(name: string): boolean {
   return Object.hasOwn(SUBJECTS, name);
