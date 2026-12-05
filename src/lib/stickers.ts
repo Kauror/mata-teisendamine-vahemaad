@@ -40,14 +40,13 @@ export type StickerPage = {
 
 export const STICKER_PAGES: readonly StickerPage[] = [
   {
-    // Our own pets (KO, 05.12). Photos come from the family; until then the
-    // emoji stands in.
+    // Our own pets (KO, 05.12), with the family's photos.
     id: 'pere',
     emoji: '🏡',
     title: 'Meie pere',
     family: true,
     stickers: [
-      { id: 'pere-sipsu', emoji: '🐈', name: 'Sipsu', fact: 'Sipsu on meie pere kass.' },
+      { id: 'pere-sipsu', emoji: '🐈', name: 'Sipsu', fact: 'Sipsu on meie pere kass.', image: '/stickers/sipsu.webp' },
       { id: 'pere-linnu', emoji: '🐕', name: 'Linnu', fact: 'Linnu on meie pere koer.', image: '/stickers/linnu.webp' }
     ]
   },
