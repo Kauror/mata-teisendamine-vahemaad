@@ -1531,7 +1531,7 @@ function addKorrutusmangGame(connection: DatabaseConnection) {
       capMinutes INTEGER NOT NULL DEFAULT 20,
       bossPrizeStars REAL NOT NULL DEFAULT 2,
       weeklyPrizeStars REAL NOT NULL DEFAULT 3,
-      familyGoalCrowns INTEGER NOT NULL DEFAULT 40,
+      familyGoalCrowns INTEGER NOT NULL DEFAULT 120,
       familyGoalStars REAL NOT NULL DEFAULT 1,
       kiurSpeedSeconds INTEGER NOT NULL DEFAULT 8,
       updatedAt TEXT

@@ -19,17 +19,18 @@ export function xpForRound(result: Pick<KmRoundResult, 'firstTryCorrect' | 'crow
   return result.firstTryCorrect * 10 + result.crowns * 5;
 }
 
-// Ranks the child climbs with experience. Each next rank needs 150 XP more
-// than the step before (0, 150, 450, 900, …), so early ranks come fast.
+// Ranks the child climbs with experience. Each next rank needs 200 XP more
+// than the step before (0, 200, 600, 1200, …): a perfect round gives about
+// 100–135 XP, so the first ranks come within days and the last in months.
 export const KM_RANKS = ['Õpipoiss', 'Rändur', 'Metsavaht', 'Rüütel', 'Võlur', 'Kangelane', 'Meister', 'Legend'] as const;
 
 export type KmRank = { level: number; title: string; xp: number; from: number; to: number | null };
 
 export function rankFor(xp: number): KmRank {
   let level = 1;
-  while (level < KM_RANKS.length && xp >= 75 * level * (level + 1)) level += 1;
-  const from = 75 * (level - 1) * level;
-  const to = level < KM_RANKS.length ? 75 * level * (level + 1) : null;
+  while (level < KM_RANKS.length && xp >= 100 * level * (level + 1)) level += 1;
+  const from = 100 * (level - 1) * level;
+  const to = level < KM_RANKS.length ? 100 * level * (level + 1) : null;
   return { level, title: KM_RANKS[level - 1], xp, from, to };
 }
 
@@ -40,15 +41,15 @@ export type KmCompanion = { id: string; emoji: string; name: string; cost: numbe
 // The guide who walks with the child and cheers on the answers.
 export const KM_COMPANIONS: KmCompanion[] = [
   { id: 'rebane', emoji: '🦊', name: 'Rebane', cost: 0 },
-  { id: 'siil', emoji: '🦔', name: 'Siil', cost: 30 },
-  { id: 'janes', emoji: '🐇', name: 'Jänes', cost: 50 },
-  { id: 'ookull', emoji: '🦉', name: 'Öökull', cost: 80 },
-  { id: 'karu', emoji: '🐻', name: 'Karu', cost: 120 },
-  { id: 'hunt', emoji: '🐺', name: 'Hunt', cost: 170 },
-  { id: 'hirv', emoji: '🦌', name: 'Hirv', cost: 230 },
-  { id: 'ilves', emoji: '🐆', name: 'Ilves', cost: 300 },
-  { id: 'ukssarvik', emoji: '🦄', name: 'Ükssarvik', cost: 400 },
-  { id: 'draakon', emoji: '🐉', name: 'Draakon', cost: 550 }
+  { id: 'siil', emoji: '🦔', name: 'Siil', cost: 60 },
+  { id: 'janes', emoji: '🐇', name: 'Jänes', cost: 100 },
+  { id: 'ookull', emoji: '🦉', name: 'Öökull', cost: 160 },
+  { id: 'karu', emoji: '🐻', name: 'Karu', cost: 240 },
+  { id: 'hunt', emoji: '🐺', name: 'Hunt', cost: 340 },
+  { id: 'hirv', emoji: '🦌', name: 'Hirv', cost: 460 },
+  { id: 'ilves', emoji: '🐆', name: 'Ilves', cost: 600 },
+  { id: 'ukssarvik', emoji: '🦄', name: 'Ükssarvik', cost: 800 },
+  { id: 'draakon', emoji: '🐉', name: 'Draakon', cost: 1100 }
 ];
 
 export const KM_DEFAULT_COMPANION = 'rebane';

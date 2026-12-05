@@ -149,14 +149,15 @@ describe('fact mastery', () => {
 describe('crystals and friends', () => {
   it('buys a friend with crystals and refuses one that costs too much', () => {
     clearWorld1('kirsi');
+    clearWorld1('kirsi');
     const crystals = getKorrutusmangOverview('kirsi').crystals;
     chooseCompanion('kirsi', 'siil');
     const overview = getKorrutusmangOverview('kirsi');
-    expect(overview).toMatchObject({ companion: 'siil', crystals: crystals - 30 });
+    expect(overview).toMatchObject({ companion: 'siil', crystals: crystals - 60 });
     expect(overview.owned).toEqual(['rebane', 'siil']);
     expect(() => chooseCompanion('kirsi', 'draakon')).toThrow(KmShopError);
     chooseCompanion('kirsi', 'rebane');
-    expect(getKorrutusmangOverview('kirsi').crystals).toBe(crystals - 30);
+    expect(getKorrutusmangOverview('kirsi').crystals).toBe(crystals - 60);
   });
 });
 

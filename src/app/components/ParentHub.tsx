@@ -28,9 +28,10 @@ const ParentEnglishVocabulary = dynamic(() => import('@/app/components/ParentEng
 const TextbookPanel = dynamic(() => import('@/app/components/parent/TextbookPanel').then((module) => module.TextbookPanel), { loading: loadingPanel });
 const UnitTestsPanel = dynamic(() => import('@/app/components/parent/UnitTestsPanel').then((module) => module.UnitTestsPanel), { loading: loadingPanel });
 const KaardimangPanel = dynamic(() => import('@/app/components/kaardimang/KaardimangParentPanel'), { loading: loadingPanel });
+const KorrutusmangPanel = dynamic(() => import('@/app/components/korrutusmang/KorrutusmangParentPanel'), { loading: loadingPanel });
 const OfflineReadiness = dynamic(() => import('@/app/components/offline/OfflineReadiness').then((module) => module.OfflineReadiness), { loading: loadingPanel });
 
-type ParentSectionId = 'stars' | 'weekly' | 'school' | 'offline' | 'notice' | 'learning' | 'vocabulary' | 'unitTests' | 'textbook' | 'kaardimang' | 'password' | 'device' | 'rewards' | 'history' | 'eluka';
+type ParentSectionId = 'stars' | 'weekly' | 'school' | 'offline' | 'notice' | 'learning' | 'vocabulary' | 'unitTests' | 'textbook' | 'kaardimang' | 'korrutusmang' | 'password' | 'device' | 'rewards' | 'history' | 'eluka';
 type CountedSection = 'library' | 'textbook' | 'tasks' | 'store' | 'rewards' | 'history';
 
 // What a section header says before its panel has loaded its own data; the
@@ -169,6 +170,9 @@ function ParentHubView({ view, tab }: { view: ParentView; tab?: ParentHaldaTab }
                 </ParentAccordionSection>
                 <ParentAccordionSection title='Kaardimäng' summary='Perevõistlus, tasemed, mängi ise, eelvaade' {...section('kaardimang')}>
                   <KaardimangPanel />
+                </ParentAccordionSection>
+                <ParentAccordionSection title='Korrutusmäng' summary='Mänguaeg, auhinnad, laste tehted' {...section('korrutusmang')}>
+                  <KorrutusmangPanel />
                 </ParentAccordionSection>
               </div>
             </HaldaTab>

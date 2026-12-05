@@ -3,17 +3,40 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { crownsByLevel, levelStates, worldCrowns, worldOpen, type KmLevelState } from '@/lib/korrutusmang/rules';
-import { KM_WORLDS } from '@/lib/korrutusmang/worlds';
-import type { KmAnswer, KmLearner, KmLevel, KmOverview, KmRoundResult } from '@/lib/korrutusmang/types';
+import { formatStars } from '@/lib/formatStars';
+import { starWord } from '@/lib/history';
+import { findCompanion } from '@/lib/korrutusmang/game';
+import { generateDuel, generateRound, KM_WORLDS, reviewSlots } from '@/lib/korrutusmang/worlds';
+import type { KmAnswer, KmDuelView, KmFact, KmGain, KmLearner, KmLevel, KmOverview, KmQuestion, KmRoundResult } from '@/lib/korrutusmang/types';
+import KmDuelScreen from './KmDuelScreen';
+import KmHud from './KmHud';
+import KmMeScreen from './KmMeScreen';
 import KmPlay from './KmPlay';
 import KmScene from './KmScene';
+import KmWeekScreen from './KmWeekScreen';
 import { createKorrutusmangClient, newActionId } from './korrutusmangClient';
+
+type Tab = 'map' | 'duel' | 'week' | 'me';
+
+// What is being played: a level, a new duel challenge, or an answer to one.
+type Round =
+  | { kind: 'level'; level: KmLevel; review: KmFact[] }
+  | { kind: 'duel'; world: number; duel: KmDuelView | null };
+
+type Saved = 'saving' | 'saved' | 'failed';
 
 type Screen =
   | { name: 'map' }
   | { name: 'intro'; level: KmLevel }
-  | { name: 'play'; level: KmLevel; seed: number; roundId: string; startedAt: string }
-  | { name: 'result'; level: KmLevel; result: KmRoundResult; saved: 'saving' | 'saved' | 'failed'; message?: string; retry?: () => void };
+  | { name: 'play'; round: Round; questions: KmQuestion[]; seed: number; roundId: string; startedAt: string }
+  | { name: 'result'; round: Round; result: KmRoundResult; gain: KmGain | null; duel: KmDuelView | null; saved: Saved; message?: string; retry?: () => void };
+
+const TABS: Array<{ id: Tab; emoji: string; label: string }> = [
+  { id: 'map', emoji: '🗺️', label: 'Kaart' },
+  { id: 'duel', emoji: '⚔️', label: 'Duell' },
+  { id: 'week', emoji: '🏆', label: 'Nädal' },
+  { id: 'me', emoji: '🐾', label: 'Mina' }
+];
 
 const NAMES: Record<KmLearner, string> = { kiur: 'Kiur', kirsi: 'Kirsi' };
 
@@ -49,6 +72,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
   const [overview, setOverview] = useState<KmOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [screen, setScreen] = useState<Screen>({ name: 'map' });
+  const [tab, setTab] = useState<Tab>('map');
 
   useEffect(() => {
     let live = true;
@@ -62,78 +86,106 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
 
   const crowns = useMemo(() => crownsByLevel(overview?.progress ?? []), [overview]);
   const startWorld = overview?.startWorld ?? 1;
+  const locked = overview?.cap.locked ?? false;
+  const companion = findCompanion(overview?.companion).emoji;
 
-  const start = (level: KmLevel) => setScreen({ name: 'play', level, seed: newSeed(), roundId: newActionId(), startedAt: new Date().toISOString() });
+  const begin = (round: Round) => {
+    const seed = newSeed();
+    const questions = round.kind === 'level'
+      ? generateRound(round.level.id, seed, round.review)
+      : generateDuel(round.duel?.seed ?? seed, round.world);
+    setScreen({ name: 'play', round, questions, seed: round.kind === 'duel' && round.duel ? round.duel.seed : seed, roundId: newActionId(), startedAt: new Date().toISOString() });
+  };
 
-  const save = (level: KmLevel, seed: number, roundId: string, startedAt: string, answers: KmAnswer[], result: KmRoundResult) => {
-    const retry = () => save(level, seed, roundId, startedAt, answers, result);
-    setScreen({ name: 'result', level, result, saved: 'saving' });
-    void client.finish({ clientRoundId: roundId, levelId: level.id, seed, startedAt, answers }).then((response) => {
+  const startLevel = (level: KmLevel) => begin({ kind: 'level', level, review: (overview?.review ?? []).slice(0, reviewSlots(level)) });
+  const startDuel = (duel: KmDuelView | null) => begin({ kind: 'duel', world: overview?.duelWorld ?? 1, duel });
+
+  const save = (round: Round, seed: number, roundId: string, startedAt: string, answers: KmAnswer[], result: KmRoundResult) => {
+    const retry = () => save(round, seed, roundId, startedAt, answers, result);
+    setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'saving' });
+    if (round.kind === 'level') {
+      void client.finish({ clientRoundId: roundId, levelId: round.level.id, seed, startedAt, answers, review: round.review }).then((response) => {
+        if (response.ok) {
+          setOverview(response.data.overview);
+          setScreen({ name: 'result', round, result: response.data.result, gain: response.data.gain, duel: null, saved: 'saved' });
+        } else {
+          setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'failed', message: response.message, retry });
+        }
+      });
+      return;
+    }
+    void client.duel({ action: round.duel ? 'answer' : 'start', duelId: round.duel?.id, clientRoundId: roundId, seed, world: round.world, startedAt, answers }).then((response) => {
       if (response.ok) {
         setOverview(response.data.overview);
-        setScreen({ name: 'result', level, result: response.data.result, saved: 'saved' });
+        setScreen({ name: 'result', round, result, gain: response.data.gain, duel: response.data.duel, saved: 'saved' });
       } else {
-        setScreen({ name: 'result', level, result, saved: 'failed', message: response.message, retry });
+        setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'failed', message: response.message, retry });
       }
     });
   };
 
+  const chooseFriend = async (companionId: string) => {
+    const response = await client.companion(companionId);
+    if (response.ok) {
+      setOverview(response.data);
+      return null;
+    }
+    return response.message;
+  };
+
+  const backToTab = (next: Tab) => {
+    setTab(next);
+    setScreen({ name: 'map' });
+  };
+
   if (screen.name === 'play') {
+    const { round } = screen;
+    const rivalName = overview?.rival.name ?? '';
     return (
       <main className='kmg-page' data-learner={learner} data-screen='play'>
-        <KmScene world={screen.level.world} variant='play' />
+        <KmScene world={round.kind === 'level' ? round.level.world : round.world} variant='play' />
         <KmPlay
-          level={screen.level}
-          seed={screen.seed}
-          onQuit={() => setScreen({ name: 'map' })}
-          onDone={(answers, result) => save(screen.level, screen.seed, screen.roundId, screen.startedAt, answers, result)}
+          title={round.kind === 'level' ? round.level.title : 'Duell'}
+          questions={screen.questions}
+          mode={round.kind === 'level' ? { kind: 'level' } : { kind: 'duel', rivalName, ghost: round.duel?.ghost ?? null }}
+          companion={companion}
+          speedSeconds={overview?.speedSeconds ?? 0}
+          onQuit={() => backToTab(round.kind === 'level' ? 'map' : 'duel')}
+          onDone={(answers, result) => save(round, screen.seed, screen.roundId, screen.startedAt, answers, result)}
         />
       </main>
     );
   }
 
   if (screen.name === 'result') {
-    const { result, level } = screen;
     return (
       <main className='kmg-page' data-learner={learner} data-screen='play'>
-        <KmScene world={level.world} variant='play' />
-        {result.finished ? (
-          <div className='kmg-confetti' aria-hidden='true'>
-            {['✨', '👑', '⭐', '🍎', '✨', '👑', '⭐', '✨', '🍎', '👑'].map((emoji, index) => <span key={index} className={`kmg-confetti-${index + 1}`}>{emoji}</span>)}
-          </div>
-        ) : null}
-        <section className='kmg-result' aria-live='polite'>
-          <p className='kmg-result-emoji' aria-hidden='true'>{result.finished ? (result.crowns === 3 ? '🏆' : '🦊') : '🌱'}</p>
-          <h1 className='kmg-result-title'>{result.finished ? 'Tase läbitud!' : 'Proovi uuesti'}</h1>
-          <p className='kmg-result-level'>{level.title}</p>
-          <Crowns count={result.crowns} label={`Selle vooru kroonid: ${result.crowns} / 3`} />
-          <p className='kmg-result-line'>Esimese korraga õigesti: {result.firstTryCorrect} / {result.total}</p>
-          {!result.finished ? <p className='kmg-result-line'>Südamed said otsa, aga kõik, mida õppisid, jääb meelde.</p> : null}
-          {screen.saved === 'saving' ? <p className='kmg-result-note'>Salvestan…</p> : null}
-          {screen.saved === 'failed' ? (
-            <div className='kmg-result-note' role='alert'>
-              <p>{screen.message}</p>
-              {screen.retry ? <button type='button' className='kmg-secondary' onClick={screen.retry}>Proovi salvestada uuesti</button> : null}
-            </div>
-          ) : null}
-          <div className='kmg-result-actions'>
-            <button type='button' className='kmg-primary' onClick={() => start(level)} disabled={screen.saved === 'saving'}>Mängi uuesti</button>
-            <button type='button' className='kmg-secondary' onClick={() => setScreen({ name: 'map' })} disabled={screen.saved === 'saving'}>Kaardile</button>
-          </div>
-        </section>
+        <KmScene world={screen.round.kind === 'level' ? screen.round.level.world : screen.round.world} variant='play' />
+        <KmResult screen={screen} me={learner} rivalName={overview?.rival.name ?? ''} companion={companion} locked={locked}
+          onAgain={() => (screen.round.kind === 'level' ? startLevel(screen.round.level) : backToTab('duel'))}
+          onMap={() => backToTab(screen.round.kind === 'level' ? 'map' : 'duel')} />
       </main>
     );
   }
 
   return (
-    <main className='kmg-page' data-learner={learner}>
+    <main className='kmg-page' data-learner={learner} data-tab={tab}>
       <header className='kmg-header'>
         <Link className='practice-back-button' href={`/${learner}`}>← {NAMES[learner]}</Link>
         <h1 className='kmg-title'>Korrutusmäng</h1>
       </header>
+      {overview ? <KmHud overview={overview} /> : null}
       {error ? <p className='kmg-error' role='alert'>{error}</p> : null}
       {!overview && !error ? <p className='kmg-loading'>Laen kaarti…</p> : null}
-      {overview ? (
+      {locked ? (
+        <p className='kmg-banner kmg-cap' role='status'>🌙 Tänaseks on mänguaeg läbi. Homme saab jälle seiklema!</p>
+      ) : null}
+      {overview && overview.duels.incoming && tab !== 'duel' ? (
+        <button type='button' className='kmg-banner kmg-challenge' onClick={() => setTab('duel')}>
+          ⚔️ {overview.rival.name} kutsus sind duellile!
+        </button>
+      ) : null}
+      {overview && tab === 'map' ? (
         <ol className='kmg-worlds'>
           {KM_WORLDS.map((world) => {
             const open = worldOpen(KM_WORLDS, world.id, startWorld, crowns);
@@ -190,6 +242,20 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
           })}
         </ol>
       ) : null}
+      {overview && tab === 'duel' ? <KmDuelScreen overview={overview} onStart={() => startDuel(null)} onAccept={(duel) => startDuel(duel)} /> : null}
+      {overview && tab === 'week' ? <KmWeekScreen week={overview.week} learner={learner} /> : null}
+      {overview && tab === 'me' ? <KmMeScreen overview={overview} onChoose={chooseFriend} /> : null}
+      {overview ? (
+        <nav className='kmg-tabs' aria-label='Korrutusmäng'>
+          {TABS.map((item) => (
+            <button key={item.id} type='button' className='kmg-tab' aria-current={tab === item.id ? 'page' : undefined} onClick={() => setTab(item.id)}
+              data-alert={item.id === 'duel' && Boolean(overview.duels.incoming)}>
+              <span className='kmg-tab-emoji' aria-hidden='true'>{item.emoji}</span>
+              <span className='kmg-tab-label'>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      ) : null}
       {screen.name === 'intro' ? (
         <div className='kmg-sheet-backdrop' role='presentation' onClick={() => setScreen({ name: 'map' })}>
           <section className='kmg-sheet' role='dialog' aria-modal='true' aria-labelledby='kmg-sheet-title' onClick={(event) => event.stopPropagation()}>
@@ -199,13 +265,86 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
             <p className='kmg-sheet-goal'>{screen.level.goal}</p>
             <p className='kmg-sheet-meta'>{screen.level.questionCount} ülesannet · 3 südant</p>
             <Crowns count={crowns.get(screen.level.id) ?? 0} label={`Parim tulemus: ${crowns.get(screen.level.id) ?? 0} krooni 3-st`} />
+            {locked ? <p className='kmg-sheet-meta'>Tänaseks on mänguaeg läbi.</p> : null}
             <div className='kmg-result-actions'>
-              <button type='button' className='kmg-primary' onClick={() => start(screen.level)}>Alusta</button>
+              <button type='button' className='kmg-primary' onClick={() => startLevel(screen.level)} disabled={locked}>Alusta</button>
               <button type='button' className='kmg-secondary' onClick={() => setScreen({ name: 'map' })}>Tagasi</button>
             </div>
           </section>
         </div>
       ) : null}
     </main>
+  );
+}
+
+const CONFETTI = ['✨', '👑', '⭐', '💎', '✨', '👑', '⭐', '✨', '💎', '👑'];
+
+// After a round: crowns (level) or who won (duel), and what was gained.
+function KmResult({ screen, me, rivalName, companion, locked, onAgain, onMap }: {
+  screen: Extract<Screen, { name: 'result' }>;
+  me: KmLearner;
+  rivalName: string;
+  companion: string;
+  locked: boolean;
+  onAgain: () => void;
+  onMap: () => void;
+}) {
+  const { result, round, gain, duel } = screen;
+  let emoji = result.finished ? (result.crowns === 3 ? '🏆' : companion) : '🌱';
+  let title = result.finished ? 'Tase läbitud!' : 'Proovi uuesti';
+  let subtitle = round.kind === 'level' ? round.level.title : '';
+  const won = round.kind === 'level' ? result.finished : duel?.winner === me;
+  if (round.kind === 'duel') {
+    if (!duel || duel.status === 'open') {
+      emoji = '⚔️';
+      title = 'Kutse saadetud!';
+      subtitle = `Kui ${rivalName} mängib, näed duelli lehel, kes võitis.`;
+    } else {
+      emoji = duel.winner === 'draw' ? '🤝' : duel.winner === me ? '🏆' : '🛡️';
+      title = duel.winner === 'draw' ? 'Viik!' : duel.winner === me ? 'Võitsid duelli!' : `Seekord võitis ${rivalName}`;
+      subtitle = `Sina ${duel.opponentScore ?? 0} / 10 · ${rivalName} ${duel.challengerScore} / 10`;
+    }
+  }
+  return (
+    <>
+      {won ? (
+        <div className='kmg-confetti' aria-hidden='true'>
+          {CONFETTI.map((item, index) => <span key={index} className={`kmg-confetti-${index + 1}`}>{item}</span>)}
+        </div>
+      ) : null}
+      <section className='kmg-result' aria-live='polite'>
+        <p className='kmg-result-emoji' aria-hidden='true'>{emoji}</p>
+        <h1 className='kmg-result-title'>{title}</h1>
+        {subtitle ? <p className='kmg-result-level'>{subtitle}</p> : null}
+        {round.kind === 'level' ? <Crowns count={result.crowns} label={`Selle vooru kroonid: ${result.crowns} / 3`} /> : null}
+        <p className='kmg-result-line'>{round.kind === 'level' ? 'Esimese korraga õigesti' : 'Õigeid'}: {result.firstTryCorrect} / {result.total}</p>
+        {round.kind === 'level' && !result.finished ? <p className='kmg-result-line'>Südamed said otsa, aga kõik, mida õppisid, jääb meelde.</p> : null}
+        {gain ? (
+          <ul className='kmg-gains'>
+            {gain.xp ? <li>✨ +{gain.xp} kogemust</li> : null}
+            {gain.crystals ? <li>💎 +{gain.crystals}</li> : null}
+            {gain.fast ? <li>⚡ {gain.fast} välkkiiret</li> : null}
+            {gain.learnt ? <li>📜 {gain.learnt} uut tehet selge!</li> : null}
+            {gain.prizeStars ? <li>⭐ +{formatStars(gain.prizeStars)} {starWord(formatStars(gain.prizeStars))} valvuri võidu eest!</li> : null}
+            {gain.rankUp ? <li className='kmg-gain-rank'>🎖️ Uus tiitel!</li> : null}
+          </ul>
+        ) : null}
+        {screen.saved === 'saving' ? <p className='kmg-result-note'>Salvestan…</p> : null}
+        {screen.saved === 'failed' ? (
+          <div className='kmg-result-note' role='alert'>
+            <p>{screen.message}</p>
+            {screen.retry ? <button type='button' className='kmg-secondary' onClick={screen.retry}>Proovi salvestada uuesti</button> : null}
+          </div>
+        ) : null}
+        <div className='kmg-result-actions'>
+          {round.kind === 'level' ? (
+            <button type='button' className='kmg-primary' onClick={onAgain} disabled={screen.saved === 'saving' || locked}>Mängi uuesti</button>
+          ) : null}
+          <button type='button' className={round.kind === 'level' ? 'kmg-secondary' : 'kmg-primary'} onClick={onMap} disabled={screen.saved === 'saving'}>
+            {round.kind === 'level' ? 'Kaardile' : 'Duelli lehele'}
+          </button>
+        </div>
+      </section>
+    </>
   );
 }

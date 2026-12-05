@@ -27,7 +27,7 @@ export function getSettings(): KmParentSettings {
   const row = db.prepare(`
     SELECT capMinutes, bossPrizeStars, weeklyPrizeStars, familyGoalCrowns, familyGoalStars, kiurSpeedSeconds FROM korrutusmang_settings WHERE id = 1
   `).get() as KmParentSettings | undefined;
-  return row ?? { capMinutes: 20, bossPrizeStars: 2, weeklyPrizeStars: 3, familyGoalCrowns: 40, familyGoalStars: 1, kiurSpeedSeconds: 8 };
+  return row ?? { capMinutes: 20, bossPrizeStars: 2, weeklyPrizeStars: 3, familyGoalCrowns: 120, familyGoalStars: 1, kiurSpeedSeconds: 8 };
 }
 
 const SETTING_LIMITS: Record<keyof KmParentSettings, { min: number; max: number; step: number }> = {
