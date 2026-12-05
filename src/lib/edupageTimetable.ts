@@ -134,8 +134,11 @@ export type ClassWeek = {
 // left out. Without groups every group's lessons count ("English is English,
 // whichever group"); where groups have different subjects at the same time,
 // the subject most of the class's lessons in that slot have wins (the first
-// listed on a tie), and the slot is reported in `splits`.
-export function classWeek(tables: EdupageTables, className: string, groups: ReadonlyArray<string> = []): ClassWeek {
+// listed on a tie), and the slot is reported in `splits`. `skip` names app
+// subjects the child does not take (e.g. a choir the child is not in): they
+// are left out, so their slot is free unless another subject shares it.
+export function classWeek(tables: EdupageTables, className: string, groups: ReadonlyArray<string> = [],
+  skip: ReadonlyArray<string> = []): ClassWeek {
   const klass = findClass(tables, className);
   const classId = text(klass.id);
   const periods = orderedPeriods(tables);
@@ -156,6 +159,7 @@ export function classWeek(tables: EdupageTables, className: string, groups: Read
     if (wantedGroups.length === 0) return true;
     return own.some((row) => wantedGroups.includes(text(row.name).trim().toLocaleLowerCase('et')));
   };
+  const skipped = new Set(skip.map((name) => (appSubjectName(name) ?? name.trim()).toLocaleLowerCase('et')));
   const lessons = new Map(tables.lessons.filter(lessonFits).map((row) => [text(row.id), row]));
 
   const slots: Array<Array<Map<string, number>>> = Array.from({ length: 5 }, () => periods.map(() => new Map<string, number>()));
@@ -168,6 +172,7 @@ export function classWeek(tables: EdupageTables, className: string, groups: Read
     const edupageName = subjects.get(text(lesson.subjectid)) ?? '';
     const name = appSubjectName(edupageName);
     if (!name) { unknown.add(edupageName || text(lesson.subjectid)); continue; }
+    if (skipped.has(name.toLocaleLowerCase('et'))) continue;
     const length = Math.max(1, Number(lesson.durationperiods) || 1);
     const bits = dayBits(card, tables);
     for (let day = 0; day < 5; day += 1) {
@@ -198,7 +203,7 @@ export function classWeek(tables: EdupageTables, className: string, groups: Read
 type FileDay = { lessons?: unknown; clubs?: unknown; bring?: unknown };
 type FileChild = { className?: unknown; days?: unknown };
 
-export type ChildSource = { className: string; groups?: ReadonlyArray<string> };
+export type ChildSource = { className: string; groups?: ReadonlyArray<string>; skip?: ReadonlyArray<string> };
 
 // Writes EduPage's bells and each child's lessons and class name into an
 // existing school-timetable.json (or a new one), keeping the clubs and the
@@ -219,7 +224,7 @@ export function mergeIntoTimetableFile(
       children[learner] = { className: old.className ?? '', days: oldDays };
       continue;
     }
-    const week = classWeek(tables, source.className, source.groups);
+    const week = classWeek(tables, source.className, source.groups, source.skip);
     week.unknownSubjects.forEach((name) => unknownSubjects.add(name));
     children[learner] = {
       className: source.className.toUpperCase(),
