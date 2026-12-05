@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { gradeRound, levelStates } from '@/lib/korrutusmang/rules';
 import { generateRound, KM_WORLDS } from '@/lib/korrutusmang/worlds';
 
+describe('Korrutusmäng review questions', () => {
+  it('replaces up to a third of a practice round with weak facts, and none in a boss', () => {
+    const review = [{ a: 6, b: 7, op: 'mul' as const }, { a: 42, b: 6, op: 'div' as const }, { a: 7, b: 8, op: 'mul' as const }, { a: 3, b: 9, op: 'mul' as const }];
+    const round = generateRound('w2-l5', 99, review);
+    expect(round).toHaveLength(10);
+    expect(round.filter((question) => question.review)).toHaveLength(3);
+    expect(round.find((question) => question.review && question.prompt.startsWith('42'))?.answer).toBe('7');
+    expect(generateRound('w2-l8', 99, review).some((question) => question.review)).toBe(false);
+  });
+});
+
 describe('Korrutusmäng world 1', () => {
   const world = KM_WORLDS[0];
 
@@ -12,17 +23,22 @@ describe('Korrutusmäng world 1', () => {
     }
   });
 
-  it('always offers the right answer once, with three distinct choices', () => {
-    for (const level of world.levels) {
+  it('always offers the right answer once, among distinct choices, in every built world', () => {
+    for (const level of KM_WORLDS.filter((item) => item.ready).flatMap((item) => item.levels)) {
       for (let seed = 0; seed < 200; seed += 1) {
         for (const question of generateRound(level.id, seed)) {
           expect(question.answer).not.toBe('');
           expect(question.explanation.what && question.explanation.how && question.explanation.why).toBeTruthy();
           if (question.input === 'choice') {
-            expect(new Set(question.options).size).toBe(3);
+            expect(new Set(question.options).size).toBe(question.options.length);
+            expect(question.options.length).toBeGreaterThanOrEqual(question.options.includes('Jah') ? 2 : 3);
             expect(question.options.filter((option) => option === question.answer)).toHaveLength(1);
           } else {
             expect(question.answer).toMatch(/^\d{1,4}$/u);
+          }
+          expect(question.prompt).not.toMatch(/: 0 /u);
+          if (level.world >= 2 && !question.options.includes('Jah') && !question.prompt.includes('pere')) {
+            expect(question.fact).toBeTruthy();
           }
         }
       }

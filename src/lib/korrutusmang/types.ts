@@ -25,6 +25,9 @@ export type KmExplanation = {
   why: string;
 };
 
+// The fact a question practises: a × b (a ≤ b) or a : b.
+export type KmFact = { a: number; b: number; op: 'mul' | 'div' };
+
 export type KmQuestion = {
   id: string;
   prompt: string;
@@ -33,6 +36,9 @@ export type KmQuestion = {
   input: 'choice' | 'number';
   options: string[];
   answer: string;
+  fact?: KmFact;
+  // A weak fact brought back for review.
+  review?: boolean;
   explanation: KmExplanation;
 };
 

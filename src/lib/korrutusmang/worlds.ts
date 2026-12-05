@@ -4,10 +4,11 @@
 // lets the server grade a finished round without trusting the device.
 
 import { seededRng, randomInt, type RNG } from '@/lib/random';
-import type { KmLevel, KmQuestion, KmWorld } from '@/lib/korrutusmang/types';
+import type { KmFact, KmLevel, KmQuestion, KmWorld } from '@/lib/korrutusmang/types';
+import { divide, factFamily, missingDividend, missingFactor, multiply, pickPair, reviewFact, storyMultiply, trueOrFalse, turnAround } from '@/lib/korrutusmang/facts';
 import { additionToMultiplication, arrayCount, fairShare, groupsCount, groupsToAddition, pictureMultiplication, skipCount } from '@/lib/korrutusmang/world1';
 
-export const KM_GENERATOR_VERSION = 'km-2026-12-a';
+export const KM_GENERATOR_VERSION = 'km-2026-12-b';
 
 type QuestionMaker = (rng: RNG, id: string) => KmQuestion;
 
@@ -52,11 +53,143 @@ const WORLD1_LEVELS: LevelSpec[] = [
   ])
 ];
 
+const W2_TABLES = [2, 5, 10] as const;
+const WORLD2_LEVELS: LevelSpec[] = [
+  level(2, 1, 'avasta', 'Kümne sõdurid', 'Kümnega korrutades saab arv lõppu nulli.', '🛡️', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [10]), 'choice')
+  ]),
+  level(2, 2, 'avasta', 'Kahekordne jõud', 'Kahega korrutamine on kahekordistamine.', '⚔️', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [2]), 'choice'),
+    (rng, id) => storyMultiply(rng, id, pickPair(rng, [2], [2, 3, 4, 5]), 'choice')
+  ]),
+  level(2, 3, 'avasta', 'Viie sõrme loits', 'Viis on pool kümnest.', '🖐️', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [5]), 'choice')
+  ]),
+  level(2, 4, 'avasta', 'Ühe ja nulli mõistatus', 'Mis juhtub, kui korrutad ühe või nulliga?', '🔮', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [1]), 'choice'),
+    (rng, id) => multiply(rng, id, pickPair(rng, [0]), 'choice')
+  ]),
+  level(2, 5, 'harjuta', 'Aasa tormijooks', 'Kaks, viis ja kümme läbisegi. Kirjuta vastus ise.', '💨', 10, [
+    (rng, id) => multiply(rng, id, pickPair(rng, W2_TABLES), 'number')
+  ]),
+  level(2, 6, 'avasta', 'Jänese talvevarud', 'Jaga varud võrdselt: jagamine on korrutamise vastupidi.', '🥕', 8, [
+    (rng, id) => divide(rng, id, pickPair(rng, W2_TABLES), 'choice'),
+    (rng, id) => trueOrFalse(rng, id, pickPair(rng, W2_TABLES), 'div')
+  ]),
+  level(2, 7, 'harjuta', 'Valvurite proov', 'Korrutamine ja jagamine segamini.', '🏹', 10, [
+    (rng, id) => multiply(rng, id, pickPair(rng, W2_TABLES), 'number'),
+    (rng, id) => divide(rng, id, pickPair(rng, W2_TABLES), 'number'),
+    (rng, id) => trueOrFalse(rng, id, pickPair(rng, W2_TABLES), 'mul')
+  ]),
+  level(2, 8, 'boss', 'Jäneste kuningas', 'Aasa valitseja tahab näha, et oskad kõike.', '👑', 12, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [0, 1, 2, 5, 10]), 'number'),
+    (rng, id) => divide(rng, id, pickPair(rng, W2_TABLES), 'number'),
+    (rng, id) => storyMultiply(rng, id, pickPair(rng, W2_TABLES, [2, 3, 4, 5, 6]), 'number')
+  ])
+];
+
+const W3_TABLES = [3, 4] as const;
+const W3_ALL = [2, 3, 4, 5, 10] as const;
+const WORLD3_LEVELS: LevelSpec[] = [
+  level(3, 1, 'avasta', 'Pööratud sild', 'Tegureid võib ära vahetada, vastus jääb samaks.', '🔄', 8, [
+    (rng, id) => turnAround(rng, id, pickPair(rng, [2, 5, 10], [3, 4, 6, 7, 8, 9]))
+  ]),
+  level(3, 2, 'avasta', 'Nelja torni', 'Neljaga korrutamiseks kahekordista kaks korda.', '🏰', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [4]), 'choice')
+  ]),
+  level(3, 3, 'avasta', 'Kolmikute rada', 'Kolm korda on kaks korda ja veel üks.', '🔱', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [3]), 'choice')
+  ]),
+  level(3, 4, 'harjuta', 'Silla kivid', 'Kolm ja neli läbisegi. Kirjuta vastus ise.', '🪨', 10, [
+    (rng, id) => multiply(rng, id, pickPair(rng, W3_TABLES), 'number'),
+    (rng, id) => storyMultiply(rng, id, pickPair(rng, W3_TABLES, [2, 3, 4, 5, 6]), 'number')
+  ]),
+  level(3, 5, 'avasta', 'Siili sahver', 'Jaga kolme ja nelja kaupa.', '🍎', 8, [
+    (rng, id) => divide(rng, id, pickPair(rng, W3_TABLES), 'choice')
+  ]),
+  level(3, 6, 'avasta', 'Kadunud kivi', 'Leia puuduv arv.', '🧩', 8, [
+    (rng, id) => missingFactor(rng, id, pickPair(rng, W3_ALL), 'choice')
+  ]),
+  level(3, 7, 'harjuta', 'Ülekäigu proov', 'Kõik seni õpitud tabelid koos.', '🌉', 10, [
+    (rng, id) => multiply(rng, id, pickPair(rng, W3_ALL), 'number'),
+    (rng, id) => divide(rng, id, pickPair(rng, W3_ALL), 'number'),
+    (rng, id) => turnAround(rng, id, pickPair(rng, W3_ALL, [6, 7, 8, 9]))
+  ]),
+  level(3, 8, 'boss', 'Sillatroll', 'Troll laseb üle silla ainult targad.', '🧌', 12, [
+    (rng, id) => multiply(rng, id, pickPair(rng, W3_TABLES), 'number'),
+    (rng, id) => divide(rng, id, pickPair(rng, W3_TABLES), 'number'),
+    (rng, id) => missingFactor(rng, id, pickPair(rng, W3_ALL), 'number')
+  ])
+];
+
+const W4_TABLES = [6, 7, 8, 9] as const;
+const WORLD4_LEVELS: LevelSpec[] = [
+  level(4, 1, 'avasta', 'Kuue koobas', 'Kuus korda on viis korda ja veel üks.', '🕯️', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [6]), 'choice')
+  ]),
+  level(4, 2, 'avasta', 'Üheksa nõidus', 'Üheksa on üks vähem kui kümme.', '🧙', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [9]), 'choice')
+  ]),
+  level(4, 3, 'avasta', 'Kaheksa jalga', 'Kahekordista kolm korda.', '🕷️', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [8]), 'choice')
+  ]),
+  level(4, 4, 'avasta', 'Seitsme saladus', 'Seitse on viis ja kaks.', '🗝️', 8, [
+    (rng, id) => multiply(rng, id, pickPair(rng, [7]), 'choice')
+  ]),
+  level(4, 5, 'avasta', 'Peeglisaal', 'Arv korda iseennast: 6 × 6, 7 × 7, 8 × 8.', '🪞', 8, [
+    (rng, id) => {
+      const n = [3, 4, 5, 6, 7, 8, 9][Math.floor(rng() * 7)];
+      return multiply(rng, id, { table: n, other: n }, 'choice');
+    }
+  ]),
+  level(4, 6, 'harjuta', 'Sügav kaevandus', 'Rasked tabelid läbisegi. Kirjuta vastus ise.', '⛏️', 10, [
+    (rng, id) => multiply(rng, id, pickPair(rng, W4_TABLES), 'number')
+  ]),
+  level(4, 7, 'harjuta', 'Karu meevaras', 'Jaga raskete tabelite kaupa.', '🍯', 10, [
+    (rng, id) => divide(rng, id, pickPair(rng, W4_TABLES), 'number'),
+    (rng, id) => trueOrFalse(rng, id, pickPair(rng, W4_TABLES), 'mul')
+  ]),
+  level(4, 8, 'boss', 'Karude kuningas', 'Koobaste valitseja on kõige tugevam vastane.', '🐻', 12, [
+    (rng, id) => multiply(rng, id, pickPair(rng, W4_TABLES), 'number'),
+    (rng, id) => divide(rng, id, pickPair(rng, W4_TABLES), 'number'),
+    (rng, id) => storyMultiply(rng, id, pickPair(rng, W4_TABLES, [3, 4, 5, 6, 7]), 'number')
+  ])
+];
+
+const ALL_TABLES = [2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const WORLD5_LEVELS: LevelSpec[] = [
+  level(5, 1, 'avasta', 'Torni värav', 'Iga korrutamine peidab kaks jagamist.', '🚪', 8, [
+    (rng, id) => factFamily(rng, id, pickPair(rng, ALL_TABLES, [2, 3, 4, 5, 6, 7, 8, 9]))
+  ]),
+  level(5, 2, 'avasta', 'Öökulli raamatukogu', 'Jaga, mõeldes korrutamisele.', '📜', 8, [
+    (rng, id) => divide(rng, id, pickPair(rng, ALL_TABLES), 'choice')
+  ]),
+  level(5, 3, 'avasta', 'Kadunud tegur', 'Leia arv, mis on peidus.', '🔍', 8, [
+    (rng, id) => missingFactor(rng, id, pickPair(rng, ALL_TABLES), 'choice')
+  ]),
+  level(5, 4, 'harjuta', 'Tõe kivi', 'Kas tehe on õige või vale?', '💎', 10, [
+    (rng, id) => trueOrFalse(rng, id, pickPair(rng, ALL_TABLES), 'mul'),
+    (rng, id) => trueOrFalse(rng, id, pickPair(rng, ALL_TABLES), 'div')
+  ]),
+  level(5, 5, 'avasta', 'Varjatud jagatav', 'Mis arvu jagati?', '🌑', 8, [
+    (rng, id) => missingDividend(rng, id, pickPair(rng, ALL_TABLES), 'choice')
+  ]),
+  level(5, 6, 'harjuta', 'Öine tormijooks', 'Jagamine kõigi tabelitega. Kirjuta vastus ise.', '🌙', 10, [
+    (rng, id) => divide(rng, id, pickPair(rng, ALL_TABLES), 'number')
+  ]),
+  level(5, 7, 'harjuta', 'Torni trepp', 'Puuduvad arvud mõlemal pool.', '🪜', 10, [
+    (rng, id) => missingFactor(rng, id, pickPair(rng, ALL_TABLES), 'number'),
+    (rng, id) => missingDividend(rng, id, pickPair(rng, ALL_TABLES), 'number')
+  ]),
+  level(5, 8, 'boss', 'Öökulli mõistatus', 'Tarkuse torni valvur küsib raskeid küsimusi.', '🦉', 12, [
+    (rng, id) => multiply(rng, id, pickPair(rng, ALL_TABLES), 'number'),
+    (rng, id) => divide(rng, id, pickPair(rng, ALL_TABLES), 'number'),
+    (rng, id) => missingFactor(rng, id, pickPair(rng, ALL_TABLES), 'number'),
+    (rng, id) => missingDividend(rng, id, pickPair(rng, ALL_TABLES), 'number')
+  ])
+];
+
 const COMING: Array<Omit<KmWorld, 'levels' | 'ready'>> = [
-  { id: 2, name: 'Jänese aas', emoji: '🐇', description: 'Lihtsad tabelid: ×1, ×10, ×2, ×5 ja ×0.' },
-  { id: 3, name: 'Siili sild', emoji: '🦔', description: 'Pööra tegurid ümber, ×4 ja ×3.' },
-  { id: 4, name: 'Karu koopad', emoji: '🐻', description: 'Rasked tabelid: ×6, ×9, ×8 ja ×7.' },
-  { id: 5, name: 'Öökulli torn', emoji: '🦉', description: 'Jagamine ja puuduv arv.' },
   { id: 6, name: 'Hiiglaste mäed', emoji: '⛰️', description: 'Suured arvud: ×10, ×100, ×1000.' },
   { id: 7, name: 'Muinasjutuküla', emoji: '🏰', description: 'Tekstülesanded.' },
   { id: 8, name: 'Draakoni loss', emoji: '🐉', description: 'Kõik koos: meistri ülesanded.' }
@@ -68,28 +201,42 @@ function publicLevel(spec: LevelSpec): KmLevel {
 }
 
 export const KM_WORLDS: KmWorld[] = [
-  { id: 1, name: 'Õunamets', emoji: '🍎', description: 'Mis on korrutamine: korvid, hüpped, read ja võrdne jagamine.', ready: true, levels: WORLD1_LEVELS.map(publicLevel) },
+  { id: 1, name: 'Õunamets', emoji: '🍎', description: 'Mis on korrutamine.', ready: true, levels: WORLD1_LEVELS.map(publicLevel) },
+  { id: 2, name: 'Jänese aas', emoji: '🐇', description: 'Lihtsad tabelid: ×1, ×10, ×2, ×5 ja ×0.', ready: true, levels: WORLD2_LEVELS.map(publicLevel) },
+  { id: 3, name: 'Siili sild', emoji: '🦔', description: 'Pööra tegurid ümber, ×4 ja ×3.', ready: true, levels: WORLD3_LEVELS.map(publicLevel) },
+  { id: 4, name: 'Karu koopad', emoji: '🐻', description: 'Rasked tabelid: ×6, ×9, ×8 ja ×7.', ready: true, levels: WORLD4_LEVELS.map(publicLevel) },
+  { id: 5, name: 'Öökulli torn', emoji: '🦉', description: 'Jagamine ja puuduv arv.', ready: true, levels: WORLD5_LEVELS.map(publicLevel) },
   ...COMING.map((world) => ({ ...world, ready: false, levels: [] }))
 ];
 
-const LEVEL_SPECS = new Map<string, LevelSpec>(WORLD1_LEVELS.map((spec) => [spec.id, spec]));
+const LEVEL_SPECS = new Map<string, LevelSpec>([...WORLD1_LEVELS, ...WORLD2_LEVELS, ...WORLD3_LEVELS, ...WORLD4_LEVELS, ...WORLD5_LEVELS].map((spec) => [spec.id, spec]));
 
 export function findLevel(levelId: string): KmLevel | null {
   const spec = LEVEL_SPECS.get(levelId);
   return spec ? publicLevel(spec) : null;
 }
 
+// How many review questions a round of this level may carry: about a third of
+// a practice level from world 2 on. World 1 and bosses have none.
+export function reviewSlots(level: KmLevel): number {
+  if (level.world < 2 || level.kind === 'boss') return 0;
+  return Math.floor(level.questionCount / 3);
+}
+
 // The questions of one round. Makers take turns (shuffled per round), and an
 // exact repeat of a prompt is redrawn a few times so a round rarely asks the
-// same thing twice.
-export function generateRound(levelId: string, seed: number): KmQuestion[] {
+// same thing twice. `review` (the child's weak facts, at most reviewSlots)
+// replaces the last questions of the round.
+export function generateRound(levelId: string, seed: number, review: KmFact[] = []): KmQuestion[] {
   const spec = LEVEL_SPECS.get(levelId);
   if (!spec) throw new Error(`Unknown Korrutusmäng level ${levelId}`);
   const rng = seededRng(seed);
   const offset = randomInt(rng, 0, spec.makers.length - 1);
+  const reviews = review.slice(0, reviewSlots(spec));
   const questions: KmQuestion[] = [];
   const seen = new Set<string>();
-  for (let index = 0; index < spec.questionCount; index += 1) {
+  const fresh = spec.questionCount - reviews.length;
+  for (let index = 0; index < fresh; index += 1) {
     const maker = spec.makers[(index + offset) % spec.makers.length];
     const id = `${levelId}-q${index}`;
     let question = maker(rng, id);
@@ -97,5 +244,6 @@ export function generateRound(levelId: string, seed: number): KmQuestion[] {
     seen.add(question.prompt + question.answer);
     questions.push(question);
   }
+  reviews.forEach((fact, index) => questions.push({ ...reviewFact(rng, `${levelId}-r${index}`, fact), review: true }));
   return questions;
 }
