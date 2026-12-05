@@ -170,10 +170,21 @@ describe('crystals and friends', () => {
     chooseCompanion('kirsi', 'siil');
     const overview = getKorrutusmangOverview('kirsi');
     expect(overview).toMatchObject({ companion: 'siil', crystals: crystals - 60 });
-    expect(overview.owned).toEqual(['rebane', 'siil']);
+    expect(overview.owned).toEqual(['ukssarvik', 'siil']);
     expect(() => chooseCompanion('kirsi', 'draakon')).toThrow(KmShopError);
-    chooseCompanion('kirsi', 'rebane');
+    expect(() => chooseCompanion('kirsi', 'rebane')).toThrow(KmShopError);
+    chooseCompanion('kirsi', 'ukssarvik');
     expect(getKorrutusmangOverview('kirsi').crystals).toBe(crystals - 60);
+  });
+
+  it('starts Kiur with the fox and Kirsi with the unicorn', () => {
+    expect(getKorrutusmangOverview('kiur')).toMatchObject({ companion: 'rebane', owned: ['rebane'] });
+    expect(getKorrutusmangOverview('kirsi')).toMatchObject({ companion: 'ukssarvik', owned: ['ukssarvik'] });
+  });
+
+  it('moves Kirsi off a stored fox she never bought', () => {
+    db.prepare("INSERT INTO korrutusmang_profile (learner, companionId) VALUES ('kirsi', 'rebane')").run();
+    expect(getKorrutusmangOverview('kirsi').companion).toBe('ukssarvik');
   });
 });
 

@@ -20,7 +20,7 @@ function level(world: number, index: number, kind: KmLevel['kind'], title: strin
 }
 
 const WORLD1_LEVELS: LevelSpec[] = [
-  level(1, 1, 'avasta', 'Kadunud korvid', 'Rebane leidis peidetud õunakorvid. Loe kokku, kui palju saaki on.', '🧺', 8, [
+  level(1, 1, 'avasta', 'Kadunud korvid', 'Metsast leiti peidetud õunakorvid. Loe kokku, kui palju saaki on.', '🧺', 8, [
     (rng, id) => groupsCount(rng, id, 3, 3)
   ]),
   level(1, 2, 'harjuta', 'Korvide saladus', 'Igas korvide reas on peidus liitmistehe. Leia õige tehe.', '🗝️', 8, [

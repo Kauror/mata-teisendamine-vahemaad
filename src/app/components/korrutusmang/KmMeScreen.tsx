@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { KM_COMPANIONS } from '@/lib/korrutusmang/game';
+import { companionsFor } from '@/lib/korrutusmang/game';
 import type { KmOverview } from '@/lib/korrutusmang/types';
 import KmFactGrid from './KmFactGrid';
 
@@ -25,7 +25,7 @@ export default function KmMeScreen({ overview, onChoose }: { overview: KmOvervie
         <p className='kmg-panel-note'>Sõber on mängus alati sinuga ja ergutab sind. Uue sõbra saad kristallide eest.</p>
         {message ? <p className='kmg-error' role='alert'>{message}</p> : null}
         <ul className='kmg-friends'>
-          {KM_COMPANIONS.map((friend) => {
+          {companionsFor(overview.learner).map((friend) => {
             const owned = overview.owned.includes(friend.id);
             const chosen = overview.companion === friend.id;
             const affordable = overview.crystals >= friend.cost;

@@ -5,7 +5,7 @@ import { CHILD_PROFILES } from '@/lib/profiles';
 import { nowIso } from '@/lib/tasks';
 import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
 import { factKey } from '@/lib/korrutusmang/facts';
-import { badgesFor, factLevel, KM_COMPANIONS, KM_DEFAULT_COMPANION, KM_WEEK_MIN_DAYS, rankFor, weakFacts, weekPoints, type KmFactRow } from '@/lib/korrutusmang/game';
+import { badgesFor, companionsFor, factLevel, KM_STARTER, KM_WEEK_MIN_DAYS, rankFor, weakFacts, weekPoints, type KmFactRow } from '@/lib/korrutusmang/game';
 import { crownsByLevel, KM_START_WORLD, levelStates, worldOpen } from '@/lib/korrutusmang/rules';
 import { findLevel, KM_WORLDS } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmCap, KmFactLevelName, KmLearner, KmParentSettings, KmPlayerCard, KmQuestion, KmWeekPlayer, KmWeekView } from '@/lib/korrutusmang/types';
@@ -168,7 +168,7 @@ export function totalXp(learner: KmLearner): number {
 
 function profile(learner: KmLearner) {
   return (db.prepare('SELECT companionId, crystalsSpent FROM korrutusmang_profile WHERE learner = ?').get(learner) as { companionId: string; crystalsSpent: number } | undefined)
-    ?? { companionId: KM_DEFAULT_COMPANION, crystalsSpent: 0 };
+    ?? { companionId: KM_STARTER[learner], crystalsSpent: 0 };
 }
 
 export function crystalsOf(learner: KmLearner): number {
@@ -178,11 +178,15 @@ export function crystalsOf(learner: KmLearner): number {
 
 export function ownedCompanions(learner: KmLearner): string[] {
   const rows = db.prepare('SELECT companionId FROM korrutusmang_companions WHERE learner = ?').all(learner) as Array<{ companionId: string }>;
-  return [KM_DEFAULT_COMPANION, ...rows.map((row) => row.companionId).filter((id) => id !== KM_DEFAULT_COMPANION)];
+  const starter = KM_STARTER[learner];
+  return [starter, ...rows.map((row) => row.companionId).filter((id) => id !== starter)];
 }
 
+// A guide the child does not own (the table's old default, the fox, for a
+// child whose starter is another animal) falls back to the starter.
 export function companionOf(learner: KmLearner): string {
-  return profile(learner).companionId;
+  const chosen = profile(learner).companionId;
+  return ownedCompanions(learner).includes(chosen) ? chosen : KM_STARTER[learner];
 }
 
 export class KmShopError extends Error {}
@@ -190,7 +194,7 @@ export class KmShopError extends Error {}
 // Buys a friend when it is not owned yet (and there are crystals for it), then
 // makes it the child's guide.
 export function chooseCompanion(learner: KmLearner, companionId: unknown, now = nowIso()) {
-  const companion = KM_COMPANIONS.find((item) => item.id === companionId);
+  const companion = companionsFor(learner).find((item) => item.id === companionId);
   if (!companion) throw new KmShopError('Sellist looma ei ole.');
   db.transaction(() => {
     db.prepare('INSERT OR IGNORE INTO korrutusmang_profile (learner) VALUES (?)').run(learner);

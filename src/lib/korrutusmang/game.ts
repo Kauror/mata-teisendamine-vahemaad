@@ -54,6 +54,19 @@ export const KM_COMPANIONS: KmCompanion[] = [
 
 export const KM_DEFAULT_COMPANION = 'rebane';
 
+// Each child's first friend, free from the start (Kaur 5.12: the fox suits
+// Kiur, Kirsi gets the unicorn). For Kirsi the fox takes the unicorn's place
+// in the shop, so the list still has one free friend and the same prices.
+export const KM_STARTER: Record<'kiur' | 'kirsi', string> = { kiur: 'rebane', kirsi: 'ukssarvik' };
+
+export function companionsFor(learner: 'kiur' | 'kirsi'): KmCompanion[] {
+  const starter = KM_STARTER[learner];
+  const starterCost = KM_COMPANIONS.find((item) => item.id === starter)?.cost ?? 0;
+  return KM_COMPANIONS
+    .map((item) => (item.id === starter ? { ...item, cost: 0 } : item.id === KM_DEFAULT_COMPANION && starter !== KM_DEFAULT_COMPANION ? { ...item, cost: starterCost } : item))
+    .sort((a, b) => a.cost - b.cost);
+}
+
 export function findCompanion(id: string | null | undefined): KmCompanion {
   return KM_COMPANIONS.find((item) => item.id === id) ?? KM_COMPANIONS[0];
 }
