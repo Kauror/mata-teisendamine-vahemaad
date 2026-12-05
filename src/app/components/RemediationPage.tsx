@@ -33,6 +33,8 @@ type SubmitResult = {
   score: number;
   questionCount: number;
   resolvedCount: number;
+  // Answered right, so they come back on a later review day (smart review).
+  comebackCount?: number;
   reward: {
     awardedAmount: number;
     balanceAfter: number;
@@ -278,7 +280,8 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
             <div className='result-meta-grid'>
               <span>Teenitud: +{formatStars(result.reward?.awardedAmount ?? 0)} ⭐</span>
               {result.reward ? <span>Tähed kokku: {formatStars(result.reward.balanceAfter)} ⭐</span> : null}
-              <span>Parandatud: {result.resolvedCount}</span>
+              {result.resolvedCount ? <span>Selgeks õpitud: {result.resolvedCount}</span> : null}
+              {result.comebackCount ? <span>Tuleb hiljem kordamisele tagasi: {result.comebackCount}</span> : null}
               {belowThreshold ? <span>Kordamine annab tähti alates 50% tulemusest.</span> : null}
               {result.reward?.capReached && result.reward.awardedAmount === 0 ? <span>Tänane õppimise punktipiir on täis.</span> : null}
               {result.reward?.capReached && result.reward.awardedAmount === 0 ? <span>Harjutus salvestati.</span> : null}
