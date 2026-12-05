@@ -66,8 +66,9 @@ export type KmWorld = {
 };
 
 // One answer the child gave, in the order given. A question answered wrongly
-// comes back later in the round, so it can appear more than once.
-export type KmAnswer = { questionIndex: number; answer: string };
+// comes back later in the round, so it can appear more than once. `ms` is how
+// long the child thought before answering (the gentle speed rule for Kiur).
+export type KmAnswer = { questionIndex: number; answer: string; ms?: number };
 
 export type KmRoundResult = {
   total: number;
@@ -79,10 +80,72 @@ export type KmRoundResult = {
 
 export type KmLevelProgress = { levelId: string; bestCrowns: number; plays: number };
 
+export type KmFactLevelName = 'new' | 'growing' | 'shaky' | 'learnt';
+
+export type KmCap = { minutesUsed: number; capMinutes: number; lifted: boolean; locked: boolean };
+
+export type KmRankView = { level: number; title: string; xp: number; from: number; to: number | null };
+
+export type KmBadgeView = { id: string; emoji: string; title: string; text: string; earned: boolean };
+
+export type KmPlayerCard = {
+  learner: KmLearner;
+  name: string;
+  rank: KmRankView;
+  companion: string;
+  crowns: number;
+};
+
+export type KmWeekPlayer = { learner: KmLearner; name: string; points: number; crowns: number; learnt: number; days: number; duelsWon: number };
+
+export type KmWeekView = {
+  weekStart: string;
+  weekEnd: string;
+  players: KmWeekPlayer[];
+  familyCrowns: number;
+  familyGoal: number;
+  weeklyPrize: number;
+  familyPrize: number;
+  minDays: number;
+  // Last week's outcome, for the "who won" banner.
+  lastWeek: { weekStart: string; winners: KmLearner[]; familyReached: boolean } | null;
+};
+
+export type KmDuelView = {
+  id: string;
+  challenger: KmLearner;
+  opponent: KmLearner;
+  status: 'open' | 'done' | 'expired';
+  createdAt: string;
+  seed: number;
+  challengerScore: number;
+  challengerSeconds: number;
+  // When each of the challenger's answers came, in seconds from the start:
+  // the opponent races this "ghost".
+  ghost: Array<{ at: number; correct: boolean }>;
+  opponentScore: number | null;
+  opponentSeconds: number | null;
+  winner: KmLearner | 'draw' | null;
+};
+
 export type KmOverview = {
   learner: KmLearner;
   startWorld: number;
   progress: KmLevelProgress[];
+  rank: KmRankView;
+  crystals: number;
+  companion: string;
+  owned: string[];
+  badges: KmBadgeView[];
+  facts: Record<string, KmFactLevelName>;
+  review: KmFact[];
+  cap: KmCap;
+  // Seconds for a quick answer (⚡), 0 when the speed rule is off. Kiur only.
+  speedSeconds: number;
+  duelWorld: number;
+  rival: KmPlayerCard;
+  week: KmWeekView;
+  duels: { incoming: KmDuelView | null; outgoing: KmDuelView | null; recent: KmDuelView[] };
 };
 
 export type KmFinishRequest = {
@@ -91,10 +154,50 @@ export type KmFinishRequest = {
   seed: number;
   startedAt: string;
   answers: KmAnswer[];
+  review?: KmFact[];
 };
+
+export type KmGain = { xp: number; crystals: number; learnt: number; fast: number; prizeStars: number; rankUp: boolean };
 
 export type KmFinishResponse = {
   result: KmRoundResult;
   bestCrowns: number;
+  gain: KmGain;
   overview: KmOverview;
 };
+
+// A duel round: { action: 'start' } challenges the sibling, { action: 'answer', duelId } answers a challenge.
+export type KmDuelRequest = {
+  action: 'start' | 'answer';
+  clientRoundId: string;
+  duelId?: string;
+  seed: number;
+  world: number;
+  startedAt: string;
+  answers: KmAnswer[];
+};
+
+export type KmDuelResponse = { duel: KmDuelView; gain: KmGain; overview: KmOverview };
+
+export type KmParentSettings = {
+  capMinutes: number;
+  bossPrizeStars: number;
+  weeklyPrizeStars: number;
+  familyGoalCrowns: number;
+  familyGoalStars: number;
+  kiurSpeedSeconds: number;
+};
+
+export type KmParentChild = {
+  learner: KmLearner;
+  name: string;
+  cap: KmCap;
+  rank: KmRankView;
+  crowns: number;
+  levelsDone: number;
+  learnt: number;
+  minutesThisWeek: number;
+  facts: Array<{ key: string; a: number; b: number; op: KmFact['op']; level: KmFactLevelName; seen: number; wrong: number }>;
+};
+
+export type KmParentOverview = { settings: KmParentSettings; children: KmParentChild[]; week: KmWeekView };

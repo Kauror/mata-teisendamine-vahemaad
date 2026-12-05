@@ -247,3 +247,43 @@ export function generateRound(levelId: string, seed: number, review: KmFact[] = 
   reviews.forEach((fact, index) => questions.push({ ...reviewFact(rng, `${levelId}-r${index}`, fact), review: true }));
   return questions;
 }
+
+/* ---------------------------------------------------------------- duels */
+
+// A duel round: ten questions, each child at their own level. The tables come
+// from the highest world the child has opened, so a first-grader in world 1
+// counts baskets while a fourth-grader in world 4 does ×7.
+export const KM_DUEL_QUESTIONS = 10;
+export const KM_DUEL_GENERATOR_VERSION = 'km-duel-2026-12-a';
+
+const DUEL_TABLES: Record<number, number[]> = {
+  2: [1, 2, 5, 10],
+  3: [2, 3, 4, 5, 10],
+  4: [2, 3, 4, 5, 6, 7, 8, 9],
+  5: [3, 4, 6, 7, 8, 9]
+};
+
+export function duelWorldFor(highestOpenWorld: number): number {
+  return Math.max(1, Math.min(5, highestOpenWorld));
+}
+
+export function generateDuel(seed: number, world: number): KmQuestion[] {
+  const rng = seededRng(seed);
+  const tables = DUEL_TABLES[duelWorldFor(world)];
+  const makers: QuestionMaker[] = tables
+    ? world >= 3
+      ? [(r, id) => multiply(r, id, pickPair(r, tables), 'number'), (r, id) => divide(r, id, pickPair(r, tables), 'number')]
+      : [(r, id) => multiply(r, id, pickPair(r, tables), 'number')]
+    : [(r, id) => groupsCount(r, id, 3, 4), (r, id) => skipCount(r, id, 2, 5), (r, id) => arrayCount(r, id, 3, 4)];
+  const questions: KmQuestion[] = [];
+  const seen = new Set<string>();
+  for (let index = 0; index < KM_DUEL_QUESTIONS; index += 1) {
+    const maker = makers[index % makers.length];
+    const id = `duel-q${index}`;
+    let question = maker(rng, id);
+    for (let retry = 0; retry < 5 && seen.has(question.prompt + question.answer); retry += 1) question = maker(rng, id);
+    seen.add(question.prompt + question.answer);
+    questions.push(question);
+  }
+  return questions;
+}

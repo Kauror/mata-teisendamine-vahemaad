@@ -2,6 +2,9 @@ import db from '@/lib/db';
 import { formatStars } from '@/lib/formatStars';
 import { getMonthlyPrizeStars } from '@/lib/monthlyCompetition';
 import { activeCompetition } from '@/lib/server/kaardimang/competition';
+import { hasActiveLearningExercise } from '@/lib/learningExercises';
+import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
+import { getSettings as korrutusmangSettings } from '@/lib/server/korrutusmang/game';
 import { snapshotCurrentRewardPolicy } from '@/lib/server/rewards/policy';
 import { parseSelectedWeekdays } from '@/lib/shared/taskProjection';
 import { todayDateString, type AssignmentMode, type RecurrenceType } from '@/lib/tasks';
@@ -23,6 +26,7 @@ export const EARNING_LEDGER_SOURCES = {
   daily_task_bonus: 'tegevused',
   monthly_trophy_prize: 'kuu',
   kaardimang_prize: 'kaardimang',
+  korrutusmang_prize: 'korrutusmang',
   point_gift: 'vanem',
   manual_adjustment: 'vanem'
 } as const;
@@ -141,6 +145,18 @@ function kaardimangSection(today: string): PointsRuleSection {
   };
 }
 
+// Korrutusmäng adds prizes on top of the normal exercise stars. Shown only
+// while the parent has the game on for a child.
+function korrutusmangSection(): PointsRuleSection | null {
+  if (!hasActiveLearningExercise('kiur', KORRUTUSMANG_EXERCISE_ID) && !hasActiveLearningExercise('kirsi', KORRUTUSMANG_EXERCISE_ID)) return null;
+  const settings = korrutusmangSettings();
+  const lines = ['Korrutusmängu voorud annavad tähti nagu teised harjutused.'];
+  if (settings.bossPrizeStars > 0) lines.push(`Iga valvuri esimene võit: +${stars(settings.bossPrizeStars)}.`);
+  if (settings.weeklyPrizeStars > 0) lines.push(`Nädala võitja (vähemalt 3 mängupäeva): +${stars(settings.weeklyPrizeStars)}.`);
+  if (settings.familyGoalStars > 0) lines.push(`Kui pere kogub nädalas ${settings.familyGoalCrowns} krooni: mõlemale +${stars(settings.familyGoalStars)}.`);
+  return { id: 'korrutusmang', title: '👑 Korrutusmäng', lines };
+}
+
 export function pointsRules(today = todayDateString()): PointsRuleSection[] {
   return [
     learningSection(),
@@ -148,6 +164,7 @@ export function pointsRules(today = todayDateString()): PointsRuleSection[] {
     tasksSection(today),
     monthSection(),
     kaardimangSection(today),
+    korrutusmangSection(),
     { id: 'vanem', title: '🎁 Vanemalt', lines: ['Vanem võib tähti ka kinkida või parandada.'] }
   ].filter((section): section is PointsRuleSection => section !== null);
 }
