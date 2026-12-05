@@ -49,12 +49,21 @@ const ALIASES: Record<string, string> = {
   'a-võõrkeel (inglise keel)': 'Inglise keel',
   'loodus': 'Loodusõpetus',
   'digi': 'Digioskused',
-  'informaatika': 'Digioskused'
+  'digitund': 'Digioskused',
+  'informaatika': 'Digioskused',
+  'taõ': 'Tehnoloogiline avastusõpe',
+  'klassijuhataja infotund': 'Klassijuhataja tund',
+  'klassijuhataja tund': 'Klassijuhataja tund',
+  'klassijuhatajatund': 'Klassijuhataja tund',
+  'koor': 'Mudilaskoor',
+  'mudilaskoor': 'Mudilaskoor'
 };
 
 export function appSubjectName(edupageName: string): string | null {
-  const key = edupageName.trim().replace(/\s+/g, ' ').toLocaleLowerCase('et');
-  const known = KNOWN_SUBJECTS.find((name) => name.toLocaleLowerCase('et') === key);
+  // "Kunst/Tööõpetus" and "Kunst / tööõpetus" are the same subject.
+  const normal = (name: string) => name.trim().replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ').toLocaleLowerCase('et');
+  const key = normal(edupageName);
+  const known = KNOWN_SUBJECTS.find((name) => normal(name) === key);
   return known ?? ALIASES[key] ?? null;
 }
 
@@ -116,12 +125,16 @@ export type ClassWeek = {
   days: Array<Array<string | null>>;
   // EduPage subject names with no app subject, for the error message.
   unknownSubjects: string[];
+  // Slots where the class splits into groups with different subjects.
+  splits: string[];
 };
 
 // One class's week. `groups` picks the child's own groups where the class
 // splits (e.g. English or PE): a lesson for a group the child is not in is
-// left out. Without groups, a slot where the class splits into different
-// subjects is an error that names the groups to choose from.
+// left out. Without groups every group's lessons count ("English is English,
+// whichever group"); where groups have different subjects at the same time,
+// the subject most of the class's lessons in that slot have wins (the first
+// listed on a tie), and the slot is reported in `splits`.
 export function classWeek(tables: EdupageTables, className: string, groups: ReadonlyArray<string> = []): ClassWeek {
   const klass = findClass(tables, className);
   const classId = text(klass.id);
@@ -145,7 +158,7 @@ export function classWeek(tables: EdupageTables, className: string, groups: Read
   };
   const lessons = new Map(tables.lessons.filter(lessonFits).map((row) => [text(row.id), row]));
 
-  const slots: Array<Array<Set<string>>> = Array.from({ length: 5 }, () => periods.map(() => new Set<string>()));
+  const slots: Array<Array<Map<string, number>>> = Array.from({ length: 5 }, () => periods.map(() => new Map<string, number>()));
   const unknown = new Set<string>();
   for (const card of tables.cards) {
     const lesson = lessons.get(text(card.lessonid));
@@ -159,22 +172,27 @@ export function classWeek(tables: EdupageTables, className: string, groups: Read
     const bits = dayBits(card, tables);
     for (let day = 0; day < 5; day += 1) {
       if (bits[day] !== '1') continue;
-      for (let offset = 0; offset < length && first + offset < periods.length; offset += 1) slots[day][first + offset].add(name);
+      for (let offset = 0; offset < length && first + offset < periods.length; offset += 1) {
+        const slot = slots[day][first + offset];
+        slot.set(name, (slot.get(name) ?? 0) + 1);
+      }
     }
   }
 
+  const splits: string[] = [];
   const days = slots.map((day, dayIndex) => {
     const lessonsOfDay = day.map((names, bell) => {
-      if (names.size > 1) {
-        throw new Error(`Class ${className}, ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][dayIndex]} lesson ${bell + 1} splits into ${[...names].join(' / ')}. `
-          + `Choose the child's groups: ${groupNames(tables, className).join(', ') || 'none listed'}.`);
+      if (names.size === 0) return null;
+      const ranked = [...names.entries()].sort((a, b) => b[1] - a[1]);
+      if (ranked.length > 1) {
+        splits.push(`${['E', 'T', 'K', 'N', 'R'][dayIndex]} ${bell + 1}. tund: ${ranked.map(([name]) => name).join(' / ')}`);
       }
-      return names.size === 1 ? [...names][0] : null;
+      return ranked[0][0];
     });
     while (lessonsOfDay.length > 0 && lessonsOfDay[lessonsOfDay.length - 1] === null) lessonsOfDay.pop();
     return lessonsOfDay;
   });
-  return { days, unknownSubjects: [...unknown].sort() };
+  return { days, unknownSubjects: [...unknown].sort(), splits };
 }
 
 type FileDay = { lessons?: unknown; clubs?: unknown; bring?: unknown };

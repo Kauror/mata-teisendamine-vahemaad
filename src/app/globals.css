@@ -134,6 +134,8 @@
   --subject-dig:#0891b2; --subject-dig-soft:#e0f1f6;
   --subject-teh:#4f46e5; --subject-teh-soft:#e7e6fc;
   --subject-ini:#57534e; --subject-ini-soft:#eeece9;
+  --subject-kla:#64748b; --subject-kla-soft:#eef1f5;
+  --subject-koo:#c026d3; --subject-koo-soft:#f8e6fa;
 
   /* Textbook lessons (Õpiku õppetükid): reader, answer controls, diagrams. */
   --tb-ink:#0b1b45; --tb-text:#334155; --tb-muted:#64748b; --tb-line:#dbeafe; --tb-surface:#fff; --tb-surface-soft:#f6f9ff;
@@ -1568,6 +1570,8 @@ a.pv-btn{display:inline-flex;align-items:center;justify-content:center;text-deco
 [data-subject="dig"]{--subject:var(--subject-dig);--subject-soft:var(--subject-dig-soft)}
 [data-subject="teh"]{--subject:var(--subject-teh);--subject-soft:var(--subject-teh-soft)}
 [data-subject="ini"]{--subject:var(--subject-ini);--subject-soft:var(--subject-ini-soft)}
+[data-subject="kla"]{--subject:var(--subject-kla);--subject-soft:var(--subject-kla-soft)}
+[data-subject="koo"]{--subject:var(--subject-koo);--subject-soft:var(--subject-koo-soft)}
 
 /* The child's page: the timetable folds into one row on a day off and opens
    by itself on a school day. The head is a 44px button. */
