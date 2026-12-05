@@ -34,7 +34,7 @@ test('a child finds the album on home, buys a sticker and finds it in its slot',
   await expect(reveal.getByRole('heading', { name: /kleeps!/ })).toBeVisible();
   await reveal.getByRole('button', { name: 'Kleebi albumisse' }).click();
   await expect(sheet.getByText('1/8')).toBeVisible();
-  await expect(page.getByText('Kogutud 1/60 kleepsu')).toBeVisible();
+  await expect(page.getByText(/^Kogutud 1\/\d+ kleepsu$/)).toBeVisible();
   // 5 - 3 leaves 2: not enough for another.
   await expect(page.getByRole('button', { name: 'Puudu: 1 ⭐' })).toBeDisabled();
 

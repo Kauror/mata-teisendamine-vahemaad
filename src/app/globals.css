@@ -744,8 +744,8 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .album-card-text small{font-size:12px;font-weight:750;color:var(--album-muted);line-height:1.3}
 .album-total{margin:0;text-align:center;font-size:14px;font-weight:800;color:var(--album-muted)}
 .album-total strong{color:var(--album-ink)}
-.album-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.album-tab{min-height:44px;padding:0 6px;border-radius:12px;background:var(--album-tab-bg);border:1px solid var(--album-paper-border);color:var(--album-ink);display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:none}
+.album-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.album-tab{min-height:44px;padding:0 4px;border-radius:12px;background:var(--album-tab-bg);border:1px solid var(--album-paper-border);color:var(--album-ink);display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:none}
 .album-tab[aria-pressed="true"]{background:var(--album-tab-active-bg);border:2px solid var(--album-tab-active-line)}
 .album-tab-emoji{font-size:20px;line-height:1.1}
 .album-tab-count{font-size:12px;font-weight:850;line-height:1.1;color:var(--album-muted)}

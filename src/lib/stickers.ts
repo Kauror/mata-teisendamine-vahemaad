@@ -134,13 +134,31 @@ export const STICKER_PAGES: readonly StickerPage[] = [
     title: 'Kosmos',
     stickers: [
       { id: 'kosmos-paike', emoji: '☀️', name: 'Päike', fact: 'Päike on täht. Tema sisse mahuks üle miljoni Maa.' },
-      { id: 'kosmos-maa', emoji: '🌍', name: 'Maa', fact: 'Maa teeb ühe tiiru ümber Päikese ühe aastaga.' },
       { id: 'kosmos-kuu', emoji: '🌙', name: 'Kuu', fact: 'Kuu peal on käinud 12 inimest.' },
       { id: 'kosmos-komeet', emoji: '☄️', name: 'Komeet', fact: 'Komeet on jääst ja tolmust kamakas. Päikese lähedal kasvab tal pikk saba.' },
       { id: 'kosmos-rakett', emoji: '🚀', name: 'Rakett', fact: 'Esimene inimene lendas raketiga kosmosesse 1961. aastal.' },
+      { id: 'kosmos-astronaut', emoji: '🧑‍🚀', name: 'Astronaut', fact: 'Kosmosejaamas elavad astronaudid korraga mitu kuud.' },
       { id: 'kosmos-satelliit', emoji: '🛰️', name: 'Satelliit', fact: 'Eesti esimene satelliit ESTCube-1 lendas kosmosesse 2013. aastal.' },
-      { id: 'kosmos-linnutee', emoji: '🌌', name: 'Linnutee', fact: 'Meie Päike on üks miljarditest tähtedest Linnuteel.' },
-      { id: 'kosmos-saturn', emoji: '🪐', name: 'Saturn', fact: 'Saturni ümber on rõngad, mis on tehtud jääst ja kividest.', golden: true }
+      { id: 'kosmos-teleskoop', emoji: '🔭', name: 'Teleskoop', fact: 'Teleskoobiga saab vaadata kaugeid tähti ja planeete.' },
+      { id: 'kosmos-linnutee', emoji: '🌌', name: 'Linnutee', fact: 'Meie Päike on üks miljarditest tähtedest Linnuteel.', golden: true }
+    ]
+  },
+  {
+    // The eight planets in order from the Sun (KO, 05.12). Drawn as SVG, as
+    // only Earth and Saturn have an emoji. The Maa and Saturn ids are kept from
+    // when they were on the Kosmos page.
+    id: 'planeedid',
+    emoji: '🪐',
+    title: 'Päikesesüsteem',
+    stickers: [
+      { id: 'planeet-merkuur', emoji: '🪨', name: 'Merkuur', fact: 'Merkuur on Päikesele kõige lähem ja kõige väiksem planeet.', image: '/stickers/merkuur.svg' },
+      { id: 'planeet-veenus', emoji: '🟡', name: 'Veenus', fact: 'Veenus on kõige kuumem planeet, kuigi Merkuur on Päikesele lähemal.', image: '/stickers/veenus.svg' },
+      { id: 'kosmos-maa', emoji: '🌍', name: 'Maa', fact: 'Maa teeb ühe tiiru ümber Päikese ühe aastaga.', image: '/stickers/maa.svg' },
+      { id: 'planeet-marss', emoji: '🔴', name: 'Marss', fact: 'Marssi kutsutakse punaseks planeediks, sest tema pinnas on roostene.', image: '/stickers/marss.svg' },
+      { id: 'planeet-jupiter', emoji: '🟠', name: 'Jupiter', fact: 'Jupiter on suurim planeet. Tema punane laik on suurem kui Maa.', image: '/stickers/jupiter.svg' },
+      { id: 'kosmos-saturn', emoji: '🪐', name: 'Saturn', fact: 'Saturni ümber on rõngad, mis on tehtud jääst ja kividest.', golden: true, image: '/stickers/saturn.svg' },
+      { id: 'planeet-uraan', emoji: '🔵', name: 'Uraan', fact: 'Uraan pöörleb külili, nagu veerev pall.', image: '/stickers/uraan.svg' },
+      { id: 'planeet-neptuun', emoji: '🔵', name: 'Neptuun', fact: 'Neptuun on Päikesest kõige kaugemal ja seal puhuvad kõige tugevamad tuuled.', image: '/stickers/neptuun.svg' }
     ]
   },
   {
