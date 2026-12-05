@@ -35,9 +35,12 @@ for (const learner of ['kirsi', 'kiur'] as const) {
     const exerciseId = `${learner}.logic.nuputamine`;
 
     // Hidden by default: not active, no card, and the page itself refuses.
-    expect(await activeIds(page, learner)).not.toContain(exerciseId);
-    await navigateStable(page, `/${learner}/nuputamine`);
-    await expect(page.getByRole('heading', { name: 'Harjutus ei ole praegu saadaval' })).toBeVisible();
+    // (A retry finds it already switched on by the first attempt.)
+    if (test.info().retry === 0) {
+      expect(await activeIds(page, learner)).not.toContain(exerciseId);
+      await navigateStable(page, `/${learner}/nuputamine`);
+      await expect(page.getByRole('heading', { name: 'Harjutus ei ole praegu saadaval' })).toBeVisible();
+    }
 
     // The parent finds it in the exercise library, under Loogika, and turns it on.
     await parentLogin(page);
@@ -66,7 +69,9 @@ for (const learner of ['kirsi', 'kiur'] as const) {
 
     let right = 0;
     for (let step = 1; step <= 8; step += 1) {
-      await expect(page.locator('.np-kind')).toContainText(`${step}/8`);
+      // The first puzzle waits for the phone to fetch the catalogue in which
+      // the parent has just switched it on.
+      await expect(page.locator('.np-kind')).toContainText(`${step}/8`, { timeout: step === 1 ? 30_000 : 10_000 });
       const question = page.locator('.np-question');
       await expect(question).toBeVisible();
       const options = page.locator('.np-option');
@@ -150,7 +155,9 @@ test('the parent can try both children’s puzzles from the parent area without 
     await navigateStable(page, `/vanem/nuputamine/${learner}`);
     await expect(page.locator('.np-preview-note')).toContainText('ei salvestata');
     for (let step = 1; step <= 8; step += 1) {
-      await expect(page.locator('.np-kind')).toContainText(`${step}/8`);
+      // The first puzzle waits for the phone to fetch the catalogue in which
+      // the parent has just switched it on.
+      await expect(page.locator('.np-kind')).toContainText(`${step}/8`, { timeout: step === 1 ? 30_000 : 10_000 });
       await page.locator('.np-option').first().click();
       await page.locator('.np-next').click();
     }
