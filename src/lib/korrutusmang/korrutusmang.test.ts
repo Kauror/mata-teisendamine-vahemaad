@@ -23,8 +23,8 @@ describe('Korrutusmäng world 1', () => {
     }
   });
 
-  it('always offers the right answer once, among distinct choices, in every built world', () => {
-    for (const level of KM_WORLDS.filter((item) => item.ready).flatMap((item) => item.levels)) {
+  it('always offers the right answer once, among distinct choices, in worlds 1–5', () => {
+    for (const level of KM_WORLDS.filter((item) => item.ready && item.id <= 5).flatMap((item) => item.levels)) {
       for (let seed = 0; seed < 200; seed += 1) {
         for (const question of generateRound(level.id, seed)) {
           expect(question.answer).not.toBe('');
@@ -43,7 +43,7 @@ describe('Korrutusmäng world 1', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('never asks a negative or zero-sized group', () => {
     for (let seed = 0; seed < 300; seed += 1) {
@@ -101,4 +101,67 @@ describe('Korrutusmäng map', () => {
     const states = levelStates(world, 2, new Map());
     expect(Object.values(states).every((state) => state === 'open')).toBe(true);
   });
+});
+
+// Puts the answer in place of "?" and checks both sides of a bare equation
+// ("23 × 4 = ?", "? : 100 = 45", "(12 + 3) × 4 = ?"). Word problems return null.
+function equationHolds(prompt: string, answer: string): boolean | null {
+  if (!/^[\d\s×:+\-−()=?]+$/u.test(prompt) || !prompt.includes('=')) return null;
+  const [left, right] = prompt.replace('?', answer).split('=');
+  const evaluate = (side: string) => {
+    const code = side.replace(/×/gu, '*').replace(/:/gu, '/').replace(/−/gu, '-');
+    if (!/^[\d\s*/+\-()]+$/u.test(code)) return Number.NaN;
+    return Function(`"use strict"; return (${code});`)() as number;
+  };
+  return evaluate(left) === evaluate(right);
+}
+
+describe('Korrutusmäng worlds 6–8', () => {
+  const worlds = KM_WORLDS.filter((world) => world.id >= 6);
+
+  it('are built, with eight levels each and a boss at the end', () => {
+    expect(worlds.map((world) => world.id)).toEqual([6, 7, 8]);
+    for (const world of worlds) {
+      expect(world.ready).toBe(true);
+      expect(world.levels).toHaveLength(8);
+      expect(world.levels.map((level) => level.kind === 'boss')).toEqual([false, false, false, false, false, false, false, true]);
+      for (const level of world.levels) {
+        expect(level.questionCount).toBe(level.kind === 'boss' ? (world.id === 8 ? 15 : 12) : 10);
+        expect(generateRound(level.id, 4321)).toEqual(generateRound(level.id, 4321));
+      }
+    }
+  });
+
+  it('asks fair questions with the right answer for every level and many seeds', () => {
+    const problems: string[] = [];
+    const whole = /^(0|[1-9]\d*)$/u;
+    let checkedEquations = 0;
+    for (const level of worlds.flatMap((world) => world.levels)) {
+      for (let seed = 0; seed < 300; seed += 1) {
+        const round = generateRound(level.id, seed);
+        if (round.length !== level.questionCount) problems.push(`${level.id} seed ${seed}: ${round.length} questions`);
+        for (const question of round) {
+          const where = `${level.id} seed ${seed}: ${question.prompt} → ${question.answer}`;
+          if (!whole.test(question.answer)) problems.push(`${where}: answer is not a whole number`);
+          if (!(question.explanation.what && question.explanation.how && question.explanation.why)) problems.push(`${where}: explanation missing`);
+          if (/NaN|undefined|-\d/u.test(question.prompt + question.explanation.how)) problems.push(`${where}: broken text`);
+          if (question.input === 'choice') {
+            if (question.options.length < 3) problems.push(`${where}: only ${question.options.length} options`);
+            if (new Set(question.options).size !== question.options.length) problems.push(`${where}: repeated options ${question.options}`);
+            if (question.options.filter((option) => option === question.answer).length !== 1) problems.push(`${where}: answer not offered once`);
+            if (!question.options.every((option) => whole.test(option))) problems.push(`${where}: bad option ${question.options}`);
+          } else if (question.answer.length > 7) {
+            problems.push(`${where}: longer than the keypad allows`);
+          }
+          const holds = equationHolds(question.prompt, question.answer);
+          if (holds !== null) {
+            checkedEquations += 1;
+            if (!holds) problems.push(`${where}: equation does not hold`);
+          }
+        }
+      }
+    }
+    expect(problems.slice(0, 10)).toEqual([]);
+    expect(checkedEquations).toBeGreaterThan(10000);
+  }, 60_000);
 });

@@ -199,6 +199,13 @@
   --kmg-ridge-far-3:#24566a; --kmg-ridge-near-3:#163a34;
   --kmg-ridge-far-4:#3a2a1e; --kmg-ridge-near-4:#21170f;
   --kmg-ridge-far-5:#2b2557; --kmg-ridge-near-5:#16132f;
+  --kmg-sky-6:linear-gradient(180deg,#0d1b33 0%,#28456e 38%,#7f9fc4 70%,#2a3b4f 100%);
+  --kmg-sky-7:linear-gradient(180deg,#1a1233 0%,#3d2752 38%,#a0577a 66%,#2e2a2c 100%);
+  --kmg-sky-8:linear-gradient(180deg,#14070a 0%,#3a0f12 38%,#8a2a14 68%,#1a0b08 100%);
+  --kmg-ridge-far-6:#4b5f7a; --kmg-ridge-near-6:#26344a; --kmg-snow:#eef6ff;
+  --kmg-ridge-far-7:#4a3550; --kmg-ridge-near-7:#241b26;
+  --kmg-ridge-far-8:#3b1612; --kmg-ridge-near-8:#1a0908;
+  --kmg-lantern-glow:drop-shadow(0 0 10px rgba(255,170,80,.9)); --kmg-ember-glow:drop-shadow(0 0 6px rgba(255,120,40,.95));
   --kmg-crystal-glow:drop-shadow(0 0 10px rgba(120,220,255,.8));
   --kmg-gold:#f6c453; --kmg-gold-deep:#b7791f; --kmg-gold-light:#fff1c2; --kmg-gold-glow:0 0 16px rgba(246,196,83,.55);
   --kmg-light:#f6f1e3; --kmg-light-muted:#b9cbbf;
@@ -2968,9 +2975,22 @@ ul.parent-school-news{list-style:none;padding-left:0}
 .kmg-scene[data-world='5'] .kmg-ridge-far{background:var(--kmg-ridge-far-5)}
 .kmg-scene[data-world='5'] .kmg-ridge-near{background:var(--kmg-ridge-near-5)}
 .kmg-scene[data-world='5'] .kmg-moon{width:110px;height:110px}
+.kmg-scene[data-world='6']{background:var(--kmg-sky-6)}
+.kmg-scene[data-world='6'] .kmg-ridge-far{height:58%;background:linear-gradient(180deg,var(--kmg-snow) 0 20%,var(--kmg-ridge-far-6) 34%);clip-path:polygon(0 46%,12% 20%,22% 38%,36% 0,50% 32%,64% 10%,78% 36%,90% 16%,100% 30%,100% 100%,0 100%)}
+.kmg-scene[data-world='6'] .kmg-ridge-near{background:linear-gradient(180deg,var(--kmg-snow) 0 10%,var(--kmg-ridge-near-6) 24%)}
+.kmg-scene[data-world='6'][data-variant='map'] .kmg-ridge-far{height:36%}
+.kmg-scene[data-world='7']{background:var(--kmg-sky-7)}
+.kmg-scene[data-world='7'] .kmg-ridge-far{background:var(--kmg-ridge-far-7)}
+.kmg-scene[data-world='7'] .kmg-ridge-near{background:var(--kmg-ridge-near-7)}
+.kmg-scene[data-world='8']{background:var(--kmg-sky-8)}
+.kmg-scene[data-world='8'] .kmg-ridge-far{background:var(--kmg-ridge-far-8);clip-path:polygon(0 40%,10% 20%,20% 44%,32% 6%,44% 38%,56% 12%,68% 42%,80% 4%,92% 34%,100% 18%,100% 100%,0 100%)}
+.kmg-scene[data-world='8'] .kmg-ridge-near{background:var(--kmg-ridge-near-8)}
+.kmg-scene[data-world='8'] .kmg-moon{filter:hue-rotate(-40deg) saturate(2.4)}
 .kmg-landmark{position:absolute;bottom:18%;right:10%;font-size:90px;line-height:1;filter:var(--kmg-tree-filter)}
 .kmg-scene[data-world='4'] .kmg-landmark{filter:var(--kmg-crystal-glow);font-size:40px;bottom:30%;right:16%}
 .kmg-scene[data-variant='map'] .kmg-landmark{font-size:60px;bottom:12%}
+.kmg-scene[data-world='7'] .kmg-landmark{right:auto;left:8%;bottom:14%}
+.kmg-scene[data-world='8'] .kmg-landmark{font-size:110px;bottom:20%;right:6%}
 @keyframes kmg-bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-5px)}}
 @keyframes kmg-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @keyframes kmg-pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
@@ -3156,6 +3176,20 @@ button.kmg-banner{min-height:48px;font-size:16px;cursor:pointer;animation:kmg-gl
 @keyframes kmg-bat{0%{transform:translate(0,0)}20%{transform:translate(28vw,26px)}40%{transform:translate(56vw,-10px)}60%{transform:translate(84vw,30px)}100%{transform:translate(125vw,0)}}
 @keyframes kmg-gem{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.25);opacity:1}}
 @keyframes kmg-fly-across{0%{transform:translate(0,0)}50%{transform:translate(60vw,30px)}100%{transform:translate(130vw,-10px)}}
+.kmg-critter-eagle{top:14%;left:-12%;font-size:30px;animation:kmg-soar 18s ease-in-out infinite}
+.kmg-critter-snow,.kmg-critter-snow-2,.kmg-critter-snow-3{top:-6%;font-size:14px;opacity:.85;animation:kmg-snow 10s linear infinite}
+.kmg-critter-snow{left:20%}.kmg-critter-snow-2{left:55%;font-size:11px;animation-delay:-4s}.kmg-critter-snow-3{left:82%;font-size:16px;animation-delay:-7s}
+.kmg-critter-lantern,.kmg-critter-lantern-2{top:34%;font-size:22px;filter:var(--kmg-lantern-glow);transform-origin:50% 0;animation:kmg-lantern 3.6s ease-in-out infinite}
+.kmg-critter-lantern{left:30%}.kmg-critter-lantern-2{top:44%;right:22%;font-size:18px;animation-delay:-1.6s}
+.kmg-critter-cat{bottom:7%;left:46%;font-size:22px;animation:kmg-blink 6s steps(1) infinite}
+.kmg-critter-dragon{top:16%;left:-18%;font-size:44px;animation:kmg-dragon 20s ease-in-out infinite}
+.kmg-critter-ember,.kmg-critter-ember-2,.kmg-critter-ember-3{bottom:6%;font-size:12px;filter:var(--kmg-ember-glow);animation:kmg-ember 5s ease-out infinite}
+.kmg-critter-ember{left:24%}.kmg-critter-ember-2{left:58%;animation-delay:-2s}.kmg-critter-ember-3{right:14%;font-size:10px;animation-delay:-3.4s}
+@keyframes kmg-soar{0%{transform:translate(0,0) rotate(4deg)}30%{transform:translate(40vw,24px) rotate(-6deg)}60%{transform:translate(80vw,-6px) rotate(5deg)}100%{transform:translate(130vw,10px) rotate(0)}}
+@keyframes kmg-snow{0%{transform:translate(0,0);opacity:0}10%{opacity:.9}100%{transform:translate(-40px,110vh);opacity:0}}
+@keyframes kmg-lantern{0%,100%{transform:rotate(-7deg);opacity:.85}50%{transform:rotate(7deg);opacity:1}}
+@keyframes kmg-dragon{0%,10%{transform:translate(0,0) scaleX(-1)}50%{transform:translate(70vw,30px) scaleX(-1)}60%{transform:translate(85vw,10px) scaleX(-1)}100%{transform:translate(140vw,-20px) scaleX(-1)}}
+@keyframes kmg-ember{0%{transform:translate(0,0) scale(1);opacity:0}15%{opacity:1}100%{transform:translate(18px,-46vh) scale(.4);opacity:0}}
 @keyframes kmg-page{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-22px) rotate(10deg)}}
 @keyframes kmg-twinkle{0%,100%{transform:scale(.6);opacity:.3}50%{transform:scale(1.2);opacity:1}}
 @keyframes kmg-shoot{0%{opacity:0;transform:translate(0,0) rotate(-24deg)}4%{opacity:1}12%{opacity:0;transform:translate(-220px,100px) rotate(-24deg)}100%{opacity:0;transform:translate(-220px,100px) rotate(-24deg)}}
@@ -3206,5 +3240,5 @@ button.kmg-banner{min-height:48px;font-size:16px;cursor:pointer;animation:kmg-gl
 
 @media (prefers-reduced-motion:reduce){
   .kmg-critter,.kmg-river::after,.kmg-shooting-star,.kmg-node::after,.kmg-node[data-kind='boss'],.kmg-sparkles span,.kmg-zap-flash,.kmg-question[data-feedback='right'],.kmg-vs-me,.kmg-vs-rival,.kmg-vs-mark,.kmg-rankup,.kmg-gain-gem::before,.kmg-gain-gem::after{animation:none}
-  .kmg-critter-butterfly,.kmg-critter-butterfly-2,.kmg-critter-hare,.kmg-critter-duck,.kmg-critter-bat,.kmg-critter-bat-2,.kmg-critter-flyer,.kmg-critter-leaf,.kmg-critter-apple,.kmg-critter-fish,.kmg-shooting-star,.kmg-sparkles,.kmg-zap-flash{display:none}
+  .kmg-critter-butterfly,.kmg-critter-butterfly-2,.kmg-critter-hare,.kmg-critter-duck,.kmg-critter-bat,.kmg-critter-bat-2,.kmg-critter-flyer,.kmg-critter-leaf,.kmg-critter-apple,.kmg-critter-fish,.kmg-critter-eagle,.kmg-critter-snow,.kmg-critter-snow-2,.kmg-critter-snow-3,.kmg-critter-dragon,.kmg-critter-ember,.kmg-critter-ember-2,.kmg-critter-ember-3,.kmg-shooting-star,.kmg-sparkles,.kmg-zap-flash{display:none}
 }

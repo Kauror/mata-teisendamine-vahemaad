@@ -10,13 +10,16 @@ type Feedback = { correct: boolean; given: string; quick: boolean } | null;
 const PRAISE = ['Tubli!', 'Väga hea!', 'Super!', 'Õige!', 'Hästi tehtud!'];
 const COMFORT = ['Pole hullu!', 'Juhtub ka parimatega!', 'Järgmine kord läheb paremini!'];
 
+// The longest typed answer: world 6 reaches 250 × 1000 = 250000.
+const KM_MAX_DIGITS = 7;
+
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'] as const;
 
 // The question is the hero of the screen (Kaur 5.12: "the exercise has to be
 // bigger than the answer"): a bare equation is drawn large, a word problem at
 // reading size. Answers sit lower, in the thumb zone, and are visibly smaller.
 function promptSize(prompt: string): 'equation' | 'short' | 'story' {
-  if (prompt.length <= 24 && /^[\d\s×:+\-−=?.,]+$/u.test(prompt)) return 'equation';
+  if (prompt.length <= 24 && /^[\d\s×:+\-−=?.,()]+$/u.test(prompt)) return 'equation';
   return prompt.length <= 40 ? 'short' : 'story';
 }
 
@@ -130,7 +133,7 @@ export default function KmPlay({ title, questions, mode, companion, speedSeconds
     if (feedback) return;
     if (key === '⌫') setTyped((value) => value.slice(0, -1));
     else if (key === 'OK') submit(typed);
-    else setTyped((value) => (value.length < 5 ? `${value}${key}` : value));
+    else setTyped((value) => (value.length < KM_MAX_DIGITS ? `${value}${key}` : value));
   };
 
   const ghostDone = duel?.ghost ? duel.ghost.filter((item) => item.at * 1000 <= clock).length : 0;
