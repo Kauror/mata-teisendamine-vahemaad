@@ -6,8 +6,8 @@ import { learnerAccent, learnerGenitive } from '@/app/components/parent/format';
 // The table replaces the per-file ternaries; these are the values they gave.
 describe('profiles', () => {
   it('names, colours and pages per child', () => {
-    expect(CHILD_PROFILES.kiur).toEqual({ name: 'Kiur', genitive: 'Kiuri', accent: 'blue', home: '/kiur', store: '/kiur/pood', sibling: 'kirsi' });
-    expect(CHILD_PROFILES.kirsi).toEqual({ name: 'Kirsi', genitive: 'Kirsi', accent: 'pink', home: '/kirsi', store: '/kirsi/pood', sibling: 'kiur' });
+    expect(CHILD_PROFILES.kiur).toEqual({ name: 'Kiur', genitive: 'Kiuri', accent: 'blue', home: '/kiur', store: '/kiur/pood', album: '/kiur/album', sibling: 'kirsi' });
+    expect(CHILD_PROFILES.kirsi).toEqual({ name: 'Kirsi', genitive: 'Kirsi', accent: 'pink', home: '/kirsi', store: '/kirsi/pood', album: '/kirsi/album', sibling: 'kiur' });
     expect([learnerName('kiur'), learnerName('kirsi'), learnerGenitive('kiur'), learnerAccent('kirsi')]).toEqual(['Kiur', 'Kirsi', 'Kiuri', 'pink']);
   });
 

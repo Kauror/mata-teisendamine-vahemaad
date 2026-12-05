@@ -12,10 +12,11 @@ export const CHILD_PROFILES: Readonly<Record<ChildId, {
   accent: 'blue' | 'pink';
   home: `/${ChildId}`;
   store: `/${ChildId}/pood`;
+  album: `/${ChildId}/album`;
   sibling: ChildId;
 }>> = {
-  kiur: { name: 'Kiur', genitive: 'Kiuri', accent: 'blue', home: '/kiur', store: '/kiur/pood', sibling: 'kirsi' },
-  kirsi: { name: 'Kirsi', genitive: 'Kirsi', accent: 'pink', home: '/kirsi', store: '/kirsi/pood', sibling: 'kiur' }
+  kiur: { name: 'Kiur', genitive: 'Kiuri', accent: 'blue', home: '/kiur', store: '/kiur/pood', album: '/kiur/album', sibling: 'kirsi' },
+  kirsi: { name: 'Kirsi', genitive: 'Kirsi', accent: 'pink', home: '/kirsi', store: '/kirsi/pood', album: '/kirsi/album', sibling: 'kiur' }
 };
 
 export const PARENT_PROFILES: Readonly<Record<ParentId, {

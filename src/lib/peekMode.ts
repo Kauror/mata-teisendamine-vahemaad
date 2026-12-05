@@ -88,6 +88,7 @@ export function isChildWritePath(pathname: string) {
     || pathname.startsWith('/api/remediation/')
     || pathname === '/api/store/purchase'
     || pathname === '/api/store/freeze'
+    || pathname === '/api/store/sticker'
     || pathname === '/api/store/gift';
 }
 
