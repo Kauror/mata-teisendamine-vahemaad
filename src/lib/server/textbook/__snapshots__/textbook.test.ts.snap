@@ -46,7 +46,7 @@ exports[`textbook test > stores the passed-test attempt row exactly as pinned 1`
   "requiredScore": null,
   "reviewReasonCode": null,
   "rewardEngineVersion": 2,
-  "rewardPolicyVersion": "rp2-b06d79ac202bc0b508b2854e9e0534131c968d9513359b7b1941b7c0cbb9d35b",
+  "rewardPolicyVersion": "rp2-72cfac0690b9daeda3f4caecc15ac7ef82682adc1ce861a01df810473761e6e8",
   "rewardRevision": 1,
   "rewardSettlementStatus": "eligible",
   "rotationVersion": 1,
