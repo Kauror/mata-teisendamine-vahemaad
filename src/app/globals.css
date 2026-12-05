@@ -195,6 +195,7 @@
   --album-buy-bg:linear-gradient(180deg,#fbbf24,#f59e0b); --album-buy-ink:#422006;
   --album-card-bg:linear-gradient(120deg,#fffbeb,#fef3c7); --album-card-border:#fcd34d;
   --identity-action-album-bg:#fef3c7;
+  --album-diecut:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 3px 4px rgba(91,66,16,.25));
   --album-family-paper:linear-gradient(180deg,#fff7f9,#ffeef3); --album-family-line:#fbcfe8;
 }
 /* Subject accents. The card stays white and the icon tile carries the colour,
@@ -757,8 +758,9 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .album-grid li:nth-child(odd) .album-slot:not(.empty){transform:rotate(-2deg)}
 .album-grid li:nth-child(even) .album-slot:not(.empty){transform:rotate(1.5deg)}
 .album-slot-emoji{font-size:32px;line-height:1}
-.album-slot-emoji.photo,.sticker-reveal-art.photo{width:100%;height:100%;object-fit:cover;border-radius:10px}
-.album-slot-emoji.photo{width:86%;aspect-ratio:1;height:auto}
+/* A drawn sticker gets a die-cut white edge and a soft lift, like a real sticker. */
+.album-slot-emoji.art,.sticker-reveal-art.art{display:block;width:84%;aspect-ratio:1;height:auto;filter:var(--album-diecut)}
+.sticker-reveal-art.art{width:100%}
 .album-sheet[data-family="true"]{background:var(--album-family-paper);border-color:var(--album-family-line)}
 .album-slot-name{max-width:100%;font-size:10.5px;font-weight:850;line-height:1.1;text-align:center;overflow-wrap:anywhere;hyphens:auto}
 .album-slot[data-golden="true"]{background:var(--album-golden-bg);border-color:var(--album-golden-line);box-shadow:var(--album-golden-glow)}
@@ -773,7 +775,7 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .sticker-reveal{gap:8px}
 .sticker-reveal-card{justify-self:center;width:120px;height:132px;border-radius:22px;display:grid;place-items:center;font-size:72px;line-height:1;background:var(--album-sticker-bg);box-shadow:var(--album-sticker-shadow);border:3px solid var(--album-paper-border);animation:sticker-pop 700ms cubic-bezier(.2,1.4,.4,1)}
 .sticker-reveal-card.still{animation:none}
-.sticker-reveal-card:has(.photo){padding:8px}
+.sticker-reveal-card:has(.art){padding:10px}
 .sticker-reveal[data-golden="true"] .sticker-reveal-card{background:var(--album-golden-bg);border-color:var(--album-golden-line);box-shadow:var(--album-golden-glow)}
 @keyframes sticker-pop{0%{transform:scale(.2) rotate(-25deg);opacity:0}100%{transform:none;opacity:1}}
 .sticker-reveal p{font-size:24px}

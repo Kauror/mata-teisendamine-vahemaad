@@ -22,7 +22,7 @@ export type Sticker = {
   name: string;
   fact: string;
   golden?: boolean;
-  // A photo under public/ (e.g. '/stickers/sipsu.webp'), drawn instead of the
+  // A picture under public/ (e.g. '/stickers/sipsu.svg'), drawn instead of the
   // emoji. The emoji stays as the fallback and for text such as the purchase
   // title.
   image?: string;
@@ -40,14 +40,17 @@ export type StickerPage = {
 
 export const STICKER_PAGES: readonly StickerPage[] = [
   {
-    // Our own pets (KO, 05.12), with the family's photos.
+    // Our own pets (KO, 05.12): cartoon stickers drawn from the family's
+    // photos, two of each.
     id: 'pere',
     emoji: '🏡',
     title: 'Meie pere',
     family: true,
     stickers: [
-      { id: 'pere-sipsu', emoji: '🐈', name: 'Sipsu', fact: 'Sipsu on meie pere kass.', image: '/stickers/sipsu.webp' },
-      { id: 'pere-linnu', emoji: '🐕', name: 'Linnu', fact: 'Linnu on meie pere koer.', image: '/stickers/linnu.webp' }
+      { id: 'pere-sipsu', emoji: '🐈', name: 'Sipsu', fact: 'Sipsu on meie pere kass.', image: '/stickers/sipsu.svg' },
+      { id: 'pere-linnu', emoji: '🐕', name: 'Linnu', fact: 'Linnu on meie pere koer.', image: '/stickers/linnu.svg' },
+      { id: 'pere-sipsu-naugub', emoji: '🐈', name: 'Sipsu näugub', fact: 'Sipsu ütleb: mjäuu! Kassid näuguvad, et inimesega rääkida.', image: '/stickers/sipsu-naugub.svg' },
+      { id: 'pere-linnu-roomus', emoji: '🐕', name: 'Rõõmus Linnu', fact: 'Kui koer on rõõmus, liputab ta saba.', image: '/stickers/linnu-roomus.svg' }
     ]
   },
   {

@@ -18,16 +18,16 @@ const key = (n: number) => `018f47f6-9f2c-4b9a-8a2e-0000000a${String(n).padStart
 describe('sticker catalogue', () => {
   it('has unique ids and exactly one golden sticker per ordinary page', () => {
     expect(new Set(ALL_STICKERS.map((sticker) => sticker.id)).size).toBe(ALL_STICKERS.length);
-    expect(STICKER_PAGES.find((page) => page.family)?.stickers.map((sticker) => sticker.name)).toEqual(['Sipsu', 'Linnu']);
+    expect(STICKER_PAGES.find((page) => page.family)?.stickers.map((sticker) => sticker.name)).toEqual(['Sipsu', 'Linnu', 'Sipsu näugub', 'Rõõmus Linnu']);
     for (const page of STICKER_PAGES.filter((entry) => !entry.family)) {
       expect(page.stickers.filter((sticker) => sticker.golden), page.id).toHaveLength(1);
       expect(page.stickers.length, page.id).toBe(8);
     }
   });
 
-  it('has a file in public/ for every sticker photo', () => {
+  it('has a file in public/ for every sticker picture', () => {
     for (const sticker of ALL_STICKERS.filter((entry) => entry.image)) {
-      expect(sticker.image, sticker.id).toMatch(/^\/stickers\/[a-z0-9-]+\.webp$/);
+      expect(sticker.image, sticker.id).toMatch(/^\/stickers\/[a-z0-9-]+\.svg$/);
       expect(existsSync(path.join(process.cwd(), 'public', sticker.image!)), sticker.id).toBe(true);
     }
   });

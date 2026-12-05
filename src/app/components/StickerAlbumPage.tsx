@@ -20,11 +20,11 @@ type AlbumData = {
   owned: Array<{ stickerId: string; acquiredAt: string }>;
 };
 
-// The sticker's picture: the family's photo when there is one, else the emoji.
+// The sticker's picture: a drawn one when there is one, else the emoji.
 function StickerArt({ sticker, className }: { sticker: Sticker; className: string }) {
   if (sticker.image) {
-    // eslint-disable-next-line @next/next/no-img-element -- a small local photo; next/image adds nothing offline
-    return <img className={`${className} photo`} src={sticker.image} alt='' aria-hidden />;
+    // eslint-disable-next-line @next/next/no-img-element -- a small local SVG; next/image adds nothing
+    return <img className={`${className} art`} src={sticker.image} alt='' aria-hidden />;
   }
   return <span aria-hidden className={className}>{sticker.emoji}</span>;
 }
