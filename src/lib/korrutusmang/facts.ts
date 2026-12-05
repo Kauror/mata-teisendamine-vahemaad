@@ -56,7 +56,7 @@ export function strategyFor(table: number, other: number): { how: string; why: s
   }
 }
 
-function numberOptions(rng: RNG, answer: number, near: number[]): string[] {
+export function numberOptions(rng: RNG, answer: number, near: number[]): string[] {
   const options = new Set<number>([answer]);
   for (const value of near) {
     if (options.size >= 3) break;
