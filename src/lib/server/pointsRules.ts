@@ -1,5 +1,6 @@
 import db from '@/lib/db';
 import { formatStars } from '@/lib/formatStars';
+import { questionWord } from '@/lib/history';
 import { getMonthlyPrizeStars } from '@/lib/monthlyCompetition';
 import { activeCompetition } from '@/lib/server/kaardimang/competition';
 import { snapshotCurrentRewardPolicy } from '@/lib/server/rewards/policy';
@@ -66,7 +67,12 @@ function learningSection(): PointsRuleSection {
     lines.push(`Sama harjutus samal päeval uuesti: iga kord ${stars(learning.decayStep)} vähem${learning.minimumValue > 0 ? `, aga vähemalt ${stars(learning.minimumValue)}` : ''}.`);
   }
   if (learning.expectedQuestionCounts) {
-    lines.push('Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem. Kordamine annab alati täie väärtuse.');
+    // The Kordamine line follows the live policy: from 5.12 a short round is
+    // scaled against REMEDIATION_RUNNER_ID's expected count.
+    const kordamine = learning.expectedQuestionCounts.remediation;
+    lines.push(kordamine
+      ? `Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem. Kordamine annab täie väärtuse, kui selles on vähemalt ${kordamine} ${questionWord(kordamine)}.`
+      : 'Kui harjutuses on tavalisest vähem küsimusi, annab see tähti küsimuste arvu järgi vähem. Kordamine annab alati täie väärtuse.');
   }
   lines.push(`Harjutustest saab päevas kokku kuni ${stars(learning.dailyCap)}.`);
   if (learning.uncappedRunnerIds?.length) {
