@@ -1,5 +1,5 @@
 {
-  "manifestVersion": 5,
+  "manifestVersion": 6,
   "shellRoutes": [
     "/",
     "/kiur",
@@ -18,6 +18,8 @@
     "/kiur/lugemine",
     "/kirsi/lugemine/pilt-ja-sona",
     "/kirsi/lugemine/esimene-haalik",
+    "/kiur/nuputamine",
+    "/kirsi/nuputamine",
     "/kiur/loodusopetus",
     "/kiur/loodusopetus/test",
     "/kiur/kordamine",
@@ -39,6 +41,8 @@
     { "id": "kiur.reading.loe-ja-vasta", "runnerId": "kiur-reading", "runnerVersion": "kiur-reading-v1", "generatorVersion": "2026-07-1", "rotationVersion": 1, "learners": ["kiur"], "route": "/kiur/lugemine", "offlineStart": true },
     { "id": "kirsi.reading.pilt-ja-sona", "runnerId": "kirsi-picture-word", "runnerVersion": "picture-word-v1", "generatorVersion": "2026-07-1", "rotationVersion": 1, "learners": ["kirsi"], "route": "/kirsi/lugemine/pilt-ja-sona", "offlineStart": true },
     { "id": "kirsi.reading.esimene-haalik", "runnerId": "kirsi-first-sound", "runnerVersion": "first-sound-v1", "generatorVersion": "2026-07-1", "rotationVersion": 1, "learners": ["kirsi"], "route": "/kirsi/lugemine/esimene-haalik", "offlineStart": true },
+    { "id": "kiur.logic.nuputamine", "runnerId": "kiur-logic", "runnerVersion": "logic-v1", "generatorVersion": "logic-2026-12", "rotationVersion": 1, "learners": ["kiur"], "route": "/kiur/nuputamine", "offlineStart": true },
+    { "id": "kirsi.logic.nuputamine", "runnerId": "kirsi-logic", "runnerVersion": "logic-v1", "generatorVersion": "logic-2026-12", "rotationVersion": 1, "learners": ["kirsi"], "route": "/kirsi/nuputamine", "offlineStart": true },
     { "id": "kiur.science.loodusopetus", "runnerId": "kiur-science", "runnerVersion": "science-v1", "generatorVersion": "2026-07-1", "rotationVersion": 1, "learners": ["kiur"], "route": "/kiur/loodusopetus/test", "offlineStart": true },
     { "id": "kiur.english.vocabulary", "runnerId": "kiur-english-vocabulary", "runnerVersion": "english-vocabulary-v1", "generatorVersion": "english-vocabulary-2026-10", "rotationVersion": 1, "learners": ["kiur"], "route": "/kiur/inglise-keel", "offlineStart": false },
     { "id": "remediation", "runnerId": "remediation", "runnerVersion": "remediation-v1", "generatorVersion": "2026-07-1", "rotationVersion": 1, "learners": ["kiur", "kirsi"], "route": "/kiur/kordamine", "alternateRoutes": ["/kirsi/kordamine"], "offlineStart": false }

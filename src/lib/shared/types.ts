@@ -5,7 +5,7 @@
 export type Learner = 'kiur' | 'kirsi';
 
 export type LearningExerciseStatus = 'hidden' | 'rotation' | 'permanent';
-export type LearningExerciseSubject = 'matemaatika' | 'inglise-keel' | 'lugemine' | 'loodusopetus';
+export type LearningExerciseSubject = 'matemaatika' | 'inglise-keel' | 'lugemine' | 'loodusopetus' | 'loogika';
 
 // The one place a subject gets a human name. A Record over the union, so adding
 // a subject is a compile error until it is labelled — the parent library and the
@@ -16,7 +16,8 @@ export const LEARNING_EXERCISE_SUBJECT_LABELS: Record<LearningExerciseSubject, s
   matemaatika: 'Matemaatika',
   'inglise-keel': 'Inglise keel',
   lugemine: 'Lugemine',
-  loodusopetus: 'Loodusõpetus'
+  loodusopetus: 'Loodusõpetus',
+  loogika: 'Loogika'
 };
 
 // The parent-configured catalogue entry for one exercise, plus each child's

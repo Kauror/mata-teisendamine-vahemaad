@@ -1,6 +1,7 @@
 import { isArchivedExercise } from '@/lib/childExerciseCards';
 import db from '@/lib/db';
 import { KIUR_MATH_TOPICS } from '@/lib/kiurMathTopics';
+import { LOGIC_CATEGORY, LOGIC_SUBJECT, LOGIC_TOPIC, logicExerciseId, logicRoute } from '@/lib/logic/puzzles';
 import { nowIso, todayDateString, type Learner } from '@/lib/tasks';
 import { DAILY_EXERCISE_LIMIT, selectTodaysLearningExercises as selectTodaysLearningExercisesPure } from '@/lib/shared/rotation';
 import type { LearningExerciseStatus, LearningExerciseSubject } from '@/lib/shared/types';
@@ -149,7 +150,20 @@ const STATIC_LEARNING_EXERCISES: LearningExerciseCatalogEntry[] = [
     category: 'Lugemine - esimene häälik',
     routePath: '/kirsi/lugemine',
     sortOrder: 701
-  }
+  },
+  // Nuputamine, the logic puzzles (Kaur 5.12): one exercise per child, each
+  // with puzzles at that child's level. Both start hidden; the parent turns
+  // them on in the exercise library.
+  ...(['kirsi', 'kiur'] as const).map((learner, index) => ({
+    id: logicExerciseId(learner),
+    title: 'Nuputamine',
+    learnerScope: [learner] as Learner[],
+    subject: LOGIC_SUBJECT,
+    topic: LOGIC_TOPIC,
+    category: LOGIC_CATEGORY,
+    routePath: logicRoute(learner),
+    sortOrder: 800 + index
+  }))
 ];
 
 // The status an exercise gets the first time it appears in the catalogue; the
@@ -157,6 +171,8 @@ const STATIC_LEARNING_EXERCISES: LearningExerciseCatalogEntry[] = [
 // empty until the parent imports and publishes textbook units, and an empty
 // card would take one of the child's daily rotation slots.
 const DEFAULT_STATUS: Record<string, LearningExerciseStatus> = {
+  [logicExerciseId('kirsi')]: 'hidden',
+  [logicExerciseId('kiur')]: 'hidden',
   'kiur.science.loodusopetus': 'permanent',
   'kiur.english.vocabulary': 'hidden'
 };
@@ -283,7 +299,7 @@ export function hasActiveLearningExercise(learner: Learner, exerciseId: string) 
 }
 
 export function isLearningExerciseSubject(value: unknown): value is LearningExerciseSubject {
-  return value === 'matemaatika' || value === 'inglise-keel' || value === 'lugemine' || value === 'loodusopetus';
+  return value === 'matemaatika' || value === 'inglise-keel' || value === 'lugemine' || value === 'loodusopetus' || value === 'loogika';
 }
 
 export function findLearningExerciseForAttempt(input: {

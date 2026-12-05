@@ -158,6 +158,7 @@ export function compactTopicLabel(topic?: string | null, category?: string | nul
   if (topic === 'loe-ja-vasta') return 'Loe ja vasta';
   if (topic === 'pilt-ja-sona') return 'Pilt ja sõna';
   if (topic === 'esimene-haalik') return 'Esimene häälik';
+  if (topic === 'nuputamine') return 'Nuputamine';
   if (topic === 'mootuhikud-pikkused' || topic === 'pikkused') return 'Mõõtühikud';
   if (topic === 'jagamine-kahekohaline-uhekohaline') return 'Kahekohalise arvu jagamine';
   if (topic === 'arvud-10000' || topic === 'arvud-10000-piires') return 'Arvud 10k piires';

@@ -1,4 +1,5 @@
 import { isKirsiAttempt } from '@/lib/history';
+import type { LogicVisual } from '@/lib/logic/puzzles';
 
 // Shared "what was the correct answer?" resolution for a saved question, so the
 // review surfaces — the server-rendered detail page (/history/[id]), the
@@ -39,6 +40,8 @@ export type ReviewQuestion = {
   count?: number;
   clockHour?: number;
   clockMinutes?: 0 | 15 | 30 | 45;
+  // Nuputamine: the puzzle's drawing and the option the child should have picked.
+  logicVisual?: LogicVisual;
 };
 
 export type ReviewContext = {
