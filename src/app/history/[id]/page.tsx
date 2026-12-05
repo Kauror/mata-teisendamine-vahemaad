@@ -165,7 +165,7 @@ export default async function HistoryDetail({ params }: { params: Promise<{ id: 
           {reward && (
             <div className='result-meta-grid'>
               <span>Õpiseeria: {reward.streakLength} {dayWord(reward.streakLength)}</span>
-              {isRemediation && typeof remediationMetadata.resolvedCount === 'number' && <span>Parandatud: {remediationMetadata.resolvedCount}</span>}
+              {isRemediation && typeof remediationMetadata.resolvedCount === 'number' && <span>Selgeks õpitud: {remediationMetadata.resolvedCount}</span>}
               {reward.streakBonusAwarded && <span>Seeriaboonus: +{formatStars(reward.streakBonusAmount)} ⭐</span>}
               {reward.streakRewards.map((streakReward) => <span key={streakReward.ruleId}>Auhind ({streakReward.thresholdDays} {dayWord(streakReward.thresholdDays)}): +{formatStars(streakReward.amount)} ⭐</span>)}
               {reward.capReached && reward.awardedAmount === 0 && <span>Tänane õppimise punktipiir on täis.</span>}

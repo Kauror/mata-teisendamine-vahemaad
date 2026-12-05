@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="g" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ccfbf1"/><stop offset=".6" stop-color="#5eead4"/><stop offset="1" stop-color="#0f766e"/></radialGradient>
+    <clipPath id="c"><circle cx="100" cy="100" r="62"/></clipPath>
+  </defs>
+  <circle cx="100" cy="100" r="62" fill="url(#g)"/>
+  <g clip-path="url(#c)">
+    <rect x="0" y="60" width="200" height="10" fill="#99f6e4" opacity=".6"/><rect x="0" y="130" width="200" height="10" fill="#14b8a6" opacity=".4"/></g>
+  <ellipse cx="100" cy="100" rx="26" ry="84" fill="none" stroke="#ecfeff" stroke-width="5" opacity=".85" transform="rotate(8 100 100)"/>
+  <ellipse cx="76.44" cy="72.1" rx="13.64" ry="7.4399999999999995" fill="#fff" opacity=".45" transform="rotate(-30 76.44 72.1)"/>
+</svg>

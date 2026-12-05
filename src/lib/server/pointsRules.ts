@@ -31,7 +31,7 @@ export const EARNING_LEDGER_SOURCES = {
   manual_adjustment: 'vanem'
 } as const;
 // Sources that only spend stars: not "how to earn" rules.
-export const SPENDING_LEDGER_SOURCES = ['store_purchase', 'streak_freeze'] as const;
+export const SPENDING_LEDGER_SOURCES = ['store_purchase', 'streak_freeze', 'sticker_purchase'] as const;
 
 export type PointsRuleSection = { id: string; title: string; lines: string[] };
 

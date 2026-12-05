@@ -3,7 +3,10 @@ import db from '@/lib/db';
 import {
   captureMistakesForAttempt,
   getOpenRenderableMistakeCount,
+  getRemediationStatus,
+  REMEDIATION_CORRECT_DAYS_TO_CLEAR,
   REMEDIATION_MIN_OPEN_MISTAKES,
+  remediationNextReviewDate,
   REMEDIATION_QUESTION_COUNT,
   startRemediationSession,
   submitRemediationSession
@@ -468,34 +471,61 @@ describe('submitRemediationSession', () => {
       { status: string; reviewWrongCount: number; reviewCorrectCount: number };
   }
 
-  // The next review happens on another app day.
-  function nextDay() {
+  // Moves every mistake's last right day far enough back that its next review
+  // is due, whichever step of the schedule it is on.
+  function makeDue() {
     db.prepare("UPDATE mistake_pool SET lastCorrectReviewDate = '2000-01-01' WHERE lastCorrectReviewDate IS NOT NULL").run();
   }
 
-  it('clears a mistake only after right answers on two different days', () => {
+  it('brings a right answer back on later days and clears it only after the whole schedule', () => {
+    expect(REMEDIATION_CORRECT_DAYS_TO_CLEAR).toBe(5);
     seedUsablePool(15);
     const first = startRemediationSession('kiur');
     const result = answerAll(first, (question) => question.correctAnswerLabel);
     expect(result.score).toBe(REMEDIATION_QUESTION_COUNT);
     expect(result.resolvedCount).toBe(0);
+    expect(result.comebackCount).toBe(15);
     for (const question of first.questions) expect(statusOf(question.mistakeId)).toMatchObject({ status: 'open', reviewCorrectCount: 1 });
 
-    // Right again the same day: still one day.
-    const sameDay = startRemediationSession('kiur');
-    expect(answerAll(sameDay, (question) => question.correctAnswerLabel).resolvedCount).toBe(0);
-    for (const question of sameDay.questions) expect(statusOf(question.mistakeId)).toMatchObject({ status: 'open', reviewCorrectCount: 1 });
+    // Answered right today, so nothing is due again until its review day.
+    expect(getOpenRenderableMistakeCount('kiur')).toBe(0);
+    expect(getRemediationStatus('kiur')).toMatchObject({ dueCount: 0, opens: false });
+    expect(() => startRemediationSession('kiur')).toThrow(/5 asja/);
 
-    nextDay();
-    const second = startRemediationSession('kiur');
-    expect(answerAll(second, (question) => question.correctAnswerLabel).resolvedCount).toBe(15);
-    for (const question of second.questions) expect(statusOf(question.mistakeId).status).toBe('resolved');
+    for (let day = 2; day < REMEDIATION_CORRECT_DAYS_TO_CLEAR; day += 1) {
+      makeDue();
+      expect(getRemediationStatus('kiur')).toMatchObject({ dueCount: 15, reviewCount: 15, opens: true });
+      const review = startRemediationSession('kiur');
+      expect(answerAll(review, (question) => question.correctAnswerLabel)).toMatchObject({ resolvedCount: 0, comebackCount: 15 });
+      for (const question of review.questions) expect(statusOf(question.mistakeId)).toMatchObject({ status: 'open', reviewCorrectCount: day });
+    }
+
+    makeDue();
+    const last = startRemediationSession('kiur');
+    expect(answerAll(last, (question) => question.correctAnswerLabel)).toMatchObject({ resolvedCount: 15, comebackCount: 0 });
+    for (const question of last.questions) expect(statusOf(question.mistakeId).status).toBe('resolved');
+  });
+
+  it('opens for a single scheduled review, without waiting for five mistakes', () => {
+    seedUsablePool(5);
+    answerAll(startRemediationSession('kiur'), (question) => question.correctAnswerLabel);
+    db.prepare("UPDATE mistake_pool SET lastCorrectReviewDate = '2000-01-01' WHERE id = (SELECT MIN(id) FROM mistake_pool)").run();
+    expect(getRemediationStatus('kiur')).toMatchObject({ dueCount: 1, reviewCount: 1, opens: true });
+    expect(startRemediationSession('kiur').questions.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('puts a mistake made wrong again in an exercise back to the start of the schedule', () => {
+    seedUsablePool(5);
+    answerAll(startRemediationSession('kiur'), (question) => question.correctAnswerLabel);
+    expect(getOpenRenderableMistakeCount('kiur')).toBe(0);
+    seedUsablePool(5);
+    expect(getRemediationStatus('kiur')).toMatchObject({ dueCount: 5, reviewCount: 0, opens: true });
   });
 
   it('keeps a mistake open, counts the review miss and restarts the day count when it is answered wrong', () => {
     seedUsablePool(15);
     answerAll(startRemediationSession('kiur'), (question) => question.correctAnswerLabel);
-    nextDay();
+    makeDue();
     const session = startRemediationSession('kiur');
     const result = answerAll(session, () => 'ilmselgelt vale');
 
@@ -599,6 +629,17 @@ describe('Kordamine with new numbers', () => {
     expect(new Set(questions.map((question) => question.promptText)).size).toBe(6);
     const result = submitRemediationSession({ learner: 'kiur', sessionId: startRemediationSession('kiur').sessionId, answers: [], elapsedSeconds: 1 });
     expect(result.questionCount).toBe(6);
+  });
+});
+
+describe('remediationNextReviewDate', () => {
+  it('is due now until answered right, then after 1, 3, 7 and 21 days', () => {
+    expect(remediationNextReviewDate(0, null)).toBeNull();
+    expect(remediationNextReviewDate(0, '2026-12-05')).toBeNull();
+    expect(remediationNextReviewDate(1, '2026-12-05')).toBe('2026-12-06');
+    expect(remediationNextReviewDate(2, '2026-12-05')).toBe('2026-12-08');
+    expect(remediationNextReviewDate(3, '2026-12-05')).toBe('2026-12-12');
+    expect(remediationNextReviewDate(4, '2026-12-05')).toBe('2026-12-26');
   });
 });
 

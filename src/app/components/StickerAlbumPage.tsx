@@ -1,0 +1,206 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatStars } from '@/lib/formatStars';
+import { starWord } from '@/lib/history';
+import { useOffline } from '@/app/components/offline/OfflineProvider';
+import { readPeekMode } from '@/app/components/usePeekMode';
+import { PEEK_READ_ONLY_ACTION_MESSAGE } from '@/lib/peekMode';
+import { createRunId } from '@/lib/offline/runnerSession';
+import { METRIC_PLACEHOLDER } from '@/lib/metricDisplay';
+import { Modal } from '@/app/components/Modal';
+import { CHILD_PROFILES } from '@/lib/profiles';
+import { ALL_STICKERS, STICKER_PAGES, pageById, type Sticker } from '@/lib/stickers';
+import type { Learner } from '@/lib/shared/types';
+
+type AlbumData = {
+  balance: number;
+  price: number;
+  owned: Array<{ stickerId: string; acquiredAt: string }>;
+};
+
+// The sticker's picture: a drawn one when there is one, else the emoji.
+function StickerArt({ sticker, className }: { sticker: Sticker; className: string }) {
+  if (sticker.image) {
+    // eslint-disable-next-line @next/next/no-img-element -- a small local SVG; next/image adds nothing
+    return <img className={`${className} art`} src={sticker.image} alt='' aria-hidden />;
+  }
+  return <span aria-hidden className={className}>{sticker.emoji}</span>;
+}
+
+type Reveal = { sticker: Sticker; pageTitle: string; pageComplete: boolean; balanceAfter: number };
+
+// Kleepsualbum: one album page at a time, with a slot for every sticker. A
+// child buys a sticker for the page they are looking at; the new one is shown
+// big first, then sits in its slot. No sound (owner decision).
+export default function StickerAlbumPage({ learner }: { learner: Learner }) {
+  const profile = CHILD_PROFILES[learner];
+  const { online } = useOffline();
+  const [data, setData] = useState<AlbumData | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [error, setError] = useState('');
+  const [pageId, setPageId] = useState(STICKER_PAGES[0].id);
+  const [busy, setBusy] = useState(false);
+  // One retry key per tap on "Osta kleeps", kept until the purchase succeeds,
+  // so a re-tap after a lost response cannot pay twice.
+  const [purchaseKey, setPurchaseKey] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [opened, setOpened] = useState<Sticker | null>(null);
+
+  const load = useCallback(() => {
+    fetch(`/api/store/album?learner=${learner}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((next: AlbumData) => {
+        setData(next);
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true));
+  }, [learner]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const owned = useMemo(() => new Set(data?.owned.map((row) => row.stickerId) ?? []), [data]);
+  const page = pageById(pageId) ?? STICKER_PAGES[0];
+  const pageOwned = page.stickers.filter((sticker) => owned.has(sticker.id)).length;
+  const pageFull = pageOwned === page.stickers.length;
+  const price = data?.price ?? 0;
+  const balance = data?.balance ?? null;
+  const missingStars = balance === null ? 0 : Math.max(0, price - balance);
+  const canBuy = online && data !== null && !pageFull && missingStars === 0 && !busy;
+
+  const buy = async () => {
+    if (!canBuy) return;
+    if (readPeekMode()) {
+      setError(PEEK_READ_ONLY_ACTION_MESSAGE);
+      return;
+    }
+    const key = purchaseKey ?? createRunId();
+    setPurchaseKey(key);
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/store/sticker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ learner, pageId: page.id, clientPurchaseId: key })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.message || 'Ostu ei saanud teha.');
+      setPurchaseKey(null);
+      setReveal({ sticker: body.sticker, pageTitle: page.title, pageComplete: body.pageComplete, balanceAfter: body.balanceAfter });
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ostu ei saanud teha.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const buyLabel = data === null
+    ? 'Laadin…'
+    : pageFull
+    ? 'Leht on täis! 🎉'
+    : missingStars > 0
+      ? `Puudu: ${formatStars(missingStars)} ⭐`
+      : busy
+        ? 'Avan…'
+        : `Osta kleeps · ${price} ⭐`;
+
+  return (
+    <main className='store-page album-page'>
+      <section className='store-shell' data-accent={profile.accent}>
+        <div className='store-top'>
+          <Link className='practice-back-button store-back' href={profile.home}>← {profile.name}</Link>
+          <h1>Album</h1>
+          {balance === null ? (
+            <span className='store-balance' aria-label={loadFailed ? 'Tähtede seisu ei saanud laadida' : 'Laadin tähtede seisu'}>⭐ {METRIC_PLACEHOLDER}</span>
+          ) : (
+            <span className='store-balance' aria-label={`Sul on ${formatStars(balance)} ${starWord(formatStars(balance))}`}>⭐ {formatStars(balance)}</span>
+          )}
+        </div>
+
+        {loadFailed && <p className='offline-warning' role='status'>Albumit ei saanud laadida. Albumi vaatamiseks ja kleepsude ostmiseks on vaja internetiühendust.</p>}
+        {error && <p className='error'>{error}</p>}
+
+        <p className='album-total'>Kogutud <strong>{owned.size}/{ALL_STICKERS.length}</strong> kleepsu</p>
+
+        <nav className='album-tabs' aria-label='Albumi lehed'>
+          {STICKER_PAGES.map((entry) => {
+            const have = entry.stickers.filter((sticker) => owned.has(sticker.id)).length;
+            const full = have === entry.stickers.length;
+            return (
+              <button
+                key={entry.id}
+                type='button'
+                className='album-tab'
+                aria-pressed={entry.id === page.id}
+                data-full={full}
+                aria-label={`${entry.title}, ${have}/${entry.stickers.length}`}
+                onClick={() => setPageId(entry.id)}
+              >
+                <span aria-hidden className='album-tab-emoji'>{entry.emoji}</span>
+                <span aria-hidden className='album-tab-count'>{full ? '✓' : `${have}/${entry.stickers.length}`}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <section className='album-sheet' aria-labelledby='album-page-title' data-full={pageFull} data-family={Boolean(page.family)}>
+          <h2 id='album-page-title'>{page.emoji} {page.title} <small>{pageOwned}/{page.stickers.length}</small></h2>
+          <ul className='album-grid'>
+            {page.stickers.map((sticker, index) => {
+              const have = owned.has(sticker.id);
+              return (
+                <li key={sticker.id}>
+                  {have ? (
+                    <button
+                      type='button'
+                      className='album-slot'
+                      data-golden={Boolean(sticker.golden)}
+                      data-new={reveal?.sticker.id === sticker.id}
+                      onClick={() => setOpened(sticker)}
+                      aria-label={`${sticker.name}${sticker.golden ? ', kuldne kleeps' : ''}`}
+                    >
+                      <StickerArt sticker={sticker} className='album-slot-emoji' />
+                      <span className='album-slot-name'>{sticker.name}</span>
+                    </button>
+                  ) : (
+                    <span className='album-slot empty' data-golden={Boolean(sticker.golden)} aria-label={sticker.golden ? 'Tühi koht kuldsele kleepsule' : 'Tühi koht'}>
+                      <span aria-hidden className='album-slot-emoji'>{sticker.golden ? '✨' : '?'}</span>
+                      <span aria-hidden className='album-slot-name'>{index + 1}</span>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <button type='button' className='album-buy' disabled={!canBuy} onClick={buy}>{buyLabel}</button>
+          {!pageFull && <small className='album-hint'>{page.family ? 'Kleeps tuleb sellele lehele ja on alati uus.' : 'Kleeps tuleb sellele lehele ja on alati uus. Kuldne ✨ on haruldane.'}</small>}
+        </section>
+      </section>
+
+      {reveal && (
+        <Modal titleId='sticker-reveal-title' onClose={() => setReveal(null)} className='sticker-reveal' dataAttributes={{ 'data-golden': String(Boolean(reveal.sticker.golden)) }}>
+          <h2 id='sticker-reveal-title'>{reveal.sticker.golden ? 'Kuldne kleeps! ✨' : 'Uus kleeps!'}</h2>
+          <span className='sticker-reveal-card' aria-hidden><StickerArt sticker={reveal.sticker} className='sticker-reveal-art' /></span>
+          <p>{reveal.sticker.name}</p>
+          <span className='sticker-reveal-fact'>{reveal.sticker.fact}</span>
+          {reveal.pageComplete && <strong className='sticker-reveal-complete'>Leht „{reveal.pageTitle}“ on täis! 🎉</strong>}
+          <button type='button' autoFocus onClick={() => setReveal(null)}>Kleebi albumisse</button>
+        </Modal>
+      )}
+
+      {opened && (
+        <Modal titleId='sticker-open-title' onClose={() => setOpened(null)} className='sticker-reveal' dataAttributes={{ 'data-golden': String(Boolean(opened.golden)) }}>
+          <span className='sticker-reveal-card still' aria-hidden><StickerArt sticker={opened} className='sticker-reveal-art' /></span>
+          <h2 id='sticker-open-title'>{opened.name}</h2>
+          <span className='sticker-reveal-fact'>{opened.fact}</span>
+          <button type='button' autoFocus onClick={() => setOpened(null)}>Selge</button>
+        </Modal>
+      )}
+    </main>
+  );
+}

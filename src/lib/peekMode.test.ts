@@ -75,7 +75,7 @@ describe('read-only peek on the server', () => {
   });
 
   it('covers every child write endpoint and leaves reads and sync alone', () => {
-    for (const path of ['/api/english/sessions', '/api/english/sessions/vs_x', '/api/tasks/complete', '/api/remediation', '/api/remediation/abc', '/api/store/purchase', '/api/store/freeze', '/api/store/gift']) {
+    for (const path of ['/api/english/sessions', '/api/english/sessions/vs_x', '/api/tasks/complete', '/api/remediation', '/api/remediation/abc', '/api/store/purchase', '/api/store/freeze', '/api/store/sticker', '/api/store/gift']) {
       expect(isChildWritePath(path)).toBe(true);
     }
     for (const path of ['/api/english/units', '/api/offline/sync', '/api/parent/tasks', '/api/history', '/api/store']) {

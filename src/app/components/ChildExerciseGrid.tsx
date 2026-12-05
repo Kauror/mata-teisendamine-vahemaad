@@ -28,6 +28,7 @@ export default function ChildExerciseGrid({
   initialExercises,
   remediationHref,
   remediationCount,
+  remediationReviewCount,
   loodusopetusHref,
   completedExerciseIds,
   completedExerciseCounts
@@ -38,6 +39,7 @@ export default function ChildExerciseGrid({
   initialExercises: ChildExerciseCard[];
   remediationHref?: string;
   remediationCount?: number;
+  remediationReviewCount?: number;
   // The Loodusõpetus page (the textbook course), once a unit is published for
   // this child. Always shown, outside the daily exercise rotation.
   loodusopetusHref?: string;
@@ -103,12 +105,14 @@ export default function ChildExerciseGrid({
         {remediationHref ? (
           <Link className='child-exercise-card' data-accent='green' href={remediationHref}>
             {/* The pool can hold more than one session's worth: a round is always
-                REMEDIATION_QUESTION_COUNT questions, this counts everything waiting. */}
+                REMEDIATION_QUESTION_COUNT questions, this counts everything due today. */}
             {remediationCount ? <span className='exercise-count-marker' aria-label={`${remediationCount} ${questionWord(remediationCount)} ootab kordamist`}>{remediationCount}</span> : null}
             <span className='child-exercise-icon' aria-hidden>↻</span>
             <span className='child-exercise-copy'>
               <strong>Kordamine</strong>
-              <small>Harjuta uuesti neid ülesandeid, mis vajavad veel tähelepanu.</small>
+              <small>{remediationReviewCount
+                ? 'Kordamise päev: tuleta meelde, mida varem õigesti vastasid.'
+                : 'Harjuta uuesti neid ülesandeid, mis vajavad veel tähelepanu.'}</small>
               {offlineNote(remediationHref)}
             </span>
           </Link>
