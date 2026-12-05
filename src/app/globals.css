@@ -2843,10 +2843,11 @@ ul.parent-school-news{list-style:none;padding-left:0}
 .kmg-secondary{border:2px solid var(--kmg-parchment-edge);background:transparent;color:inherit}
 .kmg-primary:disabled,.kmg-secondary:disabled{opacity:.55}
 .kmg-play{position:relative;z-index:1;max-width:560px;min-height:calc(100dvh - 46px);margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.kmg-stage{flex:1;display:flex;flex-direction:column;justify-content:flex-start;padding-top:min(9dvh,72px);min-height:0}
+/* Answers sit right under the question (Kaur 5.12), not at the bottom of the screen. */
+.kmg-stage{display:flex;flex-direction:column;padding-top:min(7dvh,56px)}
 .kmg-play[data-feedback='true'] .kmg-stage{padding-top:0}
 .kmg-play[data-feedback='true'] .kmg-prompt[data-size='equation']{font-size:var(--kmg-equation-size-small)}
-.kmg-answers{padding-bottom:env(safe-area-inset-bottom)}
+.kmg-answers{margin-top:10px;padding-bottom:env(safe-area-inset-bottom)}
 .kmg-count{font-size:14px;font-weight:900;color:var(--kmg-light-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .kmg-play-top{display:flex;align-items:center;gap:10px}
 .kmg-quit{width:44px;border:0;border-radius:12px;background:transparent;font-size:22px;color:var(--kmg-light);cursor:pointer}
