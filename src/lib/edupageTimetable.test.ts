@@ -85,6 +85,18 @@ describe('the EduPage timetable', () => {
     expect(() => classWeek(tables, '9z')).toThrow(/Classes: 1b, 4c/);
   });
 
+  it('leaves out subjects the child does not take, keeping a subject that shares the slot', () => {
+    expect(classWeek(tables, '1b', [], ['matemaatika']).days[0]).toEqual([null, null, 'Eesti keel', 'Eesti keel']);
+    expect(classWeek(tables, '1b', [], ['Eesti keel']).days[0]).toEqual([null, 'Matemaatika']);
+    const week = classWeek(tables, '4c', [], ['Kunst/Tööõpetus']);
+    expect(week.days[1]).toEqual(['Kehaline kasvatus', 'Inimeseõpetus']);
+    expect(week.splits).toEqual([]);
+    const json = mergeIntoTimetableFile({}, tables, { kirsi: { className: '1b', skip: ['Matemaatika'] } }) as {
+      children: Record<string, { days: Array<{ lessons: unknown }> }>
+    };
+    expect(json.children.kirsi.days[0].lessons).toEqual([null, null, 'Eesti keel', 'Eesti keel']);
+  });
+
   it('merges into the timetable file and keeps clubs and what to bring', () => {
     const existing = {
       version: 1,
