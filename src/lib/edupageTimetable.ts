@@ -190,7 +190,8 @@ export function classWeek(tables: EdupageTables, className: string, groups: Read
       if (names.size === 0) return null;
       const ranked = [...names.entries()].sort((a, b) => b[1] - a[1]);
       if (ranked.length > 1) {
-        splits.push(`${['E', 'T', 'K', 'N', 'R'][dayIndex]} ${bell + 1}. tund: ${ranked.map(([name]) => name).join(' / ')}`);
+        // The first name is the one kept.
+        splits.push(`${['E', 'T', 'K', 'N', 'R'][dayIndex]} ${bell + 1}. tund: ${ranked[0][0]} (rühmades ka ${ranked.slice(1).map(([name]) => name).join(' / ')})`);
       }
       return ranked[0][0];
     });
@@ -208,10 +209,15 @@ export type ChildSource = { className: string; groups?: ReadonlyArray<string>; s
 // Writes EduPage's bells and each child's lessons and class name into an
 // existing school-timetable.json (or a new one), keeping the clubs and the
 // "what to bring" lists that EduPage does not know about.
+//
+// `onSplit` hears every slot where the class splits into groups with different
+// subjects and which one was kept, so the choice is never made silently
+// (code review 5.12): the sync logs it and keeps the last list in its state.
 export function mergeIntoTimetableFile(
   existing: unknown,
   tables: EdupageTables,
-  sources: Partial<Record<Learner, ChildSource>>
+  sources: Partial<Record<Learner, ChildSource>>,
+  onSplit: (learner: Learner, split: string) => void = () => {}
 ) {
   const base = (existing && typeof existing === 'object' ? existing : {}) as { children?: Record<string, FileChild> };
   const children: Record<string, FileChild> = { ...(base.children ?? {}) };
@@ -226,6 +232,7 @@ export function mergeIntoTimetableFile(
     }
     const week = classWeek(tables, source.className, source.groups, source.skip);
     week.unknownSubjects.forEach((name) => unknownSubjects.add(name));
+    week.splits.forEach((split) => onSplit(learner, split));
     children[learner] = {
       className: source.className.toUpperCase(),
       days: week.days.map((lessons, index) => ({

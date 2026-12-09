@@ -85,6 +85,8 @@ type ChildDashboard = {
   monthlyCelebration: MonthlyCelebration | null;
   achievements: Achievement[];
   streakFreeze?: StreakFreezeState;
+  // The parent's Kleepsualbum switch; unknown offline, where the button stays.
+  albumEnabled?: boolean;
 };
 
 function learnerName(learner: Learner) {
@@ -381,7 +383,7 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
           {/* The captions are gone, so the label has to live on the control.
               The timetable is on the page itself now, so it needs no button. */}
           <Link className='identity-action' href={storeHref} aria-label='Pood' title='Pood'><span aria-hidden>🛒</span></Link>
-          <Link className='identity-action' href={CHILD_PROFILES[learner].album} aria-label='Kleepsualbum' title='Kleepsualbum'><span aria-hidden>📒</span></Link>
+          {data?.albumEnabled !== false && <Link className='identity-action' href={CHILD_PROFILES[learner].album} aria-label='Kleepsualbum' title='Kleepsualbum'><span aria-hidden>📒</span></Link>}
           <Link className='identity-action' href={`/history?child=${learner}`} aria-label='Minu ajalugu' title='Minu ajalugu'><span aria-hidden>📜</span></Link>
         </div>
 

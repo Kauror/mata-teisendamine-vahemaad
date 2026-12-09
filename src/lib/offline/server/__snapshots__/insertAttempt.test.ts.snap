@@ -33,7 +33,7 @@ exports[`insertAttempt > stores the synced attempt row exactly as pinned 1`] = `
   "requiredScore": null,
   "reviewReasonCode": null,
   "rewardEngineVersion": 2,
-  "rewardPolicyVersion": "rp2-b882a7765cf5cb188ba28f150c078200803e7639dc3bc9cc432416b9e8c4cc5f",
+  "rewardPolicyVersion": "rp2-b76d1f6c3b9a3d5a13a0404d4d38f25c2a8fcc94daaf4bb18a2bce169315f6d5",
   "rewardRevision": 1,
   "rewardSettlementStatus": "eligible",
   "rotationVersion": 1,

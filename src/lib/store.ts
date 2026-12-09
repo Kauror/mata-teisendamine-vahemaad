@@ -1,6 +1,7 @@
 import db from '@/lib/db';
 import { appDayTextBracket, notDatePrefixed } from '@/lib/appDayWindow';
 import { formatStars } from '@/lib/formatStars';
+import { isStickerAlbumEnabled, stickerAlbumSwitches } from '@/lib/stickerAlbum';
 import { getStreakFreezeState } from '@/lib/streakFreeze';
 import { getBalance, getBalances, isoToAppDate, Learner, nowIso, todayDateString } from '@/lib/tasks';
 
@@ -223,7 +224,7 @@ export function getChildStore(learner: Learner, date = todayDateString()) {
   const purchases = db.prepare('SELECT * FROM store_purchases WHERE learner = ? ORDER BY purchasedAt DESC LIMIT 10').all(learner) as StorePurchase[];
   // The freeze is a built-in item rather than a parent-authored row: it carries
   // behaviour, so it must not be renameable or deletable from the parent area.
-  return { learner, balance, items, purchases, streakFreeze: getStreakFreezeState(learner, date) };
+  return { learner, balance, items, purchases, streakFreeze: getStreakFreezeState(learner, date), albumEnabled: isStickerAlbumEnabled(learner) };
 }
 
 export function createStoreItem(input: {
@@ -406,7 +407,7 @@ export function getParentStoreDashboard(date = todayDateString()) {
     boughtOnce: item.stockType === 'one_time_global' ? list.boughtOnce.has(item.id) : false
   }));
   const purchases = db.prepare('SELECT * FROM store_purchases ORDER BY purchasedAt DESC LIMIT 100').all() as StorePurchase[];
-  return { date, balances: getBalances(), items: enriched, purchases };
+  return { date, balances: getBalances(), items: enriched, purchases, stickerAlbum: stickerAlbumSwitches() };
 }
 
 // Newest first. `limit` -1 means every row (SQLite's "no limit"); `before` is a

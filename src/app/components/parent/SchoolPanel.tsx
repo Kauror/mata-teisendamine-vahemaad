@@ -17,6 +17,26 @@ type Overview =
       events: Array<{ date: string; time: string; title: string }>;
     };
 
+type TimetableSync = { configured: boolean; lastCheckAt: string | null; lastOkAt: string | null; lastError: string | null };
+
+function when(iso: string) {
+  return new Date(iso).toLocaleString('et-EE', { timeZone: 'Europe/Tallinn', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+// Code review 5.12: a failed automatic EduPage check used to show only in the
+// server log. Shown on the parent's Today view until a check succeeds; the
+// children keep the timetable they had.
+export function TimetableSyncNotice() {
+  const { data } = useParentResource<TimetableSync>('timetableSync');
+  if (!data?.configured || !data.lastError) return null;
+  return (
+    <div className='pv-card device-binding-notice' role='status'>
+      <p><strong>Tunniplaan:</strong> automaatne kontroll EduPage’ist ebaõnnestus{data.lastCheckAt ? ` (${when(data.lastCheckAt)})` : ''}. Lastel on alles senine tunniplaan.</p>
+      <p className='pv-hint'>{data.lastError}{data.lastOkAt ? ` Viimati õnnestus ${when(data.lastOkAt)}.` : ''}</p>
+    </div>
+  );
+}
+
 const KIND_LABEL: Record<News['kind'], string> = { grade: 'Hinne', absence: 'Puudumine', note: 'Märkus', message: 'Kiri' };
 
 function shortDate(date: string) {

@@ -54,7 +54,8 @@ function previousResponse(learner: Learner) {
     streakFreeze: getStreakFreezeState(learner),
     trophies: getMonthlyTrophies(learner),
     monthlyCelebration: getMonthlyCelebration(learner),
-    achievements: getAchievements(learner)
+    achievements: getAchievements(learner),
+    albumEnabled: true
   };
 }
 
