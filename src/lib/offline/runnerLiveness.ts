@@ -9,7 +9,9 @@ const RUNNER_PATHS = new Set([
   '/kiur/loodusopetus/test',
   '/kiur/inglise-keel/sprint',
   '/kirsi/lugemine/esimene-haalik',
-  '/kirsi/lugemine/pilt-ja-sona'
+  '/kirsi/lugemine/pilt-ja-sona',
+  '/kiur/nuputamine',
+  '/kirsi/nuputamine'
 ]);
 
 // Server-backed runs (words test, kontrolltöö, textbook test and practice,

@@ -9,10 +9,12 @@ import { getTodaysExercisesOffline } from '@/lib/offline/api';
 import { useOffline } from '@/app/components/offline/OfflineProvider';
 import { todayDateString } from '@/lib/appDate';
 import { prefersStoredCatalogue } from '@/lib/exerciseGridSource';
+import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
+import KorrutusmangLaunch from '@/app/components/korrutusmang/KorrutusmangLaunch';
 
 // Exercises that only work with a connection (their sessions live on the
 // server). Offline, their cards say so instead of opening a dead end.
-const ONLINE_ONLY_ROUTES = ['/kiur/inglise-keel', '/kiur/loodusopetus/opik', '/kiur/kordamine', '/kirsi/kordamine'];
+const ONLINE_ONLY_ROUTES = ['/kiur/inglise-keel', '/kiur/loodusopetus/opik', '/kiur/kordamine', '/kirsi/kordamine', '/kiur/korrutusmang', '/kirsi/korrutusmang'];
 const needsNetwork = (href: string) => ONLINE_ONLY_ROUTES.some((route) => href === route || href.startsWith(`${route}/`));
 
 // Renders the child's exercise cards. Server-rendered props are the initial view
@@ -78,7 +80,9 @@ export default function ChildExerciseGrid({
             </span>
           </Link>
         ) : null}
-        {exercises.map((exercise) => (
+        {exercises.map((exercise) => exercise.id === KORRUTUSMANG_EXERCISE_ID ? (
+          <KorrutusmangLaunch key={exercise.id} href={exercise.route} doneToday={doneCounts[exercise.id] ?? 0} offlineNote={offlineNote(exercise.route)} />
+        ) : (
           <Link key={exercise.id} className='child-exercise-card' data-accent={exercise.accent} href={exercise.route}>
             {doneCounts[exercise.id] ? (
               <span
