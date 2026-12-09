@@ -13,6 +13,29 @@ afterEach(() => {
 });
 
 describe('versioned SQLite migrations', () => {
+  it('backfills the Korrutusmäng crowns each round newly earned, in play order', () => {
+    const connection = new Database(':memory:');
+    try {
+      runMigrations(connection, 25);
+      const insert = connection.prepare(`
+        INSERT INTO korrutusmang_rounds (clientRoundId, learner, levelId, seed, generatorVersion, completedAt, playDate, total, firstTryCorrect, wrong, finished, crowns, answersJson)
+        VALUES (?, ?, ?, 1, 'v', '2026-12-01T09:00:00.000Z', '2026-12-01', 8, 8, 0, 1, ?, '{}')
+      `);
+      const rounds: Array<[string, string, string, number]> = [
+        ['a', 'kiur', 'w1-l1', 2], ['b', 'kiur', 'w1-l1', 3], ['c', 'kiur', 'w1-l1', 3], ['d', 'kiur', 'w1-l1', 1],
+        ['e', 'kirsi', 'w1-l1', 3], ['f', 'kiur', 'w1-l2', 1], ['g', 'kiur', 'w1-l2', 3]
+      ];
+      for (const round of rounds) insert.run(...round);
+      runMigrations(connection);
+      expect(connection.prepare('SELECT clientRoundId AS id, newCrowns FROM korrutusmang_rounds ORDER BY id').all()).toEqual([
+        { id: 'a', newCrowns: 2 }, { id: 'b', newCrowns: 1 }, { id: 'c', newCrowns: 0 }, { id: 'd', newCrowns: 0 },
+        { id: 'e', newCrowns: 3 }, { id: 'f', newCrowns: 1 }, { id: 'g', newCrowns: 2 }
+      ]);
+    } finally {
+      connection.close();
+    }
+  });
+
   it('applies ordered checksummed migrations once to an empty database', () => {
     const connection = openDatabase(':memory:');
     try {
@@ -39,10 +62,13 @@ describe('versioned SQLite migrations', () => {
         { id: 20, name: 'remediation_spaced_review', length: 64 },
         { id: 21, name: 'english_unit_test_unlocks', length: 64 },
         { id: 22, name: 'learning_activity_indexes', length: 64 },
-        { id: 23, name: 'sticker_album', length: 64 }
+        { id: 23, name: 'sticker_album', length: 64 },
+        { id: 24, name: 'korrutusmang', length: 64 },
+        { id: 25, name: 'korrutusmang_game', length: 64 },
+        { id: 26, name: 'korrutusmang_new_crowns', length: 64 }
       ]);
       runMigrations(connection);
-      expect((connection.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get() as { count: number }).count).toBe(23);
+      expect((connection.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get() as { count: number }).count).toBe(26);
       expect(connection.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_attempts_created_at'").get()).toBeTruthy();
       expect(connection.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_store_purchases_item'").get()).toBeTruthy();
       expect(verifyDatabase(connection).integrity).toBe('ok');
@@ -112,7 +138,7 @@ describe('versioned SQLite migrations', () => {
     const result = await prepareDatabaseForStartup(file, path.join(directory, 'backups'));
     expect(result.backupFile).toBeTruthy();
     expect(fs.existsSync(result.backupFile!)).toBe(true);
-    expect(result.verification.migrationCount).toBe(23);
+    expect(result.verification.migrationCount).toBe(26);
 
     // RTM2-H01: the backup must be the PRE-migration database, so it can restore
     // the original if a migration corrupts data. Prove it lacks anything the

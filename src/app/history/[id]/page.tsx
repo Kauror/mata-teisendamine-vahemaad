@@ -136,6 +136,8 @@ export default async function HistoryDetail({ params }: { params: Promise<{ id: 
     ? '/kiur/inglise-keel/sprint'
     : isScience
     ? '/kiur/loodusopetus'
+    : row.subject === 'loogika'
+    ? (row.learner === 'kirsi' ? '/kirsi/nuputamine' : '/kiur/nuputamine')
     : isKiurReading
       ? '/kiur/lugemine'
     : isKirsiReading && row.topic === 'esimene-haalik'

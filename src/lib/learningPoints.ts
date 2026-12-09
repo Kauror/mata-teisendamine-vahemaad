@@ -177,6 +177,7 @@ export function exerciseKeyForAttempt(learner: Learner, category: string, topic?
   if (learner === 'kirsi' && topic === 'pilt-ja-sona') return 'kirsi.reading.pilt-ja-sona';
   if (learner === 'kirsi' && topic === 'esimene-haalik') return 'kirsi.reading.esimene-haalik';
   if (learner === 'kirsi' && topic === 'loendamine') return 'kirsi.math.counting-20';
+  if (topic === 'nuputamine') return `${learner}.logic.nuputamine`;
   if (learner === 'kiur' && topic && KEY_BY_TOPIC[topic]) return `${KEY_BY_TOPIC[topic]}.${category.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'harjutus'}`;
   const key = KEY_BY_CATEGORY[category];
   if (key) return key;
