@@ -182,7 +182,10 @@ export function finishKorrutusmangRound(learner: KmLearner, body: Record<string,
 
   const seconds = roundSeconds(startedAt, now, answers.length);
   const xpBefore = totalXp(learner);
-  const firstBossWin = level.kind === 'boss' && result.crowns > 0 && bestCrowns(learner, levelId) === 0;
+  const bestBefore = bestCrowns(learner, levelId);
+  const firstBossWin = level.kind === 'boss' && result.crowns > 0 && bestBefore === 0;
+  // Only crowns above the level's best count for the weekly challenge.
+  const newCrowns = Math.max(0, result.crowns - bestBefore);
   const xp = xpForRound(result);
   const crystals = crystalsForRound(result, firstBossWin);
   let gain: KmGain = NO_GAIN;
@@ -193,10 +196,10 @@ export function finishKorrutusmangRound(learner: KmLearner, body: Record<string,
       : null;
     db.prepare(`
       INSERT INTO korrutusmang_rounds (clientRoundId, learner, levelId, seed, generatorVersion, startedAt, completedAt, playDate,
-        total, firstTryCorrect, wrong, finished, crowns, answersJson, elapsedSeconds, xp, crystals, attemptId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        total, firstTryCorrect, wrong, finished, crowns, newCrowns, answersJson, elapsedSeconds, xp, crystals, attemptId)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(clientRoundId, learner, levelId, seed, KM_GENERATOR_VERSION, startedAt, now, playDate,
-      result.total, result.firstTryCorrect, result.wrong, result.finished ? 1 : 0, result.crowns, JSON.stringify({ answers, review }),
+      result.total, result.firstTryCorrect, result.wrong, result.finished ? 1 : 0, result.crowns, newCrowns, JSON.stringify({ answers, review }),
       seconds, xp, crystals, attemptId);
     db.prepare(`
       INSERT INTO korrutusmang_progress (learner, levelId, bestCrowns, plays, updatedAt) VALUES (?, ?, ?, 1, ?)
