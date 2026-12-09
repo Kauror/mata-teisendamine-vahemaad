@@ -4,7 +4,7 @@ import { syncLearningExerciseCatalog, updateChildLearningExerciseStatus } from '
 import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
 import { generateDuel, generateRound, KM_WORLDS } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmLearner } from '@/lib/korrutusmang/types';
-import { chooseCompanion, KmShopError, saveSettings, settlePastWeeks } from '@/lib/server/korrutusmang/game';
+import { chooseCompanion, KmShopError, saveSettings, settlePastWeeks, weekView } from '@/lib/server/korrutusmang/game';
 import { korrutusmangStats, parentKorrutusmangOverview } from '@/lib/server/korrutusmang/parent';
 import { finishKorrutusmangRound, getKorrutusmangOverview, KorrutusmangError, playKorrutusmangDuel } from '@/lib/server/korrutusmang/store';
 
@@ -207,8 +207,43 @@ describe('duels', () => {
 });
 
 describe('the weekly challenge', () => {
+  it('counts only newly earned crowns, so replaying a level adds nothing', () => {
+    // Two crowns first (one wrong answer out of eight is 7/8 ≥ 80 %), then three: +1.
+    const seed = 3;
+    const questions = generateRound('w1-l1', seed);
+    const answers: KmAnswer[] = [{ questionIndex: 0, answer: `${questions[0].answer}9` }, ...rightAnswers('w1-l1', seed)];
+    expect(finish('kiur', 'w1-l1', { seed, answers }).result.crowns).toBe(2);
+    expect(weekView().players.find((player) => player.learner === 'kiur')?.crowns).toBe(2);
+    finish('kiur', 'w1-l1', { seed: 4 });
+    finish('kiur', 'w1-l1', { seed: 5 });
+    finish('kiur', 'w1-l1', { seed: 6 });
+    const week = weekView();
+    expect(week.players.find((player) => player.learner === 'kiur')?.crowns).toBe(3);
+    expect(week.familyCrowns).toBe(3);
+    // A new level still counts in full.
+    finish('kiur', 'w1-l2');
+    expect(weekView().players.find((player) => player.learner === 'kiur')?.crowns).toBe(6);
+  });
+
+  it('does not reach the family goal by replaying easy levels', () => {
+    saveSettings({ familyGoalCrowns: 10 });
+    for (const day of ['2026-11-30', '2026-12-01', '2026-12-02']) {
+      at(`${day}T09:00:00.000Z`);
+      for (let round = 0; round < 3; round++) {
+        finish('kiur', 'w1-l1', { minutes: 1, seed: round });
+        finish('kirsi', 'w1-l1', { minutes: 1, seed: round });
+      }
+    }
+    at('2026-12-07T09:00:00.000Z');
+    settlePastWeeks();
+    // Eighteen three-crown rounds, but only 3 + 3 new crowns: short of 10.
+    expect(parentKorrutusmangOverview().week.lastWeek?.familyReached).toBe(false);
+    expect(db.prepare("SELECT COUNT(*) AS count FROM korrutusmang_prizes WHERE kind = 'family'").get()).toEqual({ count: 0 });
+  });
+
   it('gives the weekly prize to the leader with three days, and the family prize when the goal is met', () => {
-    saveSettings({ familyGoalCrowns: 25 });
+    // Kiur earns 3 + 3 new crowns, Kirsi 3; the replays on later days add none.
+    saveSettings({ familyGoalCrowns: 9 });
     for (const day of ['2026-11-30', '2026-12-01', '2026-12-02']) {
       at(`${day}T09:00:00.000Z`);
       finish('kiur', 'w1-l1', { minutes: 1 });
@@ -226,7 +261,7 @@ describe('the weekly challenge', () => {
   });
 
   it('gives no weekly or family stars to a child whose game is hidden, and leaves their rounds out', () => {
-    saveSettings({ familyGoalCrowns: 20 });
+    saveSettings({ familyGoalCrowns: 10 });
     updateChildLearningExerciseStatus(KORRUTUSMANG_EXERCISE_ID, 'kirsi', 'hidden');
     for (const day of ['2026-11-30', '2026-12-01', '2026-12-02']) {
       at(`${day}T09:00:00.000Z`);
@@ -238,8 +273,8 @@ describe('the weekly challenge', () => {
     }
     at('2026-12-07T09:00:00.000Z');
     settlePastWeeks();
-    // Kirsi had more crowns, but her game was hidden: Kiur wins, and his 18
-    // crowns alone fall short of the family goal of 20.
+    // Kirsi had more new crowns (9), but her game was hidden: Kiur wins, and
+    // his 6 new crowns alone fall short of the family goal of 10.
     expect(ledger('kirsi', 'korrutusmang_prize')).toBe(0);
     expect(ledger('kiur', 'korrutusmang_prize')).toBe(3);
     expect(parentKorrutusmangOverview().week.lastWeek).toEqual({ weekStart: '2026-11-30', winners: ['kiur'], familyReached: false });
@@ -289,7 +324,8 @@ describe('parent statistics', () => {
   });
 
   it('shows the weekly and family prizes and only the last fifteen rounds', () => {
-    saveSettings({ familyGoalCrowns: 25 });
+    // 6 levels × 3 new crowns for Kiur and 3 for Kirsi; replays add none.
+    saveSettings({ familyGoalCrowns: 21 });
     for (const day of ['2026-11-30', '2026-12-01', '2026-12-02']) {
       at(`${day}T09:00:00.000Z`);
       finish('kiur', 'w1-l1', { minutes: 1, seed: 1 });

@@ -263,7 +263,7 @@ export function givePrize(learner: KmLearner, kind: 'boss' | 'weekly' | 'family'
 function weekEffort(learner: KmLearner, weekStart: string): KmWeekPlayer {
   const weekEnd = addAppDays(weekStart, 6);
   const rounds = db.prepare(`
-    SELECT COALESCE(SUM(crowns), 0) AS crowns, COUNT(DISTINCT playDate) AS days FROM korrutusmang_rounds WHERE learner = ? AND playDate BETWEEN ? AND ?
+    SELECT COALESCE(SUM(newCrowns), 0) AS crowns, COUNT(DISTINCT playDate) AS days FROM korrutusmang_rounds WHERE learner = ? AND playDate BETWEEN ? AND ?
   `).get(learner, weekStart, weekEnd) as { crowns: number; days: number };
   // learntAt and finishedAt are UTC instants; a week is reckoned in local days,
   // so compare their local dates.

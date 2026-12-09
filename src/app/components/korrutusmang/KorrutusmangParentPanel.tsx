@@ -10,7 +10,7 @@ import { parentKorrutusmangClient } from './korrutusmangClient';
 const FIELDS: Array<{ key: keyof KmParentSettings; label: string; step: number; hint: string }> = [
   { key: 'bossPrizeStars', label: 'Valvuri esimene võit (⭐)', step: 0.5, hint: '0 = ei anna tähti.' },
   { key: 'weeklyPrizeStars', label: 'Nädala võitja (⭐)', step: 0.5, hint: 'Võitja peab mängima vähemalt 3 päeval.' },
-  { key: 'familyGoalCrowns', label: 'Pere eesmärk (krooni nädalas)', step: 1, hint: 'Mõlema lapse kroonid kokku.' },
+  { key: 'familyGoalCrowns', label: 'Pere eesmärk (krooni nädalas)', step: 1, hint: 'Mõlema lapse uued kroonid kokku. Sama taseme kordamine uusi kroone ei anna.' },
   { key: 'familyGoalStars', label: 'Pere eesmärgi auhind (⭐ kummalegi)', step: 0.5, hint: '0 = ei anna tähti.' },
   { key: 'kiurSpeedSeconds', label: 'Kiuri kiire vastuse piir (sekundites)', step: 1, hint: 'Ainult Kiurile. Tehe loetakse selgeks alles siis, kui Kiur on sellele vähemalt korra nii kiiresti vastanud. 0 = kiirust ei arvestata.' }
 ];

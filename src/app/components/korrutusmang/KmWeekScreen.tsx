@@ -34,15 +34,15 @@ export default function KmWeekScreen({ week, learner }: { week: KmWeekView; lear
           ))}
         </ol>
         <p className='kmg-panel-note'>
-          Punkte saab iga krooni (1), iga selgeks õpitud tehte (3), iga mängupäeva (5) ja iga võidetud duelli (3) eest.
+          Punkte saab iga uue krooni (1), iga selgeks õpitud tehte (3), iga mängupäeva (5) ja iga võidetud duelli (3) eest.
           {week.weeklyPrize > 0 ? ` Nädala võitja saab +${formatStars(week.weeklyPrize)} ⭐, kui on mänginud vähemalt ${week.minDays} päeval.` : ''}
         </p>
       </section>
       <section className='kmg-panel' aria-labelledby='kmg-family'>
         <h2 id='kmg-family' className='kmg-panel-title'>🤝 Pere eesmärk</h2>
-        <progress className='kmg-family-bar' max={week.familyGoal} value={Math.min(week.familyGoal, week.familyCrowns)} aria-label={`Kroone kokku ${week.familyCrowns}, eesmärk ${week.familyGoal}`} />
+        <progress className='kmg-family-bar' max={week.familyGoal} value={Math.min(week.familyGoal, week.familyCrowns)} aria-label={`Uusi kroone kokku ${week.familyCrowns}, eesmärk ${week.familyGoal}`} />
         <p className='kmg-panel-note'>
-          Kroone kokku: {week.familyCrowns}/{week.familyGoal}.
+          Uusi kroone kokku: {week.familyCrowns}/{week.familyGoal}.
           {week.familyPrize > 0 ? ` Kui eesmärk täitub, saavad mõlemad +${formatStars(week.familyPrize)} ⭐.` : ''}
         </p>
       </section>
