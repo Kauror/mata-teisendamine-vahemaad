@@ -2,6 +2,7 @@ import db from '@/lib/db';
 import { appDayTextBracket, notDatePrefixed } from '@/lib/appDayWindow';
 import { formatStars } from '@/lib/formatStars';
 import { isStickerAlbumEnabled, stickerAlbumSwitches } from '@/lib/stickerAlbum';
+import { spendStars } from '@/lib/spendStars';
 import { getStreakFreezeState } from '@/lib/streakFreeze';
 import { getBalance, getBalances, isoToAppDate, Learner, nowIso, todayDateString } from '@/lib/tasks';
 
@@ -305,52 +306,56 @@ export type StorePurchaseResult = { purchaseId: number; title: string; price: nu
 // instead of buying a second time (review C8); the same id used for another
 // item or child is refused.
 export function purchaseStoreItem(learner: Learner, itemId: number, date = todayDateString(), clientPurchaseId: string | null = null): StorePurchaseResult {
-  const buy = db.transaction((): StorePurchaseResult => {
-    if (clientPurchaseId) {
-      const earlier = db.prepare('SELECT id, storeItemId, learner, titleSnapshot, priceSnapshot, balanceAfterPurchase FROM store_purchases WHERE clientPurchaseId = ?')
-        .get(clientPurchaseId) as { id: number; storeItemId: number; learner: string; titleSnapshot: string; priceSnapshot: number; balanceAfterPurchase: number } | undefined;
-      if (earlier) {
-        if (earlier.storeItemId !== itemId || earlier.learner !== learner) throw new Error('Seda ostu ei saa korrata.');
-        return { purchaseId: earlier.id, title: earlier.titleSnapshot, price: earlier.priceSnapshot, balanceAfter: earlier.balanceAfterPurchase };
+  return spendStars({
+    learner,
+    clientPurchaseId,
+    replay: (earlier): StorePurchaseResult => {
+      if (earlier.storeItemId !== itemId || earlier.learner !== learner) throw new Error('Seda ostu ei saa korrata.');
+      return { purchaseId: earlier.id, title: earlier.titleSnapshot, price: earlier.priceSnapshot, balanceAfter: earlier.balanceAfterPurchase };
+    },
+    plan: () => {
+      const item = db.prepare('SELECT * FROM store_items WHERE id = ? AND deletedAt IS NULL').get(itemId) as StoreItemRow | undefined;
+      if (!item) throw new Error('Poe eset ei leitud.');
+      const balance = getBalance(learner);
+      const state = itemState(item, learner, balance, date);
+      if (!state.canBuy) throw new Error(state.stateLabel);
+      if (balance < item.price) throw new Error('Tähti ei ole piisavalt.');
+
+      if (item.stockType === 'fixed_stock') {
+        const updated = db.prepare('UPDATE store_items SET fixedStockRemaining = fixedStockRemaining - 1, updatedAt = ? WHERE id = ? AND fixedStockRemaining > 0').run(nowIso(), item.id);
+        if (updated.changes !== 1) throw new Error('Otsas.');
       }
-    }
-    const item = db.prepare('SELECT * FROM store_items WHERE id = ? AND deletedAt IS NULL').get(itemId) as StoreItemRow | undefined;
-    if (!item) throw new Error('Poe eset ei leitud.');
-    const balance = getBalance(learner);
-    const state = itemState(item, learner, balance, date);
-    if (!state.canBuy) throw new Error(state.stateLabel);
-    if (balance < item.price) throw new Error('Tähti ei ole piisavalt.');
 
-    if (item.stockType === 'fixed_stock') {
-      const updated = db.prepare('UPDATE store_items SET fixedStockRemaining = fixedStockRemaining - 1, updatedAt = ? WHERE id = ? AND fixedStockRemaining > 0').run(nowIso(), item.id);
-      if (updated.changes !== 1) throw new Error('Otsas.');
-    }
+      if (item.stockType === 'daily_stock') {
+        const remaining = Math.max(0, (item.dailyStockLimit ?? 0) - getDailyUsed(item.id, date));
+        if (remaining <= 0) throw new Error('Täna otsas.');
+      }
 
-    if (item.stockType === 'daily_stock') {
-      const remaining = Math.max(0, (item.dailyStockLimit ?? 0) - getDailyUsed(item.id, date));
-      if (remaining <= 0) throw new Error('Täna otsas.');
-    }
+      if (item.stockType === 'one_time_global' && oneTimeBought(item.id)) {
+        throw new Error('Ostetud.');
+      }
 
-    if (item.stockType === 'one_time_global' && oneTimeBought(item.id)) {
-      throw new Error('Ostetud.');
-    }
-
-    const purchasedAt = nowIso();
-    const ledger = db.prepare(`
-      INSERT INTO point_ledger (learner, amount, source, sourceId, description, createdAt, metadataJson)
-      VALUES (?, ?, 'store_purchase', ?, ?, ?, ?)
-    `).run(learner, -item.price, item.id, `Ost: ${item.title}`, purchasedAt, JSON.stringify({ stockType: item.stockType, visibility: item.visibility }));
-    const balanceAfter = getBalance(learner);
-
-    const purchase = db.prepare(`
-      INSERT INTO store_purchases (storeItemId, learner, titleSnapshot, descriptionSnapshot, priceSnapshot, visibilitySnapshot, stockTypeSnapshot, purchasedAt, ledgerEntryId, balanceAfterPurchase, metadataJson, clientPurchaseId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(item.id, learner, item.title, item.description, item.price, item.visibility, item.stockType, purchasedAt, ledger.lastInsertRowid, balanceAfter, JSON.stringify({ date }), clientPurchaseId);
-
-    db.prepare('UPDATE point_ledger SET sourceId = ? WHERE id = ?').run(purchase.lastInsertRowid, ledger.lastInsertRowid);
-    return { purchaseId: Number(purchase.lastInsertRowid), title: item.title, price: item.price, balanceAfter };
+      return {
+        price: item.price,
+        ledger: {
+          source: 'store_purchase',
+          sourceId: item.id,
+          linkToPurchase: true,
+          description: `Ost: ${item.title}`,
+          metadata: { stockType: item.stockType, visibility: item.visibility }
+        },
+        purchase: {
+          storeItemId: item.id,
+          title: item.title,
+          description: item.description,
+          visibility: item.visibility,
+          stockType: item.stockType,
+          metadata: { date }
+        }
+      };
+    },
+    finish: ({ purchaseId, balanceAfter }, spend): StorePurchaseResult => ({ purchaseId, title: spend.purchase.title, price: spend.price, balanceAfter })
   });
-  return buy();
 }
 
 const ALLATIVE: Record<Learner, string> = { kiur: 'Kiurile', kirsi: 'Kirsile' };
@@ -363,8 +368,8 @@ const ABLATIVE: Record<Learner, string> = { kiur: 'Kiurilt', kirsi: 'Kirsilt' };
 // `clientGiftId` works like a purchase's clientPurchaseId (audit 4.12 #14): the
 // device sends the same id again when the child re-taps after a lost response,
 // and the gift that already went through is reported instead of a second
-// transfer. It is kept in the sent entry's metadata, so no migration is needed;
-// gifts are rare, so the lookup by JSON field is cheap.
+// transfer. It sits in the sent entry's clientGiftId column (unique; migration
+// 27) and, as before, in its metadata.
 export function giftPoints(from: Learner, to: Learner, amount: number, clientGiftId: string | null = null) {
   if (from === to) throw new Error('Ei saa iseendale kinkida.');
   if (!Number.isInteger(amount) || amount < 1) throw new Error('Kingitus peab olema vähemalt 1 täht.');
@@ -374,7 +379,7 @@ export function giftPoints(from: Learner, to: Learner, amount: number, clientGif
     if (clientGiftId) {
       const earlier = db.prepare(`
         SELECT learner, amount, metadataJson FROM point_ledger
-        WHERE source = 'point_gift' AND json_extract(metadataJson, '$.clientGiftId') = ? AND json_extract(metadataJson, '$.direction') = 'sent'
+        WHERE clientGiftId = ? AND source = 'point_gift'
       `).get(clientGiftId) as { learner: string; amount: number; metadataJson: string } | undefined;
       if (earlier) {
         const sentTo = (JSON.parse(earlier.metadataJson) as { to?: string }).to;
@@ -385,9 +390,9 @@ export function giftPoints(from: Learner, to: Learner, amount: number, clientGif
     if (getBalance(from) < amount) throw new Error('Tähti ei ole piisavalt.');
     const createdAt = nowIso();
     const sent = db.prepare(`
-      INSERT INTO point_ledger (learner, amount, source, description, createdAt, metadataJson)
-      VALUES (?, ?, 'point_gift', ?, ?, ?)
-    `).run(from, -amount, `Kinkisid ${ALLATIVE[to]}`, createdAt, JSON.stringify(clientGiftId ? { direction: 'sent', from, to, clientGiftId } : { direction: 'sent', from, to }));
+      INSERT INTO point_ledger (learner, amount, source, description, createdAt, metadataJson, clientGiftId)
+      VALUES (?, ?, 'point_gift', ?, ?, ?, ?)
+    `).run(from, -amount, `Kinkisid ${ALLATIVE[to]}`, createdAt, JSON.stringify(clientGiftId ? { direction: 'sent', from, to, clientGiftId } : { direction: 'sent', from, to }), clientGiftId);
     db.prepare(`
       INSERT INTO point_ledger (learner, amount, source, description, createdAt, metadataJson)
       VALUES (?, ?, 'point_gift', ?, ?, ?)
