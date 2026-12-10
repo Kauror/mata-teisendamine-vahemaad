@@ -189,7 +189,8 @@ function roundCompetition(row: RoundRow): RoundView['competition'] {
 
 // The parent area's view of any competition (no player's own counters).
 export function competitionSummaryFor(id: number, today = todayDateString()): CompetitionSummary {
-  const row = db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(id) as CompetitionRow;
+  const row = db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(id) as CompetitionRow | undefined;
+  if (!row) throw new KaardimangApiError('not_found', 'Võistlust ei leitud.');
   return parentCompetitionSummary(row, today);
 }
 

@@ -186,6 +186,36 @@ describe('prepared-day memo for ensureTaskInstancesForDate (SRV-10)', () => {
     }
   });
 
+  // B1: deleting a template must also drop today's untouched instance, or the
+  // child keeps seeing it and the joint daily bonus can never pay.
+  it('a deleted template leaves the child dashboard for today', () => {
+    createTaskTemplate(template);
+    createTaskTemplate({ ...template, title: 'Prügi välja' });
+    deleteTaskTemplate(idOf('Prügi välja'));
+    expect(getChildDashboard('kiur', TODAY).tasks.map((task) => task.title)).toEqual(['Koristus']);
+    expect(getChildDashboard('kirsi', TODAY).tasks.map((task) => task.title)).toEqual(['Koristus']);
+  });
+
+  it('the daily bonus pays once the remaining tasks are done after a delete', () => {
+    createTaskTemplate(template);
+    createTaskTemplate({ ...template, title: 'Prügi välja' });
+    const keptId = idOf('Koristus');
+    deleteTaskTemplate(idOf('Prügi välja'));
+    completeTaskAssignmentAt(findAssignmentId(keptId, TODAY, 'kiur')!, 'kiur', `${TODAY}T10:00:00.000Z`, TODAY);
+    const result = completeTaskAssignmentAt(findAssignmentId(keptId, TODAY, 'kirsi')!, 'kirsi', `${TODAY}T10:05:00.000Z`, TODAY);
+    expect(result.dailyBonus).toEqual({ awarded: true, amount: 1 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM daily_task_bonuses WHERE date = ?').get(TODAY)).toEqual({ n: 1 });
+  });
+
+  it('a started or completed instance of a deleted template stays', () => {
+    createTaskTemplate(template);
+    const id = idOf('Koristus');
+    completeTaskAssignmentAt(findAssignmentId(id, TODAY, 'kiur')!, 'kiur', `${TODAY}T10:00:00.000Z`, TODAY);
+    deleteTaskTemplate(id);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM task_instances WHERE templateId = ? AND date = ?').get(id, TODAY)).toEqual({ n: 1 });
+    expect(db.prepare("SELECT a.status FROM task_instance_assignments a JOIN task_instances i ON i.id = a.taskInstanceId WHERE i.templateId = ? AND a.learner = 'kiur'").get(id)).toEqual({ status: 'completed' });
+  });
+
   it('a rejected old-day completion is closed as missed by the next read, as before', () => {
     createTaskTemplate({ ...template, requiresApproval: true });
     const templateId = idOf('Koristus');
