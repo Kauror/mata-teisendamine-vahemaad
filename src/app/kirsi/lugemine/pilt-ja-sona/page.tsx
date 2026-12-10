@@ -9,23 +9,8 @@ import { fetchBestKirsiReadingSprintScore } from '@/lib/kirsiReadingHistory';
 import { buildKirsiPictureWordBoard, buildKirsiPictureWordQuestion, KIRSI_READING_PAIRS, KirsiReadingPair } from '@/lib/kirsiReadingPairs';
 import { formatStars } from '@/lib/formatStars';
 import { formatElapsed } from '@/lib/validation';
-import {
-  createRunnerSession,
-  ensureRunIdInCurrentUrl,
-  finalizeRunnerSession,
-  getCatalogueContract,
-  getLocalAttempt,
-  isRunId,
-  loadRunnerSession,
-  RunnerNeedsNetworkError,
-  runnerStorageFailure
-} from '@/lib/offline/api';
-import type { CatalogueContract } from '@/lib/offline/api';
-import type { RunnerSessionV3 } from '@/lib/offline/records';
-import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
-import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '@/lib/offline/useRunnerLifecycle';
 import { useExerciseActive } from '@/lib/offline/useExerciseActive';
-import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
+import { useOfflineRunner } from '@/lib/offline/useOfflineRunner';
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
 
 type ReviewItem = {
@@ -65,7 +50,7 @@ type PictureWordRunnerState = {
   boardState: PictureWordSprintBoardState;
 };
 
-type PictureWordSession = RunnerSessionV3<KirsiReadingPair, ReviewItem, PictureWordRunnerState, null>;
+const INITIAL_BOARD_STATE: PictureWordSprintBoardState = { boardKey: '', selectedPictureId: null, selectedWordId: null, completedIds: [] };
 
 const BOARD_SIZE = 5;
 
@@ -75,8 +60,6 @@ function buildBoardPairs(pool: KirsiReadingPair[], runSeed: number, boardIndex: 
 }
 
 export default function KirsiPictureWordSprintPage() {
-  const [runId, setRunId] = useState<string | null>(null);
-  const [pairPool, setPairPool] = useState<KirsiReadingPair[]>(KIRSI_READING_PAIRS);
   const [started, setStarted] = useState(false);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
@@ -84,55 +67,27 @@ export default function KirsiPictureWordSprintPage() {
   const [streak, setStreak] = useState(0);
   const [boardIndex, setBoardIndex] = useState(0);
   const [ended, setEnded] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [wrongMatch, setWrongMatch] = useState<WrongMatch | null>(null);
   const [reward, setReward] = useState<SprintReward>(null);
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [storageError, setStorageError] = useState('');
-  const [boardState, setBoardState] = useState<PictureWordSprintBoardState>({ boardKey: '', selectedPictureId: null, selectedWordId: null, completedIds: [] });
-  const runSeedRef = useRef(Date.now());
-  const startedAtRef = useRef(new Date().toISOString());
+  const [boardState, setBoardState] = useState<PictureWordSprintBoardState>(INITIAL_BOARD_STATE);
   const endedRef = useRef(false);
-  const savedHistoryRef = useRef(false);
-  const contractRef = useRef<CatalogueContract | null>(null);
-  // A double tap on "Alusta" must not start two runs for the same run id.
-  const startingRef = useRef(false);
-
-  const boardPairs = useMemo(() => buildBoardPairs(pairPool, runSeedRef.current, boardIndex), [boardIndex, pairPool]);
 
   const exerciseActive = useExerciseActive({ learner: 'kirsi', exerciseId: 'kirsi.reading.pilt-ja-sona', subject: 'lugemine', topic: 'pilt-ja-sona', category: 'Lugemine - pilt ja sõna' });
 
-  useEffect(() => {
-    void fetchBestKirsiReadingSprintScore()
-      .then(setBest)
-      .catch(() => setBest(0));
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const candidate = new URL(window.location.href).searchParams.get('run');
-      if (!isRunId(candidate)) {
-        setSessionReady(true);
-        return;
-      }
-      setRunId(candidate);
-      const existing = await loadRunnerSession<KirsiReadingPair, ReviewItem, PictureWordRunnerState, null>(candidate);
-      if (cancelled) return;
-      if (!existing) {
-        if (await getLocalAttempt(candidate)) window.location.replace(`/tulemus?clientId=${encodeURIComponent(candidate)}`);
-        else setSessionReady(true);
-        return;
-      }
-      if (existing.runnerId !== 'kirsi-picture-word') throw new Error('See salvestatud jooks kuulub teisele harjutusele.');
+  const runner = useOfflineRunner<KirsiReadingPair, ReviewItem, PictureWordRunnerState>({
+    identity: { learner: 'kirsi', runnerId: 'kirsi-picture-word', exerciseId: 'kirsi.reading.pilt-ja-sona', subject: 'lugemine', topic: 'pilt-ja-sona', category: 'Lugemine - pilt ja sõna' },
+    enabled: exerciseActive === true,
+    autoStart: false,
+    newRun: () => ({
+      questions: [...KIRSI_READING_PAIRS],
+      runnerState: { started: true, score: 0, streak: 0, boardIndex: 0, ended: false, wrongMatch: null, reviewItems: [], showStopConfirm: false, boardState: INITIAL_BOARD_STATE },
+      currentPhase: 'matching'
+    }),
+    restore: (existing) => {
       const state = existing.runnerState;
-      runSeedRef.current = Number(existing.seed);
-      startedAtRef.current = existing.startedAt;
-      contractRef.current = contractFromSession(existing);
       endedRef.current = state.ended;
-      setPairPool(existing.questions);
       setStarted(state.started);
       setScore(state.score);
       setStreak(state.streak);
@@ -142,133 +97,71 @@ export default function KirsiPictureWordSprintPage() {
       setReviewItems(state.reviewItems);
       setShowStopConfirm(state.showStopConfirm);
       setBoardState(state.boardState);
-      setElapsedSeconds(Math.floor(existing.activeElapsedMs / 1000));
-      setSessionReady(true);
-    })().catch((error) => {
-      if (!cancelled) setStorageError(runnerStorageFailure(error).message);
-    });
-    return () => { cancelled = true; };
-  }, []);
-
-  const snapshotRef = useRunnerAutosave<PictureWordSession>({
-    currentIndex: boardIndex,
-    currentPhase: ended ? 'result' : started ? 'matching' : 'start',
-    answers: reviewItems,
-    activeElapsedMs: elapsedSeconds * 1000,
-    runnerState: { started, score, streak, boardIndex, ended, wrongMatch, reviewItems, showStopConfirm, boardState },
-    status: storageError ? 'paused' : 'active'
-  }, {
-    enabled: sessionReady && started && !ended && !savedHistoryRef.current && !storageError,
-    runId,
-    setStorageError,
-    changes: [boardIndex, boardState, ended, reviewItems, runId, score, sessionReady, showStopConfirm, started, storageError, streak, wrongMatch]
-  });
-
-  useVisibleElapsedTimer(started && !ended && !storageError, setElapsedSeconds);
-  useRunnerCheckpoint<PictureWordSession>({ enabled: sessionReady && started && !ended, runId, snapshotRef, setStorageError });
-
-  useEffect(() => {
-    if (!ended || savedHistoryRef.current || exerciseActive !== true || !runId) return;
-    savedHistoryRef.current = true;
-
-    // Compare before setBest overwrites it — the result screen renders after this
-    // effect, by which point `best` already equals the new score.
-    if (score > best && score > 0) {
-      setBest(score);
-      setBeatRecord(true);
-    }
-
-    void (async () => {
-      const outcome = await finalizeRunnerSession({
-        ...runnerFinalizeContract('kirsi-picture-word', contractRef.current),
-        runId,
-        seed: runSeedRef.current,
-        questionIds: reviewItems.map((item) => item.taskId),
-        learner: 'kirsi',
-        subject: 'lugemine',
-        topic: 'pilt-ja-sona',
-        category: 'Lugemine - pilt ja sõna',
-        difficulty: 'Sprint',
-        exerciseId: 'kirsi.reading.pilt-ja-sona',
-        startedAt: startedAtRef.current,
-        questionCount: score + 1,
-        score,
-        elapsedSeconds,
-        questions: reviewItems
-      });
-      setReward((outcome.reward as SprintReward) ?? null);
-    })().catch((error) => {
-      savedHistoryRef.current = false;
-      setStorageError(runnerStorageFailure(error).message);
-    });
-  }, [best, elapsedSeconds, ended, exerciseActive, reviewItems, runId, score]);
-
-  const startGame = async () => {
-    if (exerciseActive !== true || storageError || startingRef.current) return;
-    if (ended) {
-      window.location.assign('/kirsi/lugemine/pilt-ja-sona');
-      return;
-    }
-    startingRef.current = true;
-    try {
-      await createGame();
-    } finally {
-      startingRef.current = false;
-    }
-  };
-
-  const createGame = async () => {
-    const id = ensureRunIdInCurrentUrl();
-    const nextSeed = Date.now();
-    const startedAt = new Date().toISOString();
-    const initialBoardState: PictureWordSprintBoardState = { boardKey: '', selectedPictureId: null, selectedWordId: null, completedIds: [] };
-    try {
-      const contract = await getCatalogueContract('kirsi');
-      const capability = getOfflineRunnerCapability('kirsi-picture-word');
-      if (!contract || !capability) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et harjutus ette valmistada.');
-      // Returns the stored session when this run id already has one; the
-      // screen must follow that session's pairs and seed.
-      const created = await createRunnerSession<KirsiReadingPair, ReviewItem, PictureWordRunnerState, null>({
-        runId: id,
-        learner: 'kirsi',
-        runnerId: capability.runnerId,
-        exerciseId: 'kirsi.reading.pilt-ja-sona',
-        subject: 'lugemine',
-        topic: 'pilt-ja-sona',
-        category: 'Lugemine - pilt ja sõna',
-        seed: nextSeed,
-        questions: [...KIRSI_READING_PAIRS],
-        answers: [],
-        currentPhase: 'matching',
-        runnerState: { started: true, score: 0, streak: 0, boardIndex: 0, ended: false, wrongMatch: null, reviewItems: [], showStopConfirm: false, boardState: initialBoardState },
-        catalogueVersion: contract.catalogueVersion,
-        rewardPolicyVersion: contract.rewardPolicyVersion,
-        generatorVersion: capability.generatorVersion,
-        runnerVersion: capability.runnerVersion,
-        rotationVersion: capability.rotationVersion,
-        startedAt
-      });
-      setRunId(id);
-      contractRef.current = contract;
-      setPairPool([...created.questions]);
-      runSeedRef.current = Number(created.seed ?? nextSeed);
-      startedAtRef.current = created.startedAt;
+    },
+    onCreated: () => {
       endedRef.current = false;
-      savedHistoryRef.current = false;
       setStarted(true);
       setEnded(false);
       setScore(0);
       setStreak(0);
       setBoardIndex(0);
-      setElapsedSeconds(0);
       setWrongMatch(null);
       setReward(null);
       setReviewItems([]);
       setShowStopConfirm(false);
-      setBoardState(initialBoardState);
-    } catch (error) {
-      setStorageError(runnerStorageFailure(error).message);
+      setBoardState(INITIAL_BOARD_STATE);
+    },
+    questionId: (pair) => pair.id,
+    track: () => ({
+      progress: {
+        currentIndex: boardIndex,
+        currentPhase: ended ? 'result' : started ? 'matching' : 'start',
+        answers: reviewItems,
+        runnerState: { started, score, streak, boardIndex, ended, wrongMatch, reviewItems, showStopConfirm, boardState }
+      },
+      saveOn: [boardIndex, boardState, ended, reviewItems, score, showStopConfirm, started, streak, wrongMatch],
+      timing: started && !ended,
+      finished: ended
+    }),
+    autosaveWhen: started,
+    checkpointWhen: started && !ended,
+    minimumSeconds: 0,
+    finalPayload: () => {
+      // Compare before setBest overwrites it — the result screen renders after
+      // this, by which point `best` already equals the new score.
+      if (score > best && score > 0) {
+        setBest(score);
+        setBeatRecord(true);
+      }
+      return {
+        difficulty: 'Sprint',
+        questionIds: reviewItems.map((item) => item.taskId),
+        questionCount: score + 1,
+        score,
+        questions: reviewItems
+      };
+    },
+    onFinalized: (outcome) => setReward((outcome.reward as SprintReward) ?? null)
+  });
+  const { runId, sessionReady, idle, storageError, elapsedSeconds } = runner;
+  const pairPool = runner.questions.length ? runner.questions : KIRSI_READING_PAIRS;
+  const runSeed = runner.seed ?? 0;
+
+  const boardPairs = useMemo(() => buildBoardPairs(pairPool, runSeed, boardIndex), [boardIndex, pairPool, runSeed]);
+
+  useEffect(() => {
+    void fetchBestKirsiReadingSprintScore()
+      .then(setBest)
+      .catch(() => setBest(0));
+  }, []);
+
+  const startGame = () => {
+    if (exerciseActive !== true || storageError) return;
+    if (ended) {
+      window.location.assign('/kirsi/lugemine/pilt-ja-sona');
+      return;
     }
+    runner.start();
   };
 
   const recordPair = (ok: boolean, picture: KirsiReadingPair, selected: KirsiReadingPair) => {
@@ -304,7 +197,7 @@ export default function KirsiPictureWordSprintPage() {
     return <RunnerPausedScreen variant='practice' mainClassName='container english-page reading-page' shellClassName='practice-shell english-shell reading-intro-shell' message={storageError} backHref='/kirsi' />;
   }
 
-  if (exerciseActive === null || !sessionReady) {
+  if (exerciseActive === null) {
     return <main className='container english-page reading-page'><section className='practice-shell english-shell reading-intro-shell'>Laadin harjutust...</section></main>;
   }
 
@@ -320,6 +213,10 @@ export default function KirsiPictureWordSprintPage() {
         </section>
       </main>
     );
+  }
+
+  if (!sessionReady && !idle) {
+    return <main className='container english-page reading-page'><section className='practice-shell english-shell reading-intro-shell'>Laadin harjutust...</section></main>;
   }
 
   if (!started) {
@@ -401,7 +298,7 @@ export default function KirsiPictureWordSprintPage() {
         </div>
         <PictureWordSprintBoard
           pairs={boardPairs}
-          layoutSeed={runSeedRef.current + boardIndex}
+          layoutSeed={runSeed + boardIndex}
           state={boardState}
           onStateChange={setBoardState}
           onPair={recordPair}

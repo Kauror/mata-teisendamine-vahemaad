@@ -6,24 +6,11 @@ import { Difficulty, GeneratedQuestion } from '@/lib/types';
 import { validateAnswerInput } from '@/lib/validation';
 import AnalogClockVisual from '@/app/components/AnalogClockVisual';
 import { ShapeVisual } from '@/app/components/visuals/CircleVisual';
-import {
-  createRunnerSession,
-  ensureRunIdInCurrentUrl,
-  finalizeRunnerSession,
-  getAdaptiveMathDifficulty,
-  getCatalogueContract,
-  getCatalogueExercise,
-  getLocalAttempt,
-  loadRunnerSession,
-  RunnerNeedsNetworkError,
-  runnerStorageFailure
-} from '@/lib/offline/api';
-import type { CatalogueContract } from '@/lib/offline/api';
+import { getAdaptiveMathDifficulty, getCatalogueExercise } from '@/lib/offline/api';
 import type { RunnerSessionV3 } from '@/lib/offline/records';
 import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
-import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '@/lib/offline/useRunnerLifecycle';
 import { useExerciseActive } from '@/lib/offline/useExerciseActive';
-import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
+import { resultHref, useOfflineRunner } from '@/lib/offline/useOfflineRunner';
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
 import { buildMathQuestionResults, mathChoiceLabels, type MathAnswerSnapshot } from '@/lib/mathResults';
 import { verifyMathTextAnswer } from '@/lib/shared/answerVerification';
@@ -84,35 +71,20 @@ function TestPageContent() {
   const isKirsiMath = learner === 'kirsi' && subject === 'matemaatika';
   const baseSelectionUrl = learner === 'kirsi' ? '/kirsi' : learner === 'kiur' ? '/kiur' : '/';
 
-  const [questions, setQuestions] = useState<GeneratedQuestion[]>([]);
   // Kiur's generated topics adapt to his results (mathDifficulty.ts); the level
   // is fixed when the run is created and travels with it.
   const [difficulty, setDifficulty] = useState<Difficulty>('Lihtne');
-  const [optionOrder, setOptionOrder] = useState<MathOptionOrder | null>(null);
-  const [runId, setRunId] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
   const [orderingAnswers, setOrderingAnswers] = useState<string[][]>([]);
   const [choiceAnswers, setChoiceAnswers] = useState<string[]>([]);
-  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
   const [showStopConfirm, setShowStopConfirm] = useState(false);
   const [countingFeedback, setCountingFeedback] = useState<{ answer: string; isCorrect: boolean } | null>(null);
   const [textFeedback, setTextFeedback] = useState<{ answer: string; isCorrect: boolean } | null>(null);
-  // Offline: the catalogue version this session started from (attached to the
-  // attempt so the server can validate it historically), plus a stable session id
-  // so an interrupted exercise resumes exactly.
-  const [sessionReady, setSessionReady] = useState(false);
-  const [storageError, setStorageError] = useState('');
-  const startedAtRef = useRef<string>(new Date().toISOString());
-  const contractRef = useRef<CatalogueContract | null>(null);
-  // The generator version the run's questions were made with. A run resumed
-  // after an app update must finalise with the version it was created with, or
-  // the server would re-generate it with the new generator and reject it.
-  const generatorVersionRef = useRef<string | null>(null);
-  const exerciseIdRef = useRef<string | null>(exerciseIdParam);
+  // The answers as they stood when "Lõpeta" was pressed (the last one read
+  // from the input field); set when the run is finished.
+  const [finalAnswers, setFinalAnswers] = useState<MathAnswerSnapshot | null>(null);
   const learnerId: 'kiur' | 'kirsi' | null = learner === 'kiur' || learner === 'kirsi' ? learner : null;
 
   // Only the catalogue-managed subjects are gated; anything else is allowed.
@@ -134,47 +106,16 @@ function TestPageContent() {
     })
   });
   const exerciseAvailability = exerciseActive === null ? 'loading' : exerciseActive ? 'allowed' : 'blocked';
-
-  useEffect(() => {
-    if (exerciseAvailability === 'loading' || sessionReady) return;
-    let cancelled = false;
-    void (async () => {
-      const id = ensureRunIdInCurrentUrl();
-      setRunId(id);
-      const existing = await loadRunnerSession<GeneratedQuestion, string, MathRunnerState, null>(id);
-      if (cancelled) return;
-      if (existing) {
-        if (existing.runnerId !== 'math') throw new Error('See salvestatud jooks kuulub teisele harjutusele.');
-        const stored = existing.questions;
-        const state = existing.runnerState;
-        startedAtRef.current = existing.startedAt;
-        exerciseIdRef.current = existing.exerciseId;
-        contractRef.current = contractFromSession(existing);
-        generatorVersionRef.current = existing.generatorVersion;
-        setDifficulty(isDifficulty(state.difficulty) ? state.difficulty : 'Lihtne');
-        setQuestions(stored);
-        setOptionOrder((existing.optionOrder ?? null) as MathOptionOrder | null);
-        setAnswers(state.answers?.length === stored.length ? state.answers : Array(stored.length).fill(''));
-        setChoiceAnswers(state.choiceAnswers?.length === stored.length ? state.choiceAnswers : Array(stored.length).fill(''));
-        setOrderingAnswers(state.orderingAnswers?.length === stored.length ? state.orderingAnswers : Array.from({ length: stored.length }, () => []));
-        setIndex(Math.min(existing.currentIndex ?? 0, stored.length - 1));
-        setElapsed(Math.floor(existing.activeElapsedMs / 1000));
-        setCountingFeedback(state.countingFeedback);
-        setTextFeedback(state.textFeedback);
-        setShowStopConfirm(state.showStopConfirm);
-        setSessionReady(true);
-        return;
-      }
-      if (await getLocalAttempt(id)) {
-        window.location.replace(`/tulemus?clientId=${encodeURIComponent(id)}`);
-        return;
-      }
-      if (exerciseAvailability !== 'allowed') {
-        setSessionReady(true);
-        return;
-      }
-      const contract = learnerId ? await getCatalogueContract(learnerId) : null;
-      if (learnerId && !contract) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et matemaatikaharjutused ette valmistada.');
+  // A run already in the URL reopens once availability is known; a new one
+  // is made only for an exercise that is switched on.
+  const runner = useOfflineRunner<GeneratedQuestion, string, MathRunnerState>({
+    identity: { learner: learnerId, runnerId: 'math', exerciseId: exerciseIdParam, subject: subject || null, topic, category: categoryParam },
+    enabled: exerciseAvailability !== 'loading',
+    autoStart: exerciseAvailability === 'allowed',
+    seed,
+    networkMessage: 'Ühenda seade internetiga, et matemaatikaharjutused ette valmistada.',
+    keepRunGeneratorVersion: true,
+    newRun: async (runSeed) => {
       const catalogueExercise = learnerId
         ? await getCatalogueExercise(learnerId, { exerciseId: exerciseIdParam, subject, topic, category: categoryParam })
         : null;
@@ -188,85 +129,61 @@ function TestPageContent() {
       // Only the learner's own generator loads, and only for a new run (a
       // precached chunk offline): Kiur's carries his text-problem bank.
       const generated = isKirsiMath
-        ? (await import('@/lib/exercises/kirsiMath')).generateKirsiSession(categoryParam as never, count, seed, currentVersion)
-        : (await import('@/lib/exercises/kiurMath')).generateKiurMathSession(topic, categoryParam, runDifficulty, count, seed, currentVersion);
+        ? (await import('@/lib/exercises/kirsiMath')).generateKirsiSession(categoryParam as never, count, runSeed, currentVersion)
+        : (await import('@/lib/exercises/kiurMath')).generateKiurMathSession(topic, categoryParam, runDifficulty, count, runSeed, currentVersion);
       const emptyAnswers = Array(generated.length).fill('');
-      const emptyOrdering = Array.from({ length: generated.length }, () => [] as string[]);
-      const beganAt = new Date().toISOString();
-      const initialState: MathRunnerState = {
-        answers: emptyAnswers,
-        orderingAnswers: emptyOrdering,
-        choiceAnswers: emptyAnswers,
-        countingFeedback: null,
-        textFeedback: null,
-        showStopConfirm: false,
-        difficulty: runDifficulty
-      };
-      const created = await createRunnerSession<GeneratedQuestion, string, MathRunnerState, null>({
-        runId: id,
-        learner: learnerId,
-        runnerId: capability.runnerId,
-        exerciseId: resolvedExerciseId,
-        subject: subject || null,
-        topic,
-        category: categoryParam,
-        seed,
+      return {
         questions: generated,
-        optionOrder: buildMathOptionOrder(generated, seed),
-        answers: initialState.answers,
-        currentIndex: 0,
-        currentPhase: 'question',
-        runnerState: initialState,
-        catalogueVersion: contract?.catalogueVersion ?? null,
-        rewardPolicyVersion: contract?.rewardPolicyVersion ?? 'legacy-v1',
-        generatorVersion: currentVersion,
-        runnerVersion: capability.runnerVersion,
-        rotationVersion: capability.rotationVersion,
-        startedAt: beganAt
-      });
-      if (cancelled) return;
-      contractRef.current = contract;
-      generatorVersionRef.current = created.generatorVersion;
-      exerciseIdRef.current = resolvedExerciseId;
-      // A run that already existed for this id keeps its own level.
-      setDifficulty(isDifficulty(created.runnerState?.difficulty) ? created.runnerState.difficulty : 'Lihtne');
-      startedAtRef.current = created.startedAt;
-      setQuestions(created.questions);
-      setOptionOrder((created.optionOrder ?? null) as MathOptionOrder | null);
-      setAnswers(initialState.answers);
-      setChoiceAnswers(initialState.choiceAnswers);
-      setOrderingAnswers(initialState.orderingAnswers);
-      setIndex(created.currentIndex);
-      setElapsed(0);
-      setError('');
-      setIsSaving(false);
-      setSaveError('');
-      setShowStopConfirm(false);
-      setCountingFeedback(null);
-      setTextFeedback(null);
-      setSessionReady(true);
-    })().catch((cause) => {
-      if (!cancelled) setStorageError(runnerStorageFailure(cause).message);
-    });
-    return () => { cancelled = true; };
-  }, [categoryParam, count, exerciseAvailability, exerciseIdParam, isKirsiMath, learnerId, seed, sessionReady, subject, topic]);
-
-  const snapshotRef = useRunnerAutosave<MathSession>({
-    currentIndex: index,
-    currentPhase: countingFeedback || textFeedback ? 'feedback' : 'question',
-    answers,
-    activeElapsedMs: elapsed * 1000,
-    runnerState: { answers, orderingAnswers, choiceAnswers, countingFeedback, textFeedback, showStopConfirm, difficulty },
-    status: storageError ? 'paused' : isSaving ? 'finalizing' : 'active'
-  }, {
-    enabled: sessionReady && Boolean(questions.length) && !isSaving && !storageError,
-    runId,
-    setStorageError,
-    changes: [answers, choiceAnswers, countingFeedback, difficulty, index, isSaving, orderingAnswers, questions.length, runId, sessionReady, showStopConfirm, storageError, textFeedback]
+        exerciseId: resolvedExerciseId,
+        optionOrder: buildMathOptionOrder(generated, runSeed),
+        runnerState: {
+          answers: emptyAnswers,
+          orderingAnswers: Array.from({ length: generated.length }, () => [] as string[]),
+          choiceAnswers: emptyAnswers,
+          countingFeedback: null,
+          textFeedback: null,
+          showStopConfirm: false,
+          difficulty: runDifficulty
+        }
+      };
+    },
+    // A new run and a saved one set the page the same way; a run that
+    // already existed for this id keeps its own level.
+    restore: (existing) => restoreRun(existing),
+    onCreated: (created) => restoreRun(created),
+    questionId: (question) => question.id,
+    track: () => ({
+      progress: { currentIndex: index, currentPhase: countingFeedback || textFeedback ? 'feedback' : 'question', answers, runnerState: { answers, orderingAnswers, choiceAnswers, countingFeedback, textFeedback, showStopConfirm, difficulty } },
+      saveOn: [answers, choiceAnswers, countingFeedback, difficulty, index, orderingAnswers, showStopConfirm, textFeedback],
+      timing: true,
+      finished: finalAnswers !== null
+    }),
+    checkpointWhen: finalAnswers === null,
+    minimumSeconds: 0,
+    finalPayload: (runQuestions) => {
+      // Local-first: saved on the device and the session cleared BEFORE any
+      // network, then synced best-effort. The result shows online or off.
+      const results = buildMathQuestionResults(runQuestions, finalAnswers!);
+      return { difficulty, questionCount: results.length, score: results.filter((r) => r.isCorrect).length, questions: results };
+    },
+    onFinalized: (outcome) => router.push(resultHref(outcome, true))
   });
+  const { questions, sessionReady, idle, storageError } = runner;
+  const optionOrder = runner.optionOrder as MathOptionOrder | null;
+  const isSaving = finalAnswers !== null && !storageError;
 
-  useVisibleElapsedTimer(Boolean(questions.length && sessionReady && !isSaving && !storageError), setElapsed);
-  useRunnerCheckpoint<MathSession>({ enabled: sessionReady && !isSaving, runId, snapshotRef, setStorageError });
+  function restoreRun(session: MathSession) {
+    const stored = session.questions;
+    const state = session.runnerState;
+    setDifficulty(isDifficulty(state?.difficulty) ? state.difficulty : 'Lihtne');
+    setAnswers(state.answers?.length === stored.length ? state.answers : Array(stored.length).fill(''));
+    setChoiceAnswers(state.choiceAnswers?.length === stored.length ? state.choiceAnswers : Array(stored.length).fill(''));
+    setOrderingAnswers(state.orderingAnswers?.length === stored.length ? state.orderingAnswers : Array.from({ length: stored.length }, () => []));
+    setIndex(Math.min(session.currentIndex ?? 0, stored.length - 1));
+    setCountingFeedback(state.countingFeedback);
+    setTextFeedback(state.textFeedback);
+    setShowStopConfirm(state.showStopConfirm);
+  }
 
   useEffect(() => setError(''), [index]);
 
@@ -309,11 +226,11 @@ function TestPageContent() {
   };
 
   if (storageError) return <RunnerPausedScreen variant='test' message={storageError} backHref={baseSelectionUrl} />;
-  if (exerciseAvailability === 'loading' || !sessionReady) return <main className='test-page'><section className='test-shell'><section className='question-card'>Taastan harjutust...</section></section></main>;
+  if (exerciseAvailability === 'loading' || (!sessionReady && !idle)) return <main className='test-page'><section className='test-shell'><section className='question-card'>Taastan harjutust...</section></section></main>;
   if (exerciseAvailability === 'blocked' && !questions.length) return <main className='test-page'><section className='test-shell'><section className='question-card'><h2>Harjutus ei ole saadaval</h2><p>See harjutus ei ole praegu aktiivne.</p><button type='button' className='btn' onClick={() => router.push(baseSelectionUrl)}>Tagasi</button></section></section></main>;
   if (!current) return <main className='test-page'><section className='test-shell'><section className='question-card'><h2>Harjutus ei ole saadaval</h2><p>Valitud teemat ei leitud.</p><button type='button' className='btn' onClick={() => router.push(baseSelectionUrl)}>Tagasi</button></section></section></main>;
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (isSaving) return;
     setShowStopConfirm(false);
 
@@ -348,14 +265,14 @@ function TestPageContent() {
       if (err) { setError(err === 'Palun sisesta vastus.' ? 'Sisesta vastus enne jätkamist.' : err); inputRef.current?.focus(); return; }
     }
 
-    const finalAnswers = [...answers];
-    if (current.kind !== 'ordering' && !isChoiceQuestion) finalAnswers[index] = getCurrentAnswer();
+    const answersNow = [...answers];
+    if (current.kind !== 'ordering' && !isChoiceQuestion) answersNow[index] = getCurrentAnswer();
     const answerSnapshot: MathAnswerSnapshot = {
-      answers: finalAnswers,
+      answers: answersNow,
       orderingAnswers: orderingAnswers.map((answer) => [...answer]),
       choiceAnswers: [...choiceAnswers]
     };
-    setAnswers(finalAnswers);
+    setAnswers(answersNow);
     setError('');
     if (index < count - 1) {
       setCountingFeedback(null);
@@ -363,38 +280,7 @@ function TestPageContent() {
       return setIndex((v) => v + 1);
     }
 
-    setIsSaving(true);
-    const results = buildMathQuestionResults(questions, answerSnapshot);
-    const score = results.filter((r) => r.isCorrect).length;
-
-    try {
-      // Local-first: save to IndexedDB and clear the session BEFORE any network,
-      // then best-effort sync. The result shows immediately, online or off.
-      if (!runId) throw new Error('Harjutuse jooksu ID puudub.');
-      const outcome = await finalizeRunnerSession({
-        ...runnerFinalizeContract('math', contractRef.current, generatorVersionRef.current),
-        runId,
-        seed,
-        questionIds: questions.map((question) => question.id),
-        learner: learnerId,
-        subject: subject || null,
-        topic,
-        category: categoryParam,
-        difficulty,
-        exerciseId: exerciseIdRef.current,
-        startedAt: startedAtRef.current,
-        questionCount: results.length,
-        score,
-        elapsedSeconds: elapsed,
-        questions: results
-      });
-      if (outcome.serverAttemptId) router.push(`/history/${outcome.serverAttemptId}`);
-      else router.push(`/tulemus?clientId=${encodeURIComponent(outcome.clientAttemptId)}`);
-    } catch (cause) {
-      setStorageError(runnerStorageFailure(cause).message);
-      setSaveError('Salvestamine ebaõnnestus. Proovi uuesti.');
-      setIsSaving(false);
-    }
+    setFinalAnswers(answerSnapshot);
   };
 
   const handleStopConfirm = () => {
@@ -500,7 +386,6 @@ function TestPageContent() {
         </section>
 
         {error && <p id='vastuse-viga' className='test-error'>{error}</p>}
-        {saveError && <p className='test-error'>{saveError}</p>}
 
         <footer className='test-actions-panel'>
           <button type='button' className='next-button' onClick={handleSubmit} disabled={isSaving}>{isSaving ? 'Salvestan...' : isTextQuestion && !textFeedback ? 'Vasta' : index === count - 1 ? 'Lõpeta' : 'Järgmine'}</button>
