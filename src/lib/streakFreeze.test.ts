@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import db from '@/lib/db';
+import { makeEligibleAttempt } from '@/lib/server/rewards/passingDays.fixture';
 import { addAppDays } from '@/lib/appDate';
 import {
   getActiveLearningStreak,
@@ -47,14 +48,15 @@ afterAll(() => {
 
 let nextAttemptId = 1;
 
-// A study day is a day with a settled study reward — that is what the streak
-// counter reads.
-function seedStudyDay(date: string) {
+// A study day is a day with a passing eligible attempt — that is what the
+// streak counter reads (passingDays.ts).
+function seedStudyDay(date: string, score = 9) {
   const id = nextAttemptId++;
   db.prepare(`
     INSERT INTO attempts (id, createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions, learner, subject, topic)
-    VALUES (?, ?, 'Segaülesanded', 'Lihtne', 10, 9, 60, '[]', ?, 'matemaatika', 'arvutamine')
-  `).run(id, `${date}T10:00:00.000Z`, learner);
+    VALUES (?, ?, 'Segaülesanded', 'Lihtne', 10, ?, 60, '[]', ?, 'matemaatika', 'arvutamine')
+  `).run(id, `${date}T10:00:00.000Z`, score, learner);
+  makeEligibleAttempt(id, date);
   db.prepare(`
     INSERT INTO study_attempt_rewards (attemptId, learner, exerciseKey, score, questionCount, scorePercent,
       baseValueBeforeScore, earnedBeforeCap, awardedAmount, dailyCap, dailyLearningEarnedBefore,
@@ -312,5 +314,43 @@ describe('what a frozen day does NOT count towards', () => {
     // a 1. It must stay 0.
     expect(addAppDays(TODAY, -1)).toBe('2026-07-27');
     expect(getLearningDaysThisWeek(learner, TODAY)).toBe(0);
+  });
+});
+
+// KO decided 10.12: only passing days count, everywhere. A day whose only
+// attempt is below the policy's minimum score is not a study day in the shown
+// streak (it never was one for the paid streak), but a freeze still covers it.
+describe('a day with only failed attempts', () => {
+  const failedScore = 2; // 2/10, below the 50 % minimum
+
+  it('does not count in the shown streak or the days this week', () => {
+    seedStreak(3, addAppDays(TODAY, -2));
+    seedStudyDay(addAppDays(TODAY, -1), failedScore);
+    seedStudyDay(TODAY);
+    expect(getActiveLearningStreak(learner, TODAY)).toBe(1);
+    expect(getCurrentLearningStreak(learner, TODAY)).toBe(1);
+    // TODAY is a Tuesday: Monday (TODAY-1) failed, so only today counts.
+    expect(getLearningDaysThisWeek(learner, TODAY)).toBe(1);
+  });
+
+  it('is a gap a held freeze covers', () => {
+    seedStreak(3, addAppDays(TODAY, -2));
+    seedStudyDay(addAppDays(TODAY, -1), failedScore);
+    giveStars(25);
+    holdFreezeSince(addAppDays(TODAY, -5));
+    // Settled on today's first read, before today's own practice.
+    expect(gapNeedingCover(learner, TODAY)).toEqual([addAppDays(TODAY, -1)]);
+    expect(settleStreakFreezes(learner, TODAY).covered).toEqual([addAppDays(TODAY, -1)]);
+    expect(getActiveLearningStreak(learner, TODAY)).toBe(4);
+    seedStudyDay(TODAY);
+    expect(getActiveLearningStreak(learner, TODAY)).toBe(5);
+  });
+
+  it('counts once the same day also has a passing attempt', () => {
+    seedStreak(3, addAppDays(TODAY, -2));
+    seedStudyDay(addAppDays(TODAY, -1), failedScore);
+    seedStudyDay(addAppDays(TODAY, -1));
+    seedStudyDay(TODAY);
+    expect(getActiveLearningStreak(learner, TODAY)).toBe(5);
   });
 });

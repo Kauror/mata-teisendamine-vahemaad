@@ -422,8 +422,6 @@ export type PingResponse = {
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || 'dev';
 
 // Server-side batch limits for the sync endpoint (untrusted client input).
-export const CLIENT_PENDING_ATTEMPTS_PER_SYNC = 20;
-export const CLIENT_PENDING_ACTIONS_PER_SYNC = 50;
 export const MAX_PENDING_ATTEMPTS_PER_SYNC = 50;
 export const MAX_PENDING_ACTIONS_PER_SYNC = 100;
 export const MAX_HISTORY_PULL_PER_SYNC = 300;

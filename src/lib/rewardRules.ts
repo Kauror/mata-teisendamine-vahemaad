@@ -1,6 +1,6 @@
 import { isLearner } from '@/lib/shared/types';
 import db from '@/lib/db';
-import { Learner, nowIso } from '@/lib/tasks';
+import { nowIso } from '@/lib/tasks';
 import { ensureCurrentRewardPolicy } from '@/lib/server/rewards/policy';
 
 // The reward configuration area in the parent hub stores a list of reward
@@ -109,64 +109,6 @@ export function updateRewardRule(id: number, input: RewardRuleInput) {
 export function deleteRewardRule(id: number) {
   const result = db.prepare('UPDATE reward_rules SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL').run(nowIso(), nowIso(), id);
   if (result.changes > 0) ensureCurrentRewardPolicy();
-}
-
-function ruleAppliesToLearner(scope: RewardLearnerScope, learner: Learner) {
-  return scope === 'both' || scope === learner;
-}
-
-// Grants any learning-streak rewards that fire when `learner`'s study streak
-// reaches a configured threshold on `streakDate`. Called from inside the study
-// reward transaction in learningPoints, so the ledger entries and award rows are
-// committed atomically with the rest of the attempt's reward. The unique index
-// on (ruleId, learner, streakDate) makes this idempotent: a given streak hits a
-// given threshold on exactly one date, so each milestone pays out once.
-export function awardLearningStreakRewards(opts: {
-  learner: Learner;
-  streakLength: number;
-  streakDate: string;
-  attemptId: number;
-  createdAt: string;
-}): AwardedStreakReward[] {
-  const { learner, streakLength, streakDate, attemptId, createdAt } = opts;
-  if (streakLength <= 0) return [];
-
-  const rules = db.prepare(`
-    SELECT id, type, thresholdDays, rewardStars, learnerScope, enabled
-    FROM reward_rules
-    WHERE deletedAt IS NULL AND enabled = 1 AND type = 'learning_streak' AND thresholdDays = ?
-  `).all(streakLength) as RewardRuleRow[];
-
-  const awarded: AwardedStreakReward[] = [];
-  for (const row of rules) {
-    const rule = mapRow(row);
-    if (!ruleAppliesToLearner(rule.learnerScope, learner)) continue;
-
-    const ledger = db.prepare(`
-      INSERT INTO point_ledger (learner, amount, source, sourceId, description, createdAt, metadataJson)
-      VALUES (?, ?, 'reward_streak', ?, ?, ?, ?)
-    `).run(
-      learner,
-      rule.rewardStars,
-      rule.id,
-      `Auhind: ${rule.thresholdDays} päeva seeria`,
-      createdAt,
-      JSON.stringify({ ruleId: rule.id, thresholdDays: rule.thresholdDays, streakLength, rewardStars: rule.rewardStars, triggeringAttemptId: attemptId })
-    );
-
-    const claim = db.prepare(`
-      INSERT OR IGNORE INTO reward_rule_awards (ruleId, learner, thresholdDays, streakLength, streakDate, amount, attemptId, ledgerEntryId, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(rule.id, learner, rule.thresholdDays, streakLength, streakDate, rule.rewardStars, attemptId, ledger.lastInsertRowid, createdAt);
-
-    if (claim.changes === 0) {
-      // Already paid out for this streak milestone — roll back the ledger entry.
-      db.prepare('DELETE FROM point_ledger WHERE id = ?').run(ledger.lastInsertRowid);
-      continue;
-    }
-    awarded.push({ ruleId: rule.id, thresholdDays: rule.thresholdDays, amount: rule.rewardStars });
-  }
-  return awarded;
 }
 
 // Reward rows linked to a specific attempt, used to surface earned rewards on

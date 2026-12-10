@@ -181,7 +181,6 @@ export const STICKER_PAGES: readonly StickerPage[] = [
 export const ALL_STICKERS: readonly Sticker[] = STICKER_PAGES.flatMap((page) => page.stickers);
 
 const STICKER_BY_ID = new Map(ALL_STICKERS.map((sticker) => [sticker.id, sticker]));
-const PAGE_BY_STICKER = new Map(STICKER_PAGES.flatMap((page) => page.stickers.map((sticker) => [sticker.id, page] as const)));
 
 export function stickerById(id: string) {
   return STICKER_BY_ID.get(id) ?? null;
@@ -189,10 +188,6 @@ export function stickerById(id: string) {
 
 export function pageById(id: string) {
   return STICKER_PAGES.find((page) => page.id === id) ?? null;
-}
-
-export function pageOfSticker(id: string) {
-  return PAGE_BY_STICKER.get(id) ?? null;
 }
 
 // Weighted pick among `missing`; `roll` is a number in [0, 1).

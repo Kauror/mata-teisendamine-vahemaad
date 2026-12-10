@@ -191,6 +191,13 @@ function roundCompetition(row: RoundRow): RoundView['competition'] {
 export function competitionSummaryFor(id: number, today = todayDateString()): CompetitionSummary {
   const row = db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(id) as CompetitionRow | undefined;
   if (!row) throw new KaardimangApiError('not_found', 'Võistlust ei leitud.');
+  return parentCompetitionSummary(row, today);
+}
+
+// The parent's view of one competition row. A finished competition shows the
+// standings frozen into resultsJson when it ended; only an open one (or an old
+// finished one without stored results) works its standings out from the points.
+export function parentCompetitionSummary(row: CompetitionRow, today = todayDateString()): CompetitionSummary {
   return competitionSummary(row, 'preview', today);
 }
 

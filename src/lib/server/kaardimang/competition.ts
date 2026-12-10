@@ -160,8 +160,13 @@ export function homeCompetition(today = todayDateString()): (CompetitionView & {
 }
 
 export function competitionHistory(limit = 10): CompetitionView[] {
+  return competitionHistoryRows(limit).map(competitionView);
+}
+
+// The newest competitions, newest first, after settling any that have ended.
+export function competitionHistoryRows(limit = 10): CompetitionRow[] {
   settleEndedCompetitions();
-  return (db.prepare('SELECT * FROM kaardimang_competitions ORDER BY id DESC LIMIT ?').all(limit) as CompetitionRow[]).map(competitionView);
+  return db.prepare('SELECT * FROM kaardimang_competitions ORDER BY id DESC LIMIT ?').all(limit) as CompetitionRow[];
 }
 
 export function countedRoundsToday(player: KaardimangPlayer, competitionId: number, today = todayDateString()): number {

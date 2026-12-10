@@ -4,23 +4,10 @@ import { getBalance, type Learner } from '@/lib/tasks';
 import { rebuildDailyLeaderboard, recordDailyLeaderboard } from '@/lib/leaderboard';
 import { isUncappedRunner, REWARD_ENGINE_VERSION, rewardPolicyByVersion, studyValueFactor, type RewardPolicyV2 } from '@/lib/server/rewards/policy';
 import { emitAttemptChange } from '@/lib/offline/server/attemptChanges';
-import { sprintAttemptQualifies } from '@/lib/sprintReward';
+import { attemptPasses, eligibleRewardAttempts, loadRewardPolicies, type RewardAttempt } from '@/lib/server/rewards/passingDays';
 import { recomputeSprintQualifications } from '@/lib/sprintQualification';
 
-export type ProjectionAttempt = {
-  id: number;
-  clientAttemptId: string | null;
-  learner: Learner;
-  exerciseId: string;
-  runnerId: string;
-  score: number;
-  questionCount: number;
-  completionDate: string;
-  effectiveCompletedAt: string;
-  rewardPolicyVersion: string;
-  subject?: string | null;
-  topic?: string | null;
-};
+export type ProjectionAttempt = RewardAttempt;
 
 export type CanonicalComponent = {
   attemptId: number;
@@ -68,9 +55,8 @@ export function projectCanonicalRewardsPure(
       const exerciseKey = `${attempt.runnerId}:${attempt.exerciseId}`;
       const attemptNumber = (exerciseCounts.get(exerciseKey) ?? 0) + 1;
       exerciseCounts.set(exerciseKey, attemptNumber);
-      const scorePercent = attempt.questionCount > 0 ? attempt.score / attempt.questionCount : 0;
-      const qualifies = policy.learning.learningPointsEnabled && scorePercent >= policy.learning.minimumScorePercent &&
-        sprintAttemptQualifies(attempt);
+      // The same test makes a day a study day everywhere (passingDays.ts).
+      const qualifies = attemptPasses(attempt, policy);
       const base = Math.max(policy.learning.minimumValue, policy.learning.baseValue - policy.learning.decayStep * (attemptNumber - 1));
       const remaining = Math.max(0, policy.learning.dailyCap - dailyAwarded);
       // The score tier and session length scale the decayed value (policy
@@ -132,35 +118,6 @@ export function projectCanonicalRewardsPure(
 // Policy versions are immutable, but the map is deliberately per call rather
 // than module-wide so a test database that reuses a version name never sees a
 // stale policy.
-function loadPolicies(attempts: ProjectionAttempt[]): Map<string, RewardPolicyV2> {
-  const versions = new Set(attempts.map((attempt) => attempt.rewardPolicyVersion));
-  const policies = new Map<string, RewardPolicyV2>();
-  for (const version of versions) {
-    const policy = rewardPolicyByVersion(version);
-    if (!policy) throw new Error(`Unknown reward policy ${version}.`);
-    policies.set(version, policy);
-  }
-  return policies;
-}
-
-function projectionAttempts(learner: Learner): ProjectionAttempt[] {
-  // Only authoritative, reward-eligible attempts feed the canonical projection.
-  // Attempts that were unpermitted, rejected for policy, or held for review are
-  // 'withheld'/'needs_review' and must never earn points, affect the daily cap or
-  // decay, contribute to a streak, or throw an unknown-policy error here (RTM-003).
-  // `deletedAt` is intentionally not a predicate: hiding a history row is only
-  // a display preference and cannot rewrite canonical accounting.
-  return stmt(`
-    SELECT id, clientAttemptId, learner, exerciseId, runnerId, score, questionCount,
-           completionDate, effectiveCompletedAt, rewardPolicyVersion, subject, topic
-    FROM attempts
-    WHERE learner = ? AND protocolVersion = 2 AND rewardPolicyVersion IS NOT NULL
-      AND rewardSettlementStatus = 'eligible'
-      AND completionDate IS NOT NULL AND effectiveCompletedAt IS NOT NULL
-      AND exerciseId IS NOT NULL AND runnerId IS NOT NULL
-  `).all(learner) as ProjectionAttempt[];
-}
-
 function latestComponents(attemptId: number) {
   return stmt(`
     SELECT c.componentKey, c.revision, c.canonicalAmount
@@ -390,8 +347,8 @@ export function applyRewardProjectionV2(
   triggerAttemptId: number,
   options: { faultInjector?: (stage: string) => void } = {}
 ): AppliedProjection {
-  const attempts = projectionAttempts(learner);
-  const policies = loadPolicies(attempts);
+  const attempts = eligibleRewardAttempts(learner);
+  const policies = loadRewardPolicies(attempts);
   const canonical = projectCanonicalRewardsPure(attempts, policies);
   const byAttempt = new Map<number, Map<string, CanonicalComponent>>();
   for (const component of canonical) {
