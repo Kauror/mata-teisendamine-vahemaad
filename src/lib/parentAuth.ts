@@ -79,7 +79,32 @@ export async function hasParentSession() {
   if (!isParentPasswordConfigured()) return false;
   const jar = await cookies();
   const payload = await verifySession(jar.get(PARENT_SESSION_COOKIE)?.value, 'parent');
-  return parentSessionMatchesCurrentVersion(db, payload);
+  if (parentSessionMatchesCurrentVersion(db, payload)) return true;
+  // The middleware cannot read the database, so it only checks the cookie's
+  // signature: a cookie from before a password change (or a revoked one) still
+  // turns on peek mode there. Delete such a cookie here, so peek mode ends on
+  // the next load instead of lasting until the cookie expires.
+  if (payload) expireParentCookies(jar);
+  return false;
+}
+
+type CookieJar = Awaited<ReturnType<typeof cookies>>;
+
+function expireParentCookies(jar: CookieJar) {
+  try {
+    for (const name of [PARENT_SESSION_COOKIE, PARENT_CSRF_COOKIE]) {
+      jar.set(name, '', {
+        httpOnly: name === PARENT_SESSION_COOKIE,
+        sameSite: 'strict',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+        maxAge: 0
+      });
+    }
+  } catch {
+    // A server component may not set cookies; the next API call (every parent
+    // page makes one) clears them instead.
+  }
 }
 
 export async function setParentSession() {

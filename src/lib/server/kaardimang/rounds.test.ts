@@ -5,7 +5,7 @@ import { isChildWritePath } from '@/lib/peekMode';
 import { KAARDIMANG_CHILD_ENABLED } from '@/lib/kaardimang/api';
 import { kaardimangHandlers } from '@/lib/server/kaardimang/http';
 import { type RoundState } from '@/lib/kaardimang/engine';
-import { answer as answerWithToken, getOverview, getRound, KaardimangApiError, optionTokenForTests, parentOverview, resetPreview, startRound, type KaardimangContext } from '@/lib/server/kaardimang/rounds';
+import { answer as answerWithToken, competitionSummaryFor, getOverview, getRound, KaardimangApiError, optionTokenForTests, parentOverview, resetPreview, startRound, type KaardimangContext } from '@/lib/server/kaardimang/rounds';
 
 // Button answers go in as the round's opaque option tokens (B5); these tests
 // name the place, so translate it the way the client's button would.
@@ -196,5 +196,11 @@ describe('Kaardimäng preview', () => {
   it('treats child map-game writes as child writes for peek mode', () => {
     expect(isChildWritePath('/api/kaardimang/rounds')).toBe(true);
     expect(isChildWritePath('/api/parent/kaardimang/preview/rounds')).toBe(false);
+  });
+});
+
+describe('competitionSummaryFor', () => {
+  it('refuses an unknown competition with not_found instead of reading an undefined row', () => {
+    expect(code(() => competitionSummaryFor(987654))).toBe('not_found');
   });
 });

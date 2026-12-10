@@ -333,7 +333,15 @@ export function updateTaskTemplate(id: number, input: TaskTemplateInput) {
 }
 
 export function deleteTaskTemplate(id: number) {
-  db.prepare('UPDATE task_templates SET deletedAt = ? WHERE id = ? AND deletedAt IS NULL').run(nowIso(), id);
+  // A soft delete alone left today's untouched instance on the child's list,
+  // and childDailyTasksDone kept counting it, so the shared daily bonus could
+  // never pay that day. Drop today's instance too if nobody has started it; a
+  // started, pending or completed one stays, as it is part of the day's record.
+  const remove = db.transaction(() => {
+    const result = db.prepare('UPDATE task_templates SET deletedAt = ? WHERE id = ? AND deletedAt IS NULL').run(nowIso(), id);
+    if (result.changes > 0) resetUntouchedInstanceForToday(id, todayDateString());
+  });
+  remove();
   invalidateTaskInstancePreparation();
 }
 
