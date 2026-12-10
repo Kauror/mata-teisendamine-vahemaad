@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import LogicVisualView from '@/app/components/logic/LogicVisualView';
 import {
   generateLogicSession,
@@ -16,24 +16,9 @@ import {
   type LogicPuzzleType,
   type LogicVisual
 } from '@/lib/logic/puzzles';
-import {
-  createRunnerSession,
-  ensureRunIdInCurrentUrl,
-  finalizeRunnerSession,
-  getCatalogueContract,
-  getLocalAttempt,
-  isExercisePermittedOffline,
-  loadRunnerSession,
-  RunnerNeedsNetworkError,
-  runnerStorageFailure,
-  syncNow
-} from '@/lib/offline/api';
-import type { CatalogueContract } from '@/lib/offline/api';
 import type { RunnerSessionV3 } from '@/lib/offline/records';
-import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
-import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '@/lib/offline/useRunnerLifecycle';
+import { useOfflineRunner } from '@/lib/offline/useOfflineRunner';
 import { useExerciseActive } from '@/lib/offline/useExerciseActive';
-import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
 import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 import type { Learner } from '@/lib/shared/types';
@@ -87,164 +72,56 @@ export default function LogicRunner({ learner, preview = false }: { learner: Lea
   const backLabel = preview ? '← Vanema ala' : '← Harjutused';
   const router = useRouter();
 
-  const [runId, setRunId] = useState<string | null>(null);
-  const [seed, setSeed] = useState<number | null>(null);
-  const [session, setSession] = useState<LogicPuzzle[]>([]);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
-  const [saved, setSaved] = useState(false);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [storageError, setStorageError] = useState('');
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const startedAtRef = useRef(new Date().toISOString());
-  const contractRef = useRef<CatalogueContract | null>(null);
+
+  const exerciseActive = useExerciseActive({ learner: preview ? null : learner, exerciseId, subject: LOGIC_SUBJECT, topic: LOGIC_TOPIC, category: LOGIC_CATEGORY });
+
+  const { seed, questions: session, sessionReady, storageError, restart } = useOfflineRunner<LogicPuzzle, ReviewItem, LogicRunnerState>({
+    identity: { learner, runnerId, exerciseId, subject: LOGIC_SUBJECT, topic: LOGIC_TOPIC, category: LOGIC_CATEGORY },
+    enabled: exerciseActive === true,
+    preview,
+    // Right after the parent turns Nuputamine on, the phone may still hold
+    // the catalogue in which it was hidden; a run stamped with that one
+    // would have its stars held. Fetch the current catalogue first.
+    waitForCatalogue: 'nuputamine-catalogue',
+    newRun: (nextSeed) => ({
+      questions: generateLogicSession(learner, nextSeed),
+      runnerState: { score: 0, selected: null, reviewItems: [], showStopConfirm: false }
+    }),
+    restore: (existing: LogicSession) => {
+      const state = existing.runnerState;
+      setIndex(existing.currentIndex);
+      setScore(state.score);
+      setSelected(state.selected);
+      setReviewItems(state.reviewItems);
+      setShowStopConfirm(state.showStopConfirm);
+    },
+    questionId: (puzzle) => puzzle.id,
+    track: (puzzles) => ({
+      progress: {
+        currentIndex: index,
+        currentPhase: index >= puzzles.length && puzzles.length ? 'result' : selected ? 'feedback' : 'question',
+        answers: reviewItems,
+        runnerState: { score, selected, reviewItems, showStopConfirm }
+      },
+      saveOn: [index, reviewItems, score, selected, puzzles.length, showStopConfirm],
+      timing: index < puzzles.length,
+      finished: puzzles.length > 0 && index >= puzzles.length
+    }),
+    finalPayload: (puzzles) => ({ questionCount: puzzles.length, score, questions: reviewItems }),
+    // The shared result screen shows the score, the stars' status and every
+    // puzzle again with its solution.
+    onFinalized: (outcome, runId) => router.push(`/tulemus?clientId=${encodeURIComponent(runId)}`)
+  });
+
   const current: LogicPuzzle | undefined = session[index];
   const answered = selected !== null;
   const correctOption = current ? current.options[current.correctIndex] : '';
   const isCorrect = Boolean(current && selected === correctOption);
-
-  const exerciseActive = useExerciseActive({ learner: preview ? null : learner, exerciseId, subject: LOGIC_SUBJECT, topic: LOGIC_TOPIC, category: LOGIC_CATEGORY });
-
-  // The parent's trial round lives only in this page's memory.
-  useEffect(() => {
-    if (!preview || sessionReady) return;
-    const nextSeed = Date.now();
-    setSeed(nextSeed);
-    setSession(generateLogicSession(learner, nextSeed));
-    setSessionReady(true);
-  }, [learner, preview, sessionReady]);
-
-  useEffect(() => {
-    if (preview || exerciseActive !== true || sessionReady) return;
-    let cancelled = false;
-    void (async () => {
-      const id = ensureRunIdInCurrentUrl();
-      setRunId(id);
-      const existing = await loadRunnerSession<LogicPuzzle, ReviewItem, LogicRunnerState, null>(id);
-      if (cancelled) return;
-      if (existing) {
-        if (existing.runnerId !== runnerId) throw new Error('See salvestatud jooks kuulub teisele harjutusele.');
-        const state = existing.runnerState;
-        startedAtRef.current = existing.startedAt;
-        contractRef.current = contractFromSession(existing);
-        setSeed(Number(existing.seed));
-        setSession(existing.questions);
-        setIndex(existing.currentIndex);
-        setScore(state.score);
-        setSelected(state.selected);
-        setReviewItems(state.reviewItems);
-        setShowStopConfirm(state.showStopConfirm);
-        setElapsedSeconds(Math.floor(existing.activeElapsedMs / 1000));
-        setSessionReady(true);
-        return;
-      }
-      if (await getLocalAttempt(id)) {
-        window.location.replace(`/tulemus?clientId=${encodeURIComponent(id)}`);
-        return;
-      }
-      // Right after the parent turns Nuputamine on, the phone may still hold
-      // the catalogue in which it was hidden; a run stamped with that one
-      // would have its stars held. Fetch the current catalogue first.
-      const match = { exerciseId, subject: LOGIC_SUBJECT, topic: LOGIC_TOPIC, category: LOGIC_CATEGORY };
-      // A sync already running (the app's own start-up pull) makes syncNow return
-      // early, so keep asking for a while; give up after about 15 s (offline).
-      for (let attempt = 0; attempt < 20 && !await isExercisePermittedOffline(learner, match); attempt += 1) {
-        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 750));
-        await syncNow('nuputamine-catalogue').catch(() => undefined);
-        if (cancelled) return;
-      }
-      if (cancelled) return;
-      const nextSeed = Date.now();
-      const questions = generateLogicSession(learner, nextSeed);
-      const contract = await getCatalogueContract(learner);
-      const capability = getOfflineRunnerCapability(runnerId);
-      if (!contract || !capability) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et harjutus ette valmistada.');
-      const startedAt = new Date().toISOString();
-      // Returns the stored session when an overlapping start already wrote one
-      // for this run id; the screen must show that session, not this one.
-      const created = await createRunnerSession<LogicPuzzle, ReviewItem, LogicRunnerState, null>({
-        runId: id,
-        learner,
-        runnerId,
-        exerciseId,
-        subject: LOGIC_SUBJECT,
-        topic: LOGIC_TOPIC,
-        category: LOGIC_CATEGORY,
-        seed: nextSeed,
-        questions,
-        answers: [],
-        currentIndex: 0,
-        currentPhase: 'question',
-        runnerState: { score: 0, selected: null, reviewItems: [], showStopConfirm: false },
-        catalogueVersion: contract.catalogueVersion,
-        rewardPolicyVersion: contract.rewardPolicyVersion,
-        generatorVersion: capability.generatorVersion,
-        runnerVersion: capability.runnerVersion,
-        rotationVersion: capability.rotationVersion,
-        startedAt
-      });
-      if (cancelled) return;
-      startedAtRef.current = created.startedAt;
-      contractRef.current = contract;
-      setSeed(Number(created.seed ?? nextSeed));
-      setSession(created.questions);
-      setSessionReady(true);
-    })().catch((error) => {
-      if (!cancelled) setStorageError(runnerStorageFailure(error).message);
-    });
-    return () => { cancelled = true; };
-  }, [exerciseActive, exerciseId, learner, preview, runnerId, sessionReady]);
-
-  const snapshotRef = useRunnerAutosave<LogicSession>({
-    currentIndex: index,
-    currentPhase: index >= session.length && session.length ? 'result' : selected ? 'feedback' : 'question',
-    answers: reviewItems,
-    activeElapsedMs: elapsedSeconds * 1000,
-    runnerState: { score, selected, reviewItems, showStopConfirm },
-    status: storageError ? 'paused' : 'active'
-  }, {
-    enabled: !preview && sessionReady && !saved && !storageError && !(session.length > 0 && index >= session.length),
-    runId,
-    setStorageError,
-    changes: [index, reviewItems, runId, saved, score, selected, session.length, sessionReady, showStopConfirm, storageError]
-  });
-
-  useVisibleElapsedTimer(sessionReady && !saved && !storageError && index < session.length, setElapsedSeconds);
-  useRunnerCheckpoint<LogicSession>({ enabled: !preview && sessionReady && !saved, runId, snapshotRef, setStorageError });
-
-  useEffect(() => {
-    if (preview || !sessionReady || !runId || index < session.length || saved || exerciseActive !== true || !session.length) return;
-    setSaved(true);
-
-    void (async () => {
-      await finalizeRunnerSession({
-        ...runnerFinalizeContract(runnerId, contractRef.current),
-        runId,
-        seed: seed ?? 0,
-        questionIds: session.map((puzzle) => puzzle.id),
-        learner,
-        subject: LOGIC_SUBJECT,
-        topic: LOGIC_TOPIC,
-        category: LOGIC_CATEGORY,
-        exerciseId,
-        startedAt: startedAtRef.current,
-        questionCount: session.length,
-        score,
-        elapsedSeconds: Math.max(1, elapsedSeconds),
-        questions: reviewItems
-      });
-      // The shared result screen shows the score, the stars' status and every
-      // puzzle again with its solution. A client-side move, like the other
-      // runners: a full page load would cut off the upload just started.
-      router.push(`/tulemus?clientId=${encodeURIComponent(runId)}`);
-    })().catch((error) => {
-      setSaved(false);
-      setStorageError(runnerStorageFailure(error).message);
-    });
-  }, [elapsedSeconds, exerciseActive, exerciseId, index, learner, preview, reviewItems, router, runId, runnerId, saved, score, seed, session, sessionReady]);
 
   const choose = (option: string) => {
     if ((!preview && exerciseActive !== true) || !current || answered || storageError) return;
@@ -302,7 +179,7 @@ export default function LogicRunner({ learner, preview = false }: { learner: Lea
             <p className='np-kind'>Proovimäng · {learner === 'kirsi' ? 'Kirsi' : 'Kiur'}</p>
             <h1 className='np-question'>{score}/{session.length} õiget</h1>
             <p className='np-rule'>Midagi ei salvestatud ja tähti ei antud.</p>
-            <button type='button' className='np-next' onClick={() => { setSessionReady(false); setIndex(0); setScore(0); setSelected(null); setReviewItems([]); }}>Uus rada</button>
+            <button type='button' className='np-next' onClick={() => { restart(); setIndex(0); setScore(0); setSelected(null); setReviewItems([]); }}>Uus rada</button>
             <Link className='np-back np-back-light' href={homeHref}>{backLabel}</Link>
           </article>
         </section>

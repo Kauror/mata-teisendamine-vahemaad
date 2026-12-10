@@ -1,26 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { shuffleWithSeed as shuffle } from '@/lib/random';
 import { formatStars } from '@/lib/formatStars';
 import { buildFirstSoundSession, KirsiFirstSoundTask } from '@/lib/kirsiFirstSoundTasks';
-import {
-  createRunnerSession,
-  ensureRunIdInCurrentUrl,
-  finalizeRunnerSession,
-  getCatalogueContract,
-  getLocalAttempt,
-  loadRunnerSession,
-  RunnerNeedsNetworkError,
-  runnerStorageFailure
-} from '@/lib/offline/api';
-import type { CatalogueContract } from '@/lib/offline/api';
 import type { RunnerSessionV3 } from '@/lib/offline/records';
-import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
-import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '@/lib/offline/useRunnerLifecycle';
+import { useOfflineRunner } from '@/lib/offline/useOfflineRunner';
 import { useExerciseActive } from '@/lib/offline/useExerciseActive';
-import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
 import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 
@@ -72,10 +59,6 @@ function getChoiceOptions(task: KirsiFirstSoundTask, seed: number) {
 }
 
 export default function KirsiFirstSoundPage() {
-  const [runId, setRunId] = useState<string | null>(null);
-  const [seed, setSeed] = useState<number | null>(null);
-  const [session, setSession] = useState<KirsiFirstSoundTask[]>([]);
-  const [optionOrder, setOptionOrder] = useState<Record<string, string[]>>({});
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [hintCount, setHintCount] = useState(0);
@@ -83,139 +66,52 @@ export default function KirsiFirstSoundPage() {
   const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
   const [reward, setReward] = useState<Reward>(null);
-  const [saved, setSaved] = useState(false);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [storageError, setStorageError] = useState('');
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const startedAtRef = useRef(new Date().toISOString());
-  const contractRef = useRef<CatalogueContract | null>(null);
+
+  const exerciseActive = useExerciseActive({ learner: 'kirsi', exerciseId: 'kirsi.reading.esimene-haalik', subject: 'lugemine', topic: 'esimene-haalik', category: 'Lugemine - esimene häälik' });
+
+  const runner = useOfflineRunner<KirsiFirstSoundTask, ReviewItem, FirstSoundRunnerState>({
+    identity: { learner: 'kirsi', runnerId: 'kirsi-first-sound', exerciseId: 'kirsi.reading.esimene-haalik', subject: 'lugemine', topic: 'esimene-haalik', category: 'Lugemine - esimene häälik' },
+    enabled: exerciseActive === true,
+    newRun: (nextSeed) => {
+      const questions = buildSession(nextSeed);
+      return {
+        questions,
+        optionOrder: Object.fromEntries(questions.map((task, taskIndex) => [task.id, getChoiceOptions(task, nextSeed + taskIndex * 1777)])),
+        runnerState: { score: 0, hintCount: 0, hintVisible: false, selectedLetter: null, reviewItems: [], showStopConfirm: false }
+      };
+    },
+    restore: (existing: FirstSoundSession) => {
+      const state = existing.runnerState;
+      setIndex(existing.currentIndex);
+      setScore(state.score);
+      setHintCount(state.hintCount);
+      setHintVisible(state.hintVisible);
+      setSelectedLetter(state.selectedLetter);
+      setReviewItems(state.reviewItems);
+      setShowStopConfirm(state.showStopConfirm);
+    },
+    questionId: (task) => task.id,
+    track: (tasks) => ({
+      progress: {
+        currentIndex: index,
+        currentPhase: index >= tasks.length && tasks.length ? 'result' : selectedLetter ? 'feedback' : 'question',
+        answers: reviewItems,
+        runnerState: { score, hintCount, hintVisible, selectedLetter, reviewItems, showStopConfirm }
+      },
+      saveOn: [hintCount, hintVisible, index, reviewItems, score, selectedLetter, tasks.length, showStopConfirm],
+      timing: index < tasks.length,
+      finished: tasks.length > 0 && index >= tasks.length
+    }),
+    finalPayload: (tasks) => ({ questionCount: tasks.length, score, questions: reviewItems }),
+    onFinalized: (outcome) => setReward((outcome.reward as Reward) ?? null)
+  });
+  const { seed, questions: session, sessionReady, storageError } = runner;
+  const optionOrder = useMemo(() => (runner.optionOrder ?? {}) as Record<string, string[]>, [runner.optionOrder]);
   const current: KirsiFirstSoundTask | undefined = session[index];
   const answered = selectedLetter !== null;
   const isCorrect = Boolean(current && selectedLetter === current.correctLetter);
   const options = useMemo(() => current ? (optionOrder[current.id] ?? current.options) : [], [current, optionOrder]);
-
-  const exerciseActive = useExerciseActive({ learner: 'kirsi', exerciseId: 'kirsi.reading.esimene-haalik', subject: 'lugemine', topic: 'esimene-haalik', category: 'Lugemine - esimene häälik' });
-
-  useEffect(() => {
-    if (exerciseActive !== true || sessionReady) return;
-    let cancelled = false;
-    void (async () => {
-      const id = ensureRunIdInCurrentUrl();
-      setRunId(id);
-      const existing = await loadRunnerSession<KirsiFirstSoundTask, ReviewItem, FirstSoundRunnerState, null>(id);
-      if (cancelled) return;
-      if (existing) {
-        if (existing.runnerId !== 'kirsi-first-sound') throw new Error('See salvestatud jooks kuulub teisele harjutusele.');
-        const state = existing.runnerState;
-        startedAtRef.current = existing.startedAt;
-        contractRef.current = contractFromSession(existing);
-        setSeed(Number(existing.seed));
-        setSession(existing.questions);
-        setOptionOrder((existing.optionOrder ?? {}) as Record<string, string[]>);
-        setIndex(existing.currentIndex);
-        setScore(state.score);
-        setHintCount(state.hintCount);
-        setHintVisible(state.hintVisible);
-        setSelectedLetter(state.selectedLetter);
-        setReviewItems(state.reviewItems);
-        setShowStopConfirm(state.showStopConfirm);
-        setElapsedSeconds(Math.floor(existing.activeElapsedMs / 1000));
-        setSessionReady(true);
-        return;
-      }
-      if (await getLocalAttempt(id)) {
-        window.location.replace(`/tulemus?clientId=${encodeURIComponent(id)}`);
-        return;
-      }
-      const nextSeed = Date.now();
-      const questions = buildSession(nextSeed);
-      const orderedOptions = Object.fromEntries(questions.map((task, taskIndex) => [task.id, getChoiceOptions(task, nextSeed + taskIndex * 1777)]));
-      const contract = await getCatalogueContract('kirsi');
-      const capability = getOfflineRunnerCapability('kirsi-first-sound');
-      if (!contract || !capability) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et harjutus ette valmistada.');
-      const startedAt = new Date().toISOString();
-      // Returns the stored session when an overlapping start already wrote one
-      // for this run id; the screen must show that session, not this one.
-      const created = await createRunnerSession<KirsiFirstSoundTask, ReviewItem, FirstSoundRunnerState, null>({
-        runId: id,
-        learner: 'kirsi',
-        runnerId: 'kirsi-first-sound',
-        exerciseId: 'kirsi.reading.esimene-haalik',
-        subject: 'lugemine',
-        topic: 'esimene-haalik',
-        category: 'Lugemine - esimene häälik',
-        seed: nextSeed,
-        questions,
-        optionOrder: orderedOptions,
-        answers: [],
-        currentIndex: 0,
-        currentPhase: 'question',
-        runnerState: { score: 0, hintCount: 0, hintVisible: false, selectedLetter: null, reviewItems: [], showStopConfirm: false },
-        catalogueVersion: contract.catalogueVersion,
-        rewardPolicyVersion: contract.rewardPolicyVersion,
-        generatorVersion: capability.generatorVersion,
-        runnerVersion: capability.runnerVersion,
-        rotationVersion: capability.rotationVersion,
-        startedAt
-      });
-      if (cancelled) return;
-      startedAtRef.current = created.startedAt;
-      contractRef.current = contract;
-      setSeed(Number(created.seed ?? nextSeed));
-      setSession(created.questions);
-      setOptionOrder((created.optionOrder ?? orderedOptions) as Record<string, string[]>);
-      setSessionReady(true);
-    })().catch((error) => {
-      if (!cancelled) setStorageError(runnerStorageFailure(error).message);
-    });
-    return () => { cancelled = true; };
-  }, [exerciseActive, sessionReady]);
-
-  const snapshotRef = useRunnerAutosave<FirstSoundSession>({
-    currentIndex: index,
-    currentPhase: index >= session.length && session.length ? 'result' : selectedLetter ? 'feedback' : 'question',
-    answers: reviewItems,
-    activeElapsedMs: elapsedSeconds * 1000,
-    runnerState: { score, hintCount, hintVisible, selectedLetter, reviewItems, showStopConfirm },
-    status: storageError ? 'paused' : 'active'
-  }, {
-    enabled: sessionReady && !saved && !storageError && !(session.length > 0 && index >= session.length),
-    runId,
-    setStorageError,
-    changes: [hintCount, hintVisible, index, reviewItems, runId, saved, score, selectedLetter, session.length, sessionReady, showStopConfirm, storageError]
-  });
-
-  useVisibleElapsedTimer(sessionReady && !saved && !storageError && index < session.length, setElapsedSeconds);
-  useRunnerCheckpoint<FirstSoundSession>({ enabled: sessionReady && !saved, runId, snapshotRef, setStorageError });
-
-  useEffect(() => {
-    if (!sessionReady || !runId || index < session.length || saved || exerciseActive !== true || !session.length) return;
-    setSaved(true);
-
-    void (async () => {
-      const outcome = await finalizeRunnerSession({
-        ...runnerFinalizeContract('kirsi-first-sound', contractRef.current),
-        runId,
-        seed: seed ?? 0,
-        questionIds: session.map((task) => task.id),
-        learner: 'kirsi',
-        subject: 'lugemine',
-        topic: 'esimene-haalik',
-        category: 'Lugemine - esimene häälik',
-        exerciseId: 'kirsi.reading.esimene-haalik',
-        startedAt: startedAtRef.current,
-        questionCount: session.length,
-        score,
-        elapsedSeconds: Math.max(1, elapsedSeconds),
-        questions: reviewItems
-      });
-      setReward((outcome.reward as Reward) ?? null);
-    })().catch((error) => {
-      setSaved(false);
-      setStorageError(runnerStorageFailure(error).message);
-    });
-  }, [elapsedSeconds, exerciseActive, index, reviewItems, runId, saved, score, seed, session, sessionReady]);
 
   const reset = () => {
     window.location.assign('/kirsi/lugemine/esimene-haalik');
