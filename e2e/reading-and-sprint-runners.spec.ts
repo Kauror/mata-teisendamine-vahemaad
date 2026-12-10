@@ -1,12 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test';
-import { authenticateFamily } from './auth';
+import { authenticateFamilyWithCatalogue } from './auth';
 import { navigateStable } from './navigation';
 
 // The runners with a start screen or their own clock (review 10.12, PR 7b):
 // a run starts, survives a reload, finishes once and then opens its result.
 
-test.beforeEach(async ({ page }) => authenticateFamily(page));
+// A run is made from the device's catalogue: on a fresh browser, wait for the
+// first sync, or the runner rightly asks for the internet.
+test.beforeEach(async ({ page }) => authenticateFamilyWithCatalogue(page));
 
 // A finished run is gone from the device's open runs: the same address opens
 // the saved result instead.
