@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { publicErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import {
   getLearningExerciseCatalog,
   isLearner,
@@ -12,13 +12,11 @@ import {
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function GET() {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const GET = withParent(async () => {
   return NextResponse.json({ exercises: getLearningExerciseCatalog() });
-}
+});
 
-export async function PATCH(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const PATCH = withParent(async (req: NextRequest) => {
   const jsonBody = await readJsonObjectRequest(req);
   if (jsonBody instanceof NextResponse) return jsonBody;
   const body = jsonBody;
@@ -36,4 +34,4 @@ export async function PATCH(req: NextRequest) {
   } catch (error) {
     return publicErrorResponse(error, 'Harjutust ei saanud muuta.', 400);
   }
-}
+});

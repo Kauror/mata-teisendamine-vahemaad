@@ -23,7 +23,7 @@ import { CHILD_PLAYERS, daysLeftEt, masteryOf, PLAYER_NAMES, scoreAnswer, viewOp
 import { todayDateString } from '@/lib/appDate';
 import { seededRng } from '@/lib/random';
 import { kaardimangAchievements } from '@/lib/server/kaardimang/achievements';
-import { activeCompetitionRow, COUNTED_ROUNDS_PER_DAY, countedRoundsToday, medalsOf, pendingNotices, playerLevel, standingsFor, type CompetitionRow } from '@/lib/server/kaardimang/competition';
+import { activeCompetitionRow, competitionView, COUNTED_ROUNDS_PER_DAY, countedRoundsToday, medalsOf, pendingNotices, playerLevel, type CompetitionRow } from '@/lib/server/kaardimang/competition';
 
 // Kaardimäng rounds on the server. A round is frozen when it starts
 // (questions, options, keys, data version) and then only moves forward one
@@ -190,21 +190,13 @@ function roundCompetition(row: RoundRow): RoundView['competition'] {
 // The parent area's view of any competition (no player's own counters).
 export function competitionSummaryFor(id: number, today = todayDateString()): CompetitionSummary {
   const row = db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(id) as CompetitionRow;
-  const summary = competitionSummary(row, 'preview', today);
-  return row.status !== 'active' && row.resultsJson ? { ...summary, standings: JSON.parse(row.resultsJson) } : summary;
+  return competitionSummary(row, 'preview', today);
 }
 
 function competitionSummary(row: CompetitionRow, learner: KaardimangLearner, today: string): CompetitionSummary {
   return {
-    id: row.id,
-    title: row.title,
-    views: JSON.parse(row.viewsJson) as string[],
-    startDate: row.startDate,
-    endDate: row.endDate,
-    rewards: JSON.parse(row.rewardsJson) as [number, number, number],
-    status: row.status,
+    ...competitionView(row),
     daysLeftEt: daysLeftEt(today, row.endDate),
-    standings: standingsFor(row.id),
     countedLeftToday: learner === 'preview' ? null : Math.max(0, COUNTED_ROUNDS_PER_DAY - countedRoundsToday(learner, row.id, today))
   };
 }

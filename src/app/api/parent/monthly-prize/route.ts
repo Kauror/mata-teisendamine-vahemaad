@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { publicErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { ensureMonthlyPrizeAwarded, getMonthlyPrizeStars, getMonthlyStanding, setMonthlyPrizeStars } from '@/lib/monthlyCompetition';
 
 export const dynamic = 'force-dynamic';
@@ -12,13 +12,11 @@ function payload() {
   return { prizeStars: getMonthlyPrizeStars(), standing: getMonthlyStanding() };
 }
 
-export async function GET() {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const GET = withParent(async () => {
   return NextResponse.json(payload());
-}
+});
 
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const POST = withParent(async (req: NextRequest) => {
   try {
     const jsonBody = await readJsonObjectRequest(req);
     if (jsonBody instanceof NextResponse) return jsonBody;
@@ -28,4 +26,4 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return publicErrorResponse(error, 'Auhinda ei saanud salvestada.', 400);
   }
-}
+});

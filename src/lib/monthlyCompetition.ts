@@ -1,3 +1,4 @@
+import { isLearner } from '@/lib/shared/types';
 import db from '@/lib/db';
 import { nowIso, todayDateString, type Learner } from '@/lib/tasks';
 
@@ -73,7 +74,7 @@ function trophyAdjustmentsForMonth(month: string): Record<Learner, number> {
     .all(month) as Array<{ learner: string; total: number }>;
   const totals: Record<Learner, number> = { kiur: 0, kirsi: 0 };
   for (const row of rows) {
-    if (row.learner === 'kiur' || row.learner === 'kirsi') totals[row.learner] = row.total;
+    if (isLearner(row.learner)) totals[row.learner] = row.total;
   }
   return totals;
 }
@@ -213,7 +214,7 @@ function appliedMonthlyPrize(month: string): Record<Learner, number> {
   `).all(month) as Array<{ learner: string; total: number }>;
   const applied: Record<Learner, number> = { kiur: 0, kirsi: 0 };
   for (const row of rows) {
-    if (row.learner === 'kiur' || row.learner === 'kirsi') applied[row.learner] = row.total;
+    if (isLearner(row.learner)) applied[row.learner] = row.total;
   }
   return applied;
 }

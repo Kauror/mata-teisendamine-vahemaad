@@ -4,6 +4,7 @@ import { KIUR_MATH_TOPICS } from '@/lib/kiurMathTopics';
 import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
 import { LOGIC_CATEGORY, LOGIC_SUBJECT, LOGIC_TOPIC, logicExerciseId, logicRoute } from '@/lib/logic/puzzles';
 import { nowIso, todayDateString, type Learner } from '@/lib/tasks';
+import { isLearner } from '@/lib/shared/types';
 import { DAILY_EXERCISE_LIMIT, selectTodaysLearningExercises as selectTodaysLearningExercisesPure } from '@/lib/shared/rotation';
 import type { LearningExerciseStatus, LearningExerciseSubject } from '@/lib/shared/types';
 
@@ -195,7 +196,7 @@ const DEFAULT_STATUS: Record<string, LearningExerciseStatus> = {
 function parseLearnerScope(value: string): Learner[] {
   try {
     const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.filter((learner): learner is Learner => learner === 'kiur' || learner === 'kirsi') : [];
+    return Array.isArray(parsed) ? parsed.filter(isLearner) : [];
   } catch {
     return [];
   }
@@ -351,9 +352,7 @@ export function updateChildLearningExerciseStatus(exerciseId: string, learner: L
   `).run(exerciseId, learner, status, nowIso());
 }
 
-export function isLearner(value: unknown): value is Learner {
-  return value === 'kiur' || value === 'kirsi';
-}
+export { isLearner };
 
 export function isLearningExerciseStatus(value: unknown): value is LearningExerciseStatus {
   return value === 'hidden' || value === 'rotation' || value === 'permanent';

@@ -6,6 +6,7 @@ import {
   activeCompetition,
   cancelCompetition,
   competitionHistory,
+  competitionView,
   createCompetition,
   deleteCompetition,
   endCompetitionNow,
@@ -17,7 +18,7 @@ import {
   setPlayerLevel,
   standingsFor
 } from '@/lib/server/kaardimang/competition';
-import { answer as answerWithToken, getOverview, getRound, markShown, optionTokenForTests, startRound, type KaardimangContext } from '@/lib/server/kaardimang/rounds';
+import { answer as answerWithToken, competitionSummaryFor, getOverview, getRound, markShown, optionTokenForTests, startRound, type KaardimangContext } from '@/lib/server/kaardimang/rounds';
 
 // Button answers go in as the round's opaque option tokens (B5); these tests
 // name the place, so translate it the way the client's button would.
@@ -181,6 +182,22 @@ describe('Kaardimäng family competition', () => {
     expect(medalsOf('kiur')[0]).toMatchObject({ place: 1, stars: 20 });
     expect(() => endCompetitionNow(competition.id)).toThrow('Seda võistlust ei käi.');
     expect((db.prepare("SELECT COUNT(*) AS n FROM point_ledger WHERE source = 'kaardimang_prize'").get() as { n: number }).n).toBe(1);
+  });
+
+  it('builds the player, parent and history views of a competition from one view', () => {
+    const competition = createCompetition({ title: 'Eesti', views: ['estonia'], days: 3 });
+    play(as('kiur'), start(as('kiur')).roundId);
+    const row = () => db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(competition.id) as Parameters<typeof competitionView>[0];
+    const { daysLeftEt, countedLeftToday, ...overviewBase } = getOverview(as('kiur')).competition!;
+    expect(overviewBase).toEqual(competitionView(row()));
+    expect(countedLeftToday).toBe(2);
+    expect(competitionSummaryFor(competition.id)).toEqual({ ...competitionView(row()), daysLeftEt, countedLeftToday: null });
+    endCompetitionNow(competition.id);
+    // Ended: the frozen table, even after its rounds change.
+    const frozenTable = competitionView(row()).standings;
+    db.prepare('DELETE FROM kaardimang_points').run();
+    expect(competitionSummaryFor(competition.id).standings).toEqual(frozenTable);
+    expect(competitionHistory()[0]).toEqual(competitionView(row()));
   });
 });
 

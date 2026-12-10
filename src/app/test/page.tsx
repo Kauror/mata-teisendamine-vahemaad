@@ -1,5 +1,6 @@
 'use client';
 
+import { isLearner } from '@/lib/shared/types';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Difficulty, GeneratedQuestion } from '@/lib/types';
@@ -113,7 +114,7 @@ function TestPageContent() {
   // the server would re-generate it with the new generator and reject it.
   const generatorVersionRef = useRef<string | null>(null);
   const exerciseIdRef = useRef<string | null>(exerciseIdParam);
-  const learnerId: 'kiur' | 'kirsi' | null = learner === 'kiur' || learner === 'kirsi' ? learner : null;
+  const learnerId: 'kiur' | 'kirsi' | null = isLearner(learner) ? learner : null;
 
   // Only the catalogue-managed subjects are gated; anything else is allowed.
   const exerciseActive = useExerciseActive({

@@ -1,6 +1,8 @@
 import type { LearningExerciseStatus, LearningExerciseSubject } from '@/lib/shared/types';
 
-export type Learner = 'kiur' | 'kirsi';
+import type { Learner } from '@/lib/shared/types';
+
+export type { Learner };
 export type AssignmentMode = 'kiur' | 'kirsi' | 'both_independent' | 'first_completer';
 export type RecurrenceType = 'once' | 'daily' | 'weekdays' | 'weekends' | 'selected_weekdays';
 export type StoreVisibility = 'kiur' | 'kirsi' | 'both';
@@ -98,4 +100,4 @@ export type MonthlyPrize = { prizeStars: number; standing: MonthlyStanding };
 export type WeeklyChildDigest = { exercises: number; accuracyPercent: number; starsEarned: number; trophies: number; streak: number };
 export type WeeklyDigest = { from: string; to: string; learners: Record<Learner, WeeklyChildDigest> };
 
-export const LEARNERS: readonly Learner[] = ['kiur', 'kirsi'];
+export { LEARNERS } from '@/lib/shared/types';

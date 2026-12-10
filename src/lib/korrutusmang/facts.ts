@@ -7,6 +7,7 @@
 
 import { randomInt, shuffleWithRng, type RNG } from '@/lib/random';
 import { DIVIDE, TIMES } from '@/lib/korrutusmang/signs';
+import { numberOptions } from '@/lib/korrutusmang/options';
 import type { KmFact, KmQuestion } from '@/lib/korrutusmang/types';
 
 export function factKey(fact: KmFact) {
@@ -54,21 +55,6 @@ export function strategyFor(table: number, other: number): { how: string; why: s
     default:
       return { how: `${times(table, other)} = ${product}.`, why: 'Korrutamine on sama arvu liitmine mitu korda.' };
   }
-}
-
-export function numberOptions(rng: RNG, answer: number, near: number[]): string[] {
-  const options = new Set<number>([answer]);
-  for (const value of near) {
-    if (options.size >= 3) break;
-    if (value >= 0 && value !== answer) options.add(value);
-  }
-  let spread = 1;
-  while (options.size < 3) {
-    if (answer + spread >= 0) options.add(answer + spread);
-    if (options.size < 3 && answer - spread >= 0) options.add(answer - spread);
-    spread += 1;
-  }
-  return shuffleWithRng(rng, [...options].map(String));
 }
 
 // "7 × 4 = ?" — the order of the factors varies, the strategy follows the table.

@@ -1,6 +1,7 @@
 import { CANONICAL_EARNED_STARS_SQL, CANONICAL_REVIEW_REASON_SQL } from '@/lib/server/attempts/canonicalAttemptProjection';
 import { historyLearnerClause } from '@/lib/server/historyLearnerFilter';
 import type { Learner } from '@/lib/tasks';
+import { getDb } from '@/lib/server/lazyDb';
 
 export type HistoryRowFilter = {
   learner?: Learner | null;
@@ -11,10 +12,6 @@ export type HistoryRowFilter = {
 };
 
 export type HistoryRow = { id: number; createdAt: string };
-
-async function getDb() {
-  return (await import('@/lib/db')).default;
-}
 
 // The history row shape, shared by /api/history and /api/home-summary so the
 // home cards show exactly what the history page does, with the same learner

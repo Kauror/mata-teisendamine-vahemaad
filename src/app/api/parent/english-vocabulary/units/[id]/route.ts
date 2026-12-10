@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { VOCAB_LEARNER } from '@/lib/vocabulary/constants';
 import { vocabErrorResponse } from '@/lib/server/vocabulary/http';
 import { getParentUnitWords } from '@/lib/server/vocabulary/overview';
@@ -11,8 +11,7 @@ export const runtime = 'nodejs';
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(_req: NextRequest, { params }: Params) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const GET = withParent(async (_req: NextRequest, { params }: Params) => {
   const { id } = await params;
   try {
     if (!getUnit(id)) throw new VocabNotFoundError('Õppetükki ei leitud.');
@@ -20,10 +19,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
   } catch (error) {
     return vocabErrorResponse(error);
   }
-}
+});
 
-export async function PATCH(req: NextRequest, { params }: Params) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const PATCH = withParent(async (req: NextRequest, { params }: Params) => {
   const { id } = await params;
   const jsonBody = await readJsonObjectRequest(req);
   if (jsonBody instanceof NextResponse) return jsonBody;
@@ -33,10 +31,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   } catch (error) {
     return vocabErrorResponse(error);
   }
-}
+});
 
-export async function DELETE(_req: NextRequest, { params }: Params) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const DELETE = withParent(async (_req: NextRequest, { params }: Params) => {
   const { id } = await params;
   try {
     deleteUnit(id);
@@ -44,4 +41,4 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   } catch (error) {
     return vocabErrorResponse(error);
   }
-}
+});

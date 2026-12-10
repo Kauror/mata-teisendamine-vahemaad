@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { deviceDecision } from '@/lib/server/deviceAccess';
 import { actionIdFrom, readJsonObject, revisionFrom, runJsonRoute, serverErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
+import { requireParentSession } from '@/lib/server/http/parentGuard';
 import { ACTION_ID_PATTERN, TEXTBOOK_ERROR_STATUS, type TextbookErrorResponse } from '@/lib/textbook/api';
 import { childContext, previewContext, TextbookApiError, type TextbookContext } from '@/lib/server/textbook/context';
 import { completeLesson, getCourseOverview, getLesson, getUnitDetail } from '@/lib/server/textbook/learner';
@@ -64,7 +64,7 @@ export function sessionSegment(value: string | undefined): string {
 }
 
 export async function requireParent() {
-  if (!await hasParentSession()) throw new TextbookApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+  await requireParentSession();
 }
 
 type Scope = 'child' | 'preview';

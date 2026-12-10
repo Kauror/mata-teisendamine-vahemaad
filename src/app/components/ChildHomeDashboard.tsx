@@ -15,7 +15,7 @@ import { CHILD_PAGE_DATA_PRELOAD, childPageDataPreloads } from '@/lib/childPageD
 import { getYesterdayPointsSummary } from '@/lib/dailyPointsSummary';
 import { todayDateString } from '@/lib/appDate';
 import { reserveStorageKey } from '@/lib/reservedHeight';
-import { Learner } from '@/lib/tasks';
+import type { Learner } from '@/lib/shared/types';
 import { CHILD_PROFILES } from '@/lib/profiles';
 
 type ChildProfile = {

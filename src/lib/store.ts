@@ -1,5 +1,6 @@
 import db from '@/lib/db';
 import { appDayTextBracket, notDatePrefixed } from '@/lib/appDayWindow';
+import { calendarDateEt } from '@/lib/formatDate';
 import { formatStars } from '@/lib/formatStars';
 import { isStickerAlbumEnabled, stickerAlbumSwitches } from '@/lib/stickerAlbum';
 import { getStreakFreezeState } from '@/lib/streakFreeze';
@@ -55,11 +56,6 @@ const WEEKDAY_NAMES = ['esmaspäeval', 'teisipäeval', 'kolmapäeval', 'neljapä
 function weekdayForDate(date: string) {
   const day = new Date(`${date}T12:00:00Z`).getUTCDay();
   return day === 0 ? 7 : day;
-}
-
-function formatDate(date: string) {
-  const [year, month, day] = date.split('-');
-  return `${day}.${month}.${year}`;
 }
 
 function parseWeekdays(raw: string | null) {
@@ -183,7 +179,7 @@ function itemState(item: StoreItemRow, learner: Learner, balance: number, date: 
     stateLabel = 'Pole saadaval';
   } else if (item.availableFrom && item.availableFrom > date) {
     state = 'not_available_yet';
-    stateLabel = `Saadaval alates: ${formatDate(item.availableFrom)}`;
+    stateLabel = `Saadaval alates: ${calendarDateEt(item.availableFrom)}`;
   } else if (item.availableUntil && item.availableUntil < date) {
     state = 'expired';
     stateLabel = 'Pole saadaval';

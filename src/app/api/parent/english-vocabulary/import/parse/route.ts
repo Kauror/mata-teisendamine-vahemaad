@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { suggestImportMapping } from '@/lib/vocabulary/importPlan';
 import { vocabErrorResponse } from '@/lib/server/vocabulary/http';
 import { MAX_UPLOAD_BYTES, readSpreadsheet } from '@/lib/server/vocabulary/spreadsheet';
@@ -10,8 +10,7 @@ export const runtime = 'nodejs';
 
 // Step 1 of the import: read the uploaded file (raw request body) into tables
 // and suggest a column mapping. Nothing is stored.
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const POST = withParent(async (req: NextRequest) => {
   // The 5 MB limit holds while reading, also without Content-Length
   // (audit 4.12 P3: a chunked upload was buffered whole before the check).
   try {
@@ -31,4 +30,4 @@ export async function POST(req: NextRequest) {
     if (error instanceof PublicRequestError && error.status === 413) return NextResponse.json({ message: 'Fail on suurem kui 5 MB.' }, { status: 413 });
     return vocabErrorResponse(error);
   }
-}
+});

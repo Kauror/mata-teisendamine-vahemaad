@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { getParentDashboard } from '@/lib/tasks';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function GET() {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const GET = withParent(async () => {
   return NextResponse.json(getParentDashboard());
-}
+});

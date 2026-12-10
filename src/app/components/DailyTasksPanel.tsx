@@ -18,6 +18,7 @@ import { achievementLabel, starsTooltip, streakTooltip, trophiesTooltip } from '
 import { metricLabel, metricText } from '@/lib/metricDisplay';
 import { Modal } from '@/app/components/Modal';
 import { CHILD_PROFILES } from '@/lib/profiles';
+import type { Learner } from '@/lib/shared/types';
 
 // Display-only shortening. The stored title stays "Täiuslik nädal" — only the
 // badge caption shrinks, because three captions have to share one row without
@@ -26,7 +27,6 @@ import { CHILD_PROFILES } from '@/lib/profiles';
 // title would otherwise silently stop being shortened and wrap the row again.
 const SHORT_ACHIEVEMENT_TITLES: Partial<Record<Achievement['kind'], string>> = { weekly: 'Nädal' };
 
-type Learner = 'kiur' | 'kirsi';
 
 type ChildTask = {
   assignmentId: number;

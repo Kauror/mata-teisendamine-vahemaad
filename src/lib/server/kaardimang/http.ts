@@ -1,7 +1,8 @@
+import { isLearner } from '@/lib/shared/types';
 import { NextRequest, NextResponse } from 'next/server';
 import { deviceDecision } from '@/lib/server/deviceAccess';
 import { actionIdFrom, readJsonObject, revisionFrom, runJsonRoute, serverErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
+import { requireParentSession } from '@/lib/server/http/parentGuard';
 import { ACTION_ID_PATTERN } from '@/lib/textbook/api';
 import { KAARDIMANG_CHILD_ENABLED, KAARDIMANG_ERROR_STATUS, ROUND_ID_PATTERN, type KaardimangErrorResponse, type KaardimangScope } from '@/lib/kaardimang/api';
 import { CHILD_PLAYERS, isPlayer, PARENT_PLAYERS } from '@/lib/kaardimang/competition';
@@ -19,12 +20,12 @@ import { answer, competitionSummaryFor, getOverview, getRound, KaardimangApiErro
 
 async function contextFor(scope: KaardimangScope, req: NextRequest): Promise<KaardimangContext> {
   if (scope === 'preview') {
-    if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+    await requireParentSession();
     return { scope, learner: 'preview' };
   }
   const player = new URL(req.url).searchParams.get('player');
   if (scope === 'parent') {
-    if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+    await requireParentSession();
     if (!isPlayer(player) || !PARENT_PLAYERS.includes(player)) throw new KaardimangApiError('invalid_request', 'Vali, kes mängib.');
     return { scope, learner: player };
   }
@@ -38,7 +39,7 @@ async function contextFor(scope: KaardimangScope, req: NextRequest): Promise<Kaa
 // Child writes: a device bound to the other child may not play as this one.
 async function writeContextFor(scope: KaardimangScope, req: NextRequest): Promise<KaardimangContext> {
   const context = await contextFor(scope, req);
-  if (scope === 'child' && (context.learner === 'kiur' || context.learner === 'kirsi')) {
+  if (scope === 'child' && isLearner(context.learner)) {
     const decision = await deviceDecision(req, context.learner);
     if (!decision.ok) throw new KaardimangApiError('forbidden', decision.message);
   }
@@ -122,7 +123,7 @@ export function kaardimangHandlers(scope: KaardimangScope) {
 }
 
 async function asParent<T>(work: () => T) {
-  if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+  await requireParentSession();
   try {
     return work();
   } catch (error) {
@@ -143,13 +144,13 @@ function parentCompetitionView() {
 export const parentKaardimangHandlers = {
   overview: {
     GET: () => run(async () => {
-      if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+      await requireParentSession();
       return parentOverview();
     })
   },
   previewReset: {
     POST: (req: NextRequest) => run(async () => {
-      if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+      await requireParentSession();
       actionIdOf(await readJson(req));
       return resetPreview();
     })
