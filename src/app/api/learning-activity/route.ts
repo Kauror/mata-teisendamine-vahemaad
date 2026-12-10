@@ -1,3 +1,4 @@
+import { isLearner } from '@/lib/shared/types';
 import { NextResponse } from 'next/server';
 import { queryLearningActivity } from '@/lib/server/learningActivity';
 import { timelineResponse } from '@/lib/server/timelinePage';
@@ -11,7 +12,7 @@ export const runtime = 'nodejs';
 export async function GET(request: Request) {
   const search = new URL(request.url).searchParams;
   const rawLearner = search.get('learner');
-  const learner = rawLearner === 'kiur' || rawLearner === 'kirsi' ? rawLearner : null;
+  const learner = isLearner(rawLearner) ? rawLearner : null;
   if (rawLearner && !learner) return NextResponse.json({ code: 'invalid_filter' }, { status: 400 });
   const page = timelineResponse(search, ({ limit, before }) => queryLearningActivity({ learner, limit, before }), (row) => row.createdAt);
   return NextResponse.json(page.body, { status: page.status });

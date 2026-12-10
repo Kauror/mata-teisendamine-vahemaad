@@ -2,7 +2,9 @@ import db, { stmt } from '@/lib/db';
 import { learnersForMode as sharedLearnersForMode, taskAppliesOnDate as sharedTaskAppliesOnDate } from '@/lib/shared/taskProjection';
 import { emitTaskChangeForAssignment } from '@/lib/offline/server/taskChanges';
 
-export type Learner = 'kiur' | 'kirsi';
+import { isLearner, type Learner } from '@/lib/shared/types';
+
+export type { Learner };
 export type AssignmentMode = 'kiur' | 'kirsi' | 'both_independent' | 'first_completer';
 export type RecurrenceType = 'once' | 'daily' | 'weekdays' | 'weekends' | 'selected_weekdays';
 export type AssignmentStatus = 'active' | 'completed' | 'missed' | 'locked' | 'pending_approval';
@@ -82,7 +84,7 @@ export function getBalances(): Record<Learner, number> {
   const rows = stmt('SELECT learner, COALESCE(SUM(amount), 0) as balance FROM point_ledger GROUP BY learner').all() as Array<{ learner: Learner; balance: number }>;
   const balances: Record<Learner, number> = { kiur: 0, kirsi: 0 };
   for (const row of rows) {
-    if (row.learner === 'kiur' || row.learner === 'kirsi') balances[row.learner] = Math.max(0, row.balance);
+    if (isLearner(row.learner)) balances[row.learner] = Math.max(0, row.balance);
   }
   return balances;
 }
@@ -331,7 +333,15 @@ export function updateTaskTemplate(id: number, input: TaskTemplateInput) {
 }
 
 export function deleteTaskTemplate(id: number) {
-  db.prepare('UPDATE task_templates SET deletedAt = ? WHERE id = ? AND deletedAt IS NULL').run(nowIso(), id);
+  // A soft delete alone left today's untouched instance on the child's list,
+  // and childDailyTasksDone kept counting it, so the shared daily bonus could
+  // never pay that day. Drop today's instance too if nobody has started it; a
+  // started, pending or completed one stays, as it is part of the day's record.
+  const remove = db.transaction(() => {
+    const result = db.prepare('UPDATE task_templates SET deletedAt = ? WHERE id = ? AND deletedAt IS NULL').run(nowIso(), id);
+    if (result.changes > 0) resetUntouchedInstanceForToday(id, todayDateString());
+  });
+  remove();
   invalidateTaskInstancePreparation();
 }
 

@@ -1,3 +1,4 @@
+import { isLearner } from '@/lib/shared/types';
 import { NextResponse } from 'next/server';
 import { decodeHistoryCursor, encodeHistoryCursor, historyPageLimit } from '@/lib/server/historyCursor';
 import { queryHistoryRows } from '@/lib/server/historyRows';
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
   }
 
   const rawLearner = search.get('learner');
-  const learner = rawLearner === 'kiur' || rawLearner === 'kirsi' ? rawLearner : null;
+  const learner = isLearner(rawLearner) ? rawLearner : null;
   const subject = search.get('subject');
   const topic = search.get('topic');
   if ((rawLearner && !learner) || [subject, topic].some((value) => value && value.length > 64)) {

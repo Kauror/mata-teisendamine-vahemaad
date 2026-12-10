@@ -31,7 +31,8 @@ const PINNED = [
   '23:sticker_album:4c53d7b121666a51b5c00478a7263f50a6f4b206e147a3afe4a87afdf1afa533',
   '24:korrutusmang:427ff14c462c2068883928652101748656568a7aae3ade0795bb6116cf70f8d6',
   '25:korrutusmang_game:752b47c7d39560e329c56a447171faee5484b1a86cbdbbffd3c4366d22aa623e',
-  '26:korrutusmang_new_crowns:6fc23d9b08cc9dbbc82510d432d2fa0c382199412927a3863765376df76ba910'
+  '26:korrutusmang_new_crowns:6fc23d9b08cc9dbbc82510d432d2fa0c382199412927a3863765376df76ba910',
+  '27:point_gift_client_id:ed5836e8e0e394747c62cf39b45d3eb4e603c5497320dc62206f97a41ac5da61'
 ].join('\n');
 
 describe('migration checksums', () => {

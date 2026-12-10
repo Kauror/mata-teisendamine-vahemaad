@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Celebration from '@/app/components/Celebration';
 import { readPeekMode } from '@/app/components/usePeekMode';
+import { calendarDateEt } from '@/lib/formatDate';
 import { formatStars } from '@/lib/formatStars';
 import { starWord } from '@/lib/history';
 import type { KaardimangNotice, KaardimangScope } from '@/lib/kaardimang/api';
@@ -22,10 +23,6 @@ import { Modal } from '@/app/components/Modal';
 type Client = ReturnType<typeof createKaardimangClient>;
 
 const key = (notice: KaardimangNotice) => `${notice.kind}:${notice.competitionId}`;
-
-function dateEt(date: string) {
-  return date.split('-').reverse().join('.');
-}
 
 function useOtherDialogOpen() {
   const [open, setOpen] = useState(false);
@@ -68,7 +65,7 @@ export default function KaardimangNotices({ notices, player, scope, client }: { 
       <Modal titleId='km-lastdays-title' onClose={dismiss} className='km-notice km-lastdays' backdropClassName='km-notice-backdrop'>
         <span className='km-notice-emoji' aria-hidden>⏳</span>
         <h2 id='km-lastdays-title'>Viimased päevad mängida!</h2>
-        <p className='km-notice-sub'>Võistlus „{current.title}“ lõpeb {dateEt(current.endDate)}: {current.daysLeftEt}.</p>
+        <p className='km-notice-sub'>Võistlus „{current.title}“ lõpeb {calendarDateEt(current.endDate)}: {current.daysLeftEt}.</p>
         <p className='km-notice-me'>Sinu seis: {current.me.rank}. koht · {current.me.points} p</p>
         <button type='button' className='next-button' onClick={dismiss}>Selge, lähen mängima!</button>
       </Modal>
@@ -82,7 +79,7 @@ export default function KaardimangNotices({ notices, player, scope, client }: { 
     <Modal titleId='km-finale-title' onClose={dismiss} className='km-notice km-finale' backdropClassName='km-notice-backdrop' decoration={<Celebration />} dataAttributes={{ 'data-won': won ? 'true' : undefined }}>
       <span className='km-notice-emoji km-finale-emoji' aria-hidden>{won ? '👑' : '🏁'}</span>
       <h2 id='km-finale-title'>{won ? `Sa võitsid, ${PLAYER_NAMES[player]}!` : 'Võistlus on läbi!'}</h2>
-      <p className='km-notice-sub'>„{current.title}“ · lõppes {dateEt(current.endDate)}</p>
+      <p className='km-notice-sub'>„{current.title}“ · lõppes {calendarDateEt(current.endDate)}</p>
       <ol className='km-podium' aria-label='Esikolmik'>
         {podium.map((row, index) => (
           <li key={row.player} data-place={row.rank} data-me={row.player === player ? 'true' : undefined} style={{ '--km-podium-order': index } as React.CSSProperties}>

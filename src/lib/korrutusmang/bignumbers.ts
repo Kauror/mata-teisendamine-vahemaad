@@ -6,7 +6,7 @@
 
 import { randomInt, shuffleWithRng, type RNG } from '@/lib/random';
 import { DIVIDE, TIMES } from '@/lib/korrutusmang/signs';
-import { numberOptions } from '@/lib/korrutusmang/facts';
+import { numberOptions, pick } from '@/lib/korrutusmang/options';
 import type { KmQuestion } from '@/lib/korrutusmang/types';
 
 export type Power = 10 | 100 | 1000;
@@ -16,10 +16,6 @@ const ZEROS: Record<Power, { count: string; with: string; by: string }> = {
   100: { count: 'kaks nulli', with: 'sajaga', by: 'sajaga' },
   1000: { count: 'kolm nulli', with: 'tuhandega', by: 'tuhandega' }
 };
-
-function pick<T>(rng: RNG, items: readonly T[]): T {
-  return items[randomInt(rng, 0, items.length - 1)];
-}
 
 function times(a: number | string, b: number | string) {
   return `${a} ${TIMES} ${b}`;

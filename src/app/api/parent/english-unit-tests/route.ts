@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { IMPORT_JSON_BODY_BYTES, readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { VOCAB_LEARNER } from '@/lib/vocabulary/constants';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { unitTestErrorResponse } from '@/lib/server/unitTests/http';
 import {
   deleteVariant,
@@ -17,8 +17,6 @@ import {
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-const denied = () => NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
-
 function variantParams(unit: unknown, variant: unknown) {
   const unitNumber = Number(unit);
   if (!Number.isInteger(unitNumber) || unitNumber < 1 || unitNumber > 999 || (variant !== 'A' && variant !== 'B')) return null;
@@ -27,8 +25,7 @@ function variantParams(unit: unknown, variant: unknown) {
 
 // The imported variants, the tests waiting for review and the latest
 // approved ones. With ?unit=&variant= : one variant's preview, answers included.
-export async function GET(req: NextRequest) {
-  if (!await hasParentSession()) return denied();
+export const GET = withParent(async (req: NextRequest) => {
   try {
     const query = req.nextUrl.searchParams;
     if (query.has('unit')) {
@@ -40,11 +37,10 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     return unitTestErrorResponse(error);
   }
-}
+});
 
 // Imports test files: { files: [{ name, data }] }, data being the parsed JSON.
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return denied();
+export const POST = withParent(async (req: NextRequest) => {
   const jsonBody = await readJsonObjectRequest(req, IMPORT_JSON_BODY_BYTES);
   if (jsonBody instanceof NextResponse) return jsonBody;
   const body = jsonBody as { files?: unknown } | null;
@@ -58,10 +54,9 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return unitTestErrorResponse(error);
   }
-}
+});
 
-export async function PATCH(req: NextRequest) {
-  if (!await hasParentSession()) return denied();
+export const PATCH = withParent(async (req: NextRequest) => {
   const jsonBody = await readJsonObjectRequest(req, IMPORT_JSON_BODY_BYTES);
   if (jsonBody instanceof NextResponse) return jsonBody;
   const body = jsonBody as { unitNumber?: unknown; variant?: unknown; active?: unknown; unlocked?: unknown };
@@ -83,10 +78,9 @@ export async function PATCH(req: NextRequest) {
   } catch (error) {
     return unitTestErrorResponse(error);
   }
-}
+});
 
-export async function DELETE(req: NextRequest) {
-  if (!await hasParentSession()) return denied();
+export const DELETE = withParent(async (req: NextRequest) => {
   const target = variantParams(req.nextUrl.searchParams.get('unit'), req.nextUrl.searchParams.get('variant'));
   if (!target) return NextResponse.json({ message: 'Vale test.' }, { status: 400 });
   try {
@@ -95,4 +89,4 @@ export async function DELETE(req: NextRequest) {
   } catch (error) {
     return unitTestErrorResponse(error);
   }
-}
+});

@@ -1,27 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { parseLearner, publicErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { getStreakFreezeState, grantStreakFreeze, settleStreakFreezes } from '@/lib/streakFreeze';
-import type { Learner } from '@/lib/tasks';
+import { LEARNERS } from '@/lib/shared/types';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-const LEARNERS: Learner[] = ['kiur', 'kirsi'];
 
-export async function GET() {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const GET = withParent(async () => {
   // Settle before reporting so the parent sees the same state the child does.
   for (const learner of LEARNERS) settleStreakFreezes(learner);
   return NextResponse.json({
     kiur: getStreakFreezeState('kiur'),
     kirsi: getStreakFreezeState('kirsi')
   });
-}
+});
 
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const POST = withParent(async (req: NextRequest) => {
   try {
     const jsonBody = await readJsonObjectRequest(req);
     if (jsonBody instanceof NextResponse) return jsonBody;
@@ -33,4 +30,4 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return publicErrorResponse(error, 'Külmutust ei saanud anda.', 409);
   }
-}
+});

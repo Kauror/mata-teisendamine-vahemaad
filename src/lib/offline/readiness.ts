@@ -2,7 +2,7 @@ import { APP_BUILD_ID, OFFLINE_CAPABILITY_MANIFEST, OFFLINE_CAPABILITY_MANIFEST_
 import { getStorageHealth, offlineDb } from '@/lib/offline/db';
 import { ensurePersistentStorage, getCursor, getDeviceId, getStoragePersisted } from '@/lib/offline/meta';
 import { attemptRepo, bootstrapRepo, catalogRepo, remediationBundleRepo, snapshotRepo, taskActionRepo } from '@/lib/offline/repositories';
-import { syncNow, type SyncOutcome } from '@/lib/offline/syncEngine';
+import type { SyncOutcome } from '@/lib/offline/syncEngine';
 import { shouldRunSync, syncedRecently } from '@/lib/offline/syncPolicy';
 import { GENERATOR_VERSION } from '@/lib/shared/types';
 import { isSupportedRotationAlgorithm } from '@/lib/shared/rotation';
@@ -196,10 +196,4 @@ export async function runCatchUpSync(
     return 'skipped';
   }
   return deps.runSync(reason);
-}
-
-// One-shot preparation for callers outside OfflineProvider: one ping + one
-// push/pull at most. Returns whether preparation completed.
-export async function prepareOffline(): Promise<boolean> {
-  return (await runOfflineBootstrap({ runSync: syncNow })).done;
 }

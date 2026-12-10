@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { parseLearner, publicErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { setStickerAlbumEnabled, stickerAlbumSwitches } from '@/lib/stickerAlbum';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 // Vanem → Pood: turns one child's Kleepsualbum on or off.
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const POST = withParent(async (req: NextRequest) => {
   try {
     const jsonBody = await readJsonObjectRequest(req);
     if (jsonBody instanceof NextResponse) return jsonBody;
@@ -20,4 +19,4 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return publicErrorResponse(error, 'Albumi seadet ei saanud muuta.', 400);
   }
-}
+});

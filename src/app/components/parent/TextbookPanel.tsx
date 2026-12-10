@@ -10,6 +10,7 @@ import { createParentTextbookClient } from '@/app/components/textbook/textbookCl
 import { ANSWER_TYPE_LABELS, describeResponse, viewFromSpec } from '@/app/components/textbook/responses';
 import { correctWord, pagesLabel, questionCountWord, timesWord } from '@/app/components/textbook/status';
 import { useParentApi, useParentSaving } from '@/app/components/parent/useParentApi';
+import { localDateEt } from '@/lib/formatDate';
 
 // "Loodusõpetuse õppetükid": every textbook unit incl. drafts and the
 // preview-only demo, with validity, publication, manual unlock, the children's
@@ -21,12 +22,7 @@ const LEVEL_LABELS = { factual: 'faktiteadmine', understanding: 'mõistmine', ap
 const LEARNER_NAMES: Record<string, string> = { kiur: 'Kiur', kirsi: 'Kirsi' };
 
 function formatDate(iso: string | null) {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString('et-EE', { day: 'numeric', month: 'numeric', year: 'numeric' });
-  } catch {
-    return iso.slice(0, 10);
-  }
+  return iso ? localDateEt(iso) : '';
 }
 
 // The pass rule in integer arithmetic, as the server applies it.

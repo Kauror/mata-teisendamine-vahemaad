@@ -132,7 +132,7 @@ export type UnitRef = { unitId: string; number: number; title: string };
 export type CourseRef = { courseId: string; title: string; previewOnly: boolean };
 
 export type TextbookErrorCode =
-  | 'unauthorized' // 401: parent auth missing (parent + preview routes)
+  | 'parent_auth_required' // 401: parent auth missing (parent + preview routes)
   | 'forbidden' // 403: course/unit not available to this learner (incl. demo via child routes)
   | 'not_found' // 404
   | 'locked' // 403: unit locked
@@ -158,7 +158,7 @@ export type TextbookErrorResponse = {
 };
 
 export const TEXTBOOK_ERROR_STATUS: Record<TextbookErrorCode, number> = {
-  unauthorized: 401,
+  parent_auth_required: 401,
   forbidden: 403,
   not_found: 404,
   locked: 403,

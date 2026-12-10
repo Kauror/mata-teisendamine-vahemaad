@@ -1,14 +1,11 @@
 import { NextResponse } from 'next/server';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { checkDatabaseReadiness } from '@/lib/server/database/readiness';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function GET() {
-  if (!await hasParentSession()) {
-    return NextResponse.json({ code: 'parent_auth_required' }, { status: 401 });
-  }
+export const GET = withParent(async () => {
   try {
     const db = (await import('@/lib/db')).default;
     checkDatabaseReadiness(db);
@@ -17,4 +14,4 @@ export async function GET() {
     console.error('Internal readiness check failed', error);
     return NextResponse.json({ ready: false }, { status: 503 });
   }
-}
+});

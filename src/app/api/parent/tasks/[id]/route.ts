@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { publicErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { AssignmentMode, deleteTaskTemplate, RecurrenceType, updateTaskTemplate } from '@/lib/tasks';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const PUT = withParent(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   const taskId = Number(id);
   if (!Number.isInteger(taskId)) return NextResponse.json({ message: 'Vale tegevus.' }, { status: 400 });
@@ -30,13 +29,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error) {
     return publicErrorResponse(error, 'Tegevust ei saanud salvestada.', 400);
   }
-}
+});
 
-export async function DELETE(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const DELETE = withParent(async (_: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   const taskId = Number(id);
   if (!Number.isInteger(taskId)) return NextResponse.json({ message: 'Vale tegevus.' }, { status: 400 });
   deleteTaskTemplate(taskId);
   return NextResponse.json({ ok: true });
-}
+});

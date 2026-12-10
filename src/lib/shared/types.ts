@@ -4,6 +4,15 @@
 
 export type Learner = 'kiur' | 'kirsi';
 
+// The children, in the order the app lists them.
+export const LEARNERS: readonly Learner[] = ['kiur', 'kirsi'];
+
+// The one test for "is this one of the children": request parameters, stored
+// rows and device bindings all go through it.
+export function isLearner(value: unknown): value is Learner {
+  return value === 'kiur' || value === 'kirsi';
+}
+
 export type LearningExerciseStatus = 'hidden' | 'rotation' | 'permanent';
 export type LearningExerciseSubject = 'matemaatika' | 'inglise-keel' | 'lugemine' | 'loodusopetus' | 'loogika';
 
@@ -413,8 +422,6 @@ export type PingResponse = {
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || 'dev';
 
 // Server-side batch limits for the sync endpoint (untrusted client input).
-export const CLIENT_PENDING_ATTEMPTS_PER_SYNC = 20;
-export const CLIENT_PENDING_ACTIONS_PER_SYNC = 50;
 export const MAX_PENDING_ATTEMPTS_PER_SYNC = 50;
 export const MAX_PENDING_ACTIONS_PER_SYNC = 100;
 export const MAX_HISTORY_PULL_PER_SYNC = 300;
