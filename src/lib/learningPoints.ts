@@ -225,10 +225,11 @@ export function getLearningDaysThisWeek(learner: Learner, today = todayDateStrin
   return appDateRange(startOfAppWeek(today), today).filter((day) => dates.has(day)).length;
 }
 
-// The streak the child is shown. This is the ONLY streak that counts frozen
-// days: getCurrentLearningStreak (which decides the streak bonus and the
-// parent's streak rewards) and getLearningDaysThisWeek stay freeze-free, so a
-// bought freeze can never buy stars or the perfect-week achievement.
+// The streak the child is shown. It counts the same passing days the reward
+// projection pays its streak bonus and streak rules over (passingDays.ts), and
+// it is the ONLY streak that also counts frozen days: the projection and
+// getLearningDaysThisWeek stay freeze-free, so a bought freeze can never buy
+// stars or the perfect-week achievement.
 export function getActiveLearningStreak(learner: Learner, today = todayDateString(), knownStudyDates?: Set<string>) {
   const dates = knownStudyDates ?? studyDates(learner);
   const frozen = frozenDates(learner);

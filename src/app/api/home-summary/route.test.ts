@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import db, { getDatabase } from '@/lib/db';
+import { makeEligibleAttempt } from '@/lib/server/rewards/passingDays.fixture';
 import { GET as homeSummary } from '@/app/api/home-summary/route';
 import { GET as history } from '@/app/api/history/route';
 import { GET as leaderboard } from '@/app/api/leaderboard/route';
@@ -50,6 +51,10 @@ function seed() {
   study.run(14, 'kiur', '2026-10-14T07:00:00.000Z');
   study.run(15, 'kiur', '2026-10-15T07:00:00.000Z');
   study.run(30, 'kirsi', '2026-10-14T06:00:00.000Z');
+  makeEligibleAttempt(13, '2026-10-13', '2026-10-13T07:00:00.000Z');
+  makeEligibleAttempt(14, '2026-10-14', '2026-10-14T07:00:00.000Z');
+  makeEligibleAttempt(15, '2026-10-15', '2026-10-15T07:00:00.000Z');
+  makeEligibleAttempt(30, '2026-10-14', '2026-10-14T06:00:00.000Z');
 
   const ledger = db.prepare(`
     INSERT INTO point_ledger (learner, amount, source, sourceId, description, createdAt, metadataJson)
