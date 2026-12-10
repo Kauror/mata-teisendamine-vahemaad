@@ -191,11 +191,23 @@ function roundCompetition(row: RoundRow): RoundView['competition'] {
 export function competitionSummaryFor(id: number, today = todayDateString()): CompetitionSummary {
   const row = db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(id) as CompetitionRow | undefined;
   if (!row) throw new KaardimangApiError('not_found', 'Võistlust ei leitud.');
-  const summary = competitionSummary(row, 'preview', today);
-  return row.status !== 'active' && row.resultsJson ? { ...summary, standings: JSON.parse(row.resultsJson) } : summary;
+  return parentCompetitionSummary(row, today);
 }
 
-function competitionSummary(row: CompetitionRow, learner: KaardimangLearner, today: string): CompetitionSummary {
+// The parent's view of one competition row. A finished competition shows the
+// standings frozen into resultsJson when it ended; only an open one (or an old
+// finished one without stored results) works its standings out from the points.
+export function parentCompetitionSummary(row: CompetitionRow, today = todayDateString()): CompetitionSummary {
+  const stored = row.status !== 'active' && row.resultsJson ? JSON.parse(row.resultsJson) as CompetitionSummary['standings'] : null;
+  return competitionSummary(row, 'preview', today, stored);
+}
+
+function competitionSummary(
+  row: CompetitionRow,
+  learner: KaardimangLearner,
+  today: string,
+  storedStandings: CompetitionSummary['standings'] | null = null
+): CompetitionSummary {
   return {
     id: row.id,
     title: row.title,
@@ -205,7 +217,7 @@ function competitionSummary(row: CompetitionRow, learner: KaardimangLearner, tod
     rewards: JSON.parse(row.rewardsJson) as [number, number, number],
     status: row.status,
     daysLeftEt: daysLeftEt(today, row.endDate),
-    standings: standingsFor(row.id),
+    standings: storedStandings ?? standingsFor(row.id),
     countedLeftToday: learner === 'preview' ? null : Math.max(0, COUNTED_ROUNDS_PER_DAY - countedRoundsToday(learner, row.id, today))
   };
 }

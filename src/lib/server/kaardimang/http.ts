@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { deviceDecision } from '@/lib/server/deviceAccess';
 import { actionIdFrom, readJsonObject, revisionFrom, runJsonRoute, serverErrorResponse } from '@/lib/server/http/responses';
 import { hasParentSession } from '@/lib/parentAuth';
+import { todayDateString } from '@/lib/appDate';
 import { ACTION_ID_PATTERN } from '@/lib/textbook/api';
 import { KAARDIMANG_CHILD_ENABLED, KAARDIMANG_ERROR_STATUS, ROUND_ID_PATTERN, type KaardimangErrorResponse, type KaardimangScope } from '@/lib/kaardimang/api';
 import { CHILD_PLAYERS, isPlayer, PARENT_PLAYERS } from '@/lib/kaardimang/competition';
-import { cancelCompetition, CompetitionError, competitionHistory, createCompetition, deleteCompetition, endCompetitionNow, extendCompetition, markNoticeSeen, pendingNotices, playerLevels, setPlayerLevel } from '@/lib/server/kaardimang/competition';
-import { answer, competitionSummaryFor, getOverview, getRound, KaardimangApiError, markShown, parentOverview, resetPreview, startRound, type KaardimangContext } from '@/lib/server/kaardimang/rounds';
+import { cancelCompetition, CompetitionError, competitionHistoryRows, createCompetition, deleteCompetition, endCompetitionNow, extendCompetition, markNoticeSeen, pendingNotices, playerLevels, setPlayerLevel } from '@/lib/server/kaardimang/competition';
+import { answer, getOverview, getRound, KaardimangApiError, markShown, parentCompetitionSummary, parentOverview, resetPreview, startRound, type KaardimangContext } from '@/lib/server/kaardimang/rounds';
 
 // HTTP glue for every Kaardimäng route. The ROUTE decides who plays: child
 // routes (/api/kaardimang/…?player=kiur|kirsi) act for a child, parent play
@@ -131,11 +132,16 @@ async function asParent<T>(work: () => T) {
   }
 }
 
+// Built once from the rows competitionHistoryRows already read: each summary
+// used to re-read its row and work out live standings even for a finished
+// competition, only to replace them with the stored results.
 function parentCompetitionView() {
-  const history = competitionHistory();
+  const rows = competitionHistoryRows();
+  const today = todayDateString();
+  const active = rows.find((row) => row.status === 'active');
   return {
-    active: history.find((item) => item.status === 'active') ? competitionSummaryFor(history.find((item) => item.status === 'active')!.id) : null,
-    history: history.filter((item) => item.status !== 'active').map((item) => competitionSummaryFor(item.id)),
+    active: active ? parentCompetitionSummary(active, today) : null,
+    history: rows.filter((row) => row.status !== 'active').map((row) => parentCompetitionSummary(row, today)),
     levels: playerLevels()
   };
 }

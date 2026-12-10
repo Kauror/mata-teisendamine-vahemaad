@@ -66,13 +66,35 @@ export function attemptPasses(attempt: RewardAttempt, policy: RewardPolicyV2): b
 
 // The app dates on which the child has at least one passing attempt: exactly
 // the days the projection's qualifyingByDate holds.
+//
+// Read on every dashboard load, so it asks SQL for one row per (day, policy)
+// instead of loading every attempt: the best score share among the attempts
+// that pass the sprint minimum-work test (any non-sprint attempt does; a sprint
+// needs its stored sprintQualified, as sprintAttemptQualifies reads it). A day
+// passes when that best share reaches its policy's minimum and learning stars
+// are on — the same test as attemptPasses, applied to the day's best attempt.
+// passingDays.equivalence.test.ts holds it to the per-attempt version.
 export function passingStudyDates(learner: Learner): Set<string> {
-  const attempts = eligibleRewardAttempts(learner);
-  const policies = loadRewardPolicies(attempts);
+  const rows = stmt(`
+    SELECT completionDate, rewardPolicyVersion,
+           MAX(CASE
+                 WHEN COALESCE(subject, '') <> 'inglise-keel' OR COALESCE(topic, '') <> 'sprint' OR sprintQualified = 1
+                 THEN CASE WHEN questionCount > 0 THEN CAST(score AS REAL) / questionCount ELSE 0 END
+               END) AS bestShare
+    FROM attempts
+    WHERE learner = ? AND protocolVersion = 2 AND rewardPolicyVersion IS NOT NULL
+      AND rewardSettlementStatus = 'eligible'
+      AND completionDate IS NOT NULL AND effectiveCompletedAt IS NOT NULL
+      AND exerciseId IS NOT NULL AND runnerId IS NOT NULL
+    GROUP BY completionDate, rewardPolicyVersion
+  `).all(learner) as Array<{ completionDate: string; rewardPolicyVersion: string; bestShare: number | null }>;
+  const policies = loadRewardPolicies(rows);
   const dates = new Set<string>();
-  for (const attempt of attempts) {
-    if (dates.has(attempt.completionDate)) continue;
-    if (attemptPasses(attempt, policies.get(attempt.rewardPolicyVersion)!)) dates.add(attempt.completionDate);
+  for (const row of rows) {
+    const policy = policies.get(row.rewardPolicyVersion)!;
+    if (row.bestShare !== null && policy.learning.learningPointsEnabled && row.bestShare >= policy.learning.minimumScorePercent) {
+      dates.add(row.completionDate);
+    }
   }
   return dates;
 }
