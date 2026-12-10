@@ -1,26 +1,13 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { formatElapsed } from '@/lib/validation';
 import { seededRng, shuffleWithRng } from '@/lib/random';
 import { cleanScienceAnswer as cleanAnswer, isScienceSessionSize } from '@/lib/loodusopetus/session';
 import { isChoiceTask, type ScienceData, type ScienceTask, type ScienceTaskType } from '@/lib/loodusopetus/types';
 import { SCIENCE_EYEBROW, ScienceDataPanel } from '@/app/components/science/ScienceTaskPresentation';
-import {
-  createRunnerSession,
-  ensureRunIdInCurrentUrl,
-  finalizeRunnerSession,
-  getCatalogueContract,
-  getLocalAttempt,
-  loadRunnerSession,
-  runnerStorageFailure
-} from '@/lib/offline/api';
-import type { RunnerSessionV3 } from '@/lib/offline/records';
-import type { CatalogueContract } from '@/lib/offline/api';
-import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
-import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '@/lib/offline/useRunnerLifecycle';
-import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
+import { resultHref, useOfflineRunner } from '@/lib/offline/useOfflineRunner';
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
 
 type SavedScienceQuestion = {
@@ -66,8 +53,6 @@ type ScienceDisplayOrder = Record<string, {
   groups?: string[];
 }>;
 
-type ScienceSession = RunnerSessionV3<ScienceTask, SavedScienceQuestion, ScienceRunnerState, null>;
-
 function hashString(value: string) {
   let hash = 0;
   for (let i = 0; i < value.length; i += 1) hash = (Math.imul(hash, 31) + value.charCodeAt(i)) >>> 0;
@@ -102,120 +87,66 @@ function ScienceTestContent() {
   const count = isScienceSessionSize(countParam) ? countParam : 10;
   const seed = Number(params.get('seed')) || 1;
 
-  const [runId, setRunId] = useState<string | null>(null);
-  const [session, setSession] = useState<ScienceTask[]>([]);
-  const [displayOrder, setDisplayOrder] = useState<ScienceDisplayOrder>({});
-
   const [index, setIndex] = useState(0);
   const [choiceSel, setChoiceSel] = useState<Record<number, string>>({});
   const [sortSel, setSortSel] = useState<Record<number, Record<string, string>>>({});
   const [matchSel, setMatchSel] = useState<Record<number, Record<string, string>>>({});
   const [checked, setChecked] = useState<Record<number, boolean>>({});
-  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
-  const [saveError, setSaveError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [storageError, setStorageError] = useState('');
-  const [startedAt, setStartedAt] = useState(new Date().toISOString());
-  const seedRef = useRef<number | string>(seed);
-  const contractRef = useRef<CatalogueContract | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const id = ensureRunIdInCurrentUrl();
-      setRunId(id);
-      const existing = await loadRunnerSession<ScienceTask, SavedScienceQuestion, ScienceRunnerState, null>(id);
-      if (cancelled) return;
-      if (existing) {
-        if (existing.runnerId !== 'kiur-science') throw new Error('See salvestatud jooks kuulub teisele harjutusele.');
-        contractRef.current = contractFromSession(existing);
-        const state = existing.runnerState;
-        seedRef.current = existing.seed ?? seed;
-        setStartedAt(existing.startedAt);
-        setSession(existing.questions);
-        setDisplayOrder((existing.optionOrder ?? {}) as ScienceDisplayOrder);
-        setIndex(existing.currentIndex);
-        setChoiceSel(state.choiceSel);
-        setSortSel(state.sortSel);
-        setMatchSel(state.matchSel);
-        setChecked(state.checked);
-        setShowStopConfirm(state.showStopConfirm);
-        setElapsed(Math.floor(existing.activeElapsedMs / 1000));
-        setSessionReady(true);
-        return;
-      }
-      if (await getLocalAttempt(id)) {
-        window.location.replace(`/tulemus?clientId=${encodeURIComponent(id)}`);
-        return;
-      }
+  const runner = useOfflineRunner<ScienceTask, SavedScienceQuestion, ScienceRunnerState>({
+    identity: { learner: 'kiur', runnerId: 'kiur-science', exerciseId: 'kiur.science.loodusopetus', subject: 'loodusopetus', topic: 'segaharjutus', category: 'Loodusõpetus' },
+    // Science is not catalogue-gated.
+    enabled: true,
+    seed,
+    networkMessage: 'Ühenda seade internetiga, et loodusõpetus enne võrguühenduseta kasutamist ette valmistada.',
+    newRun: async (runSeed) => {
       // The task pool loads only for a new run (a precached chunk offline).
       const { pickRunnerScienceSession } = await import('@/lib/loodusopetus/runnerTasks');
-      const questions = pickRunnerScienceSession(count, seed);
+      const questions = pickRunnerScienceSession(count, runSeed);
       const order: ScienceDisplayOrder = {};
       for (const task of questions) {
         order[task.id] = {
-          choices: isChoiceTask(task) ? shuffleStable(task.choices, `${task.id}:${seed}:choices`) : undefined,
-          definitions: task.type === 'match' ? shuffleStable(task.definitions, `${task.id}:${seed}:defs`) : undefined,
-          items: task.type === 'sort' ? shuffleStable(task.items, `${task.id}:${seed}:items`) : undefined,
-          groups: task.type === 'sort' ? shuffleStable(task.groups, `${task.id}:${seed}:groups`) : undefined
+          choices: isChoiceTask(task) ? shuffleStable(task.choices, `${task.id}:${runSeed}:choices`) : undefined,
+          definitions: task.type === 'match' ? shuffleStable(task.definitions, `${task.id}:${runSeed}:defs`) : undefined,
+          items: task.type === 'sort' ? shuffleStable(task.items, `${task.id}:${runSeed}:items`) : undefined,
+          groups: task.type === 'sort' ? shuffleStable(task.groups, `${task.id}:${runSeed}:groups`) : undefined
         };
       }
-      const contract = await getCatalogueContract('kiur');
-      const capability = getOfflineRunnerCapability('kiur-science');
-      if (!contract || !capability) throw new Error('Ühenda seade internetiga, et loodusõpetus enne võrguühenduseta kasutamist ette valmistada.');
-      const beganAt = new Date().toISOString();
-      await createRunnerSession<ScienceTask, SavedScienceQuestion, ScienceRunnerState, null>({
-        runId: id,
-        learner: 'kiur',
-        runnerId: 'kiur-science',
-        exerciseId: 'kiur.science.loodusopetus',
-        subject: 'loodusopetus',
-        topic: 'segaharjutus',
-        category: 'Loodusõpetus',
-        seed,
-        questions,
-        optionOrder: order,
-        answers: [],
-        currentPhase: 'question',
-        runnerState: { choiceSel: {}, sortSel: {}, matchSel: {}, checked: {}, showStopConfirm: false },
-        catalogueVersion: contract.catalogueVersion,
-        rewardPolicyVersion: contract.rewardPolicyVersion,
-        generatorVersion: capability.generatorVersion,
-        runnerVersion: capability.runnerVersion,
-        rotationVersion: capability.rotationVersion,
-        startedAt: beganAt
-      });
-      if (cancelled) return;
-      seedRef.current = seed;
-      contractRef.current = contract;
-      setStartedAt(beganAt);
-      setSession(questions);
-      setDisplayOrder(order);
-      setSessionReady(true);
-    })().catch((cause) => {
-      if (!cancelled) setStorageError(runnerStorageFailure(cause).message);
-    });
-    return () => { cancelled = true; };
-  }, [count, seed]);
-
-  const snapshotRef = useRunnerAutosave<ScienceSession>({
-    currentIndex: index,
-    currentPhase: checked[index] ? 'feedback' : 'question',
-    activeElapsedMs: elapsed * 1000,
-    runnerState: { choiceSel, sortSel, matchSel, checked, showStopConfirm },
-    status: storageError ? 'paused' : 'active'
-  }, {
-    enabled: sessionReady && !isSaving && !storageError,
-    runId,
-    setStorageError,
-    changes: [checked, choiceSel, index, isSaving, matchSel, runId, sessionReady, showStopConfirm, sortSel, storageError]
+      return { questions, optionOrder: order, runnerState: { choiceSel: {}, sortSel: {}, matchSel: {}, checked: {}, showStopConfirm: false } };
+    },
+    restore: (existing) => {
+      const state = existing.runnerState;
+      setIndex(existing.currentIndex);
+      setChoiceSel(state.choiceSel);
+      setSortSel(state.sortSel);
+      setMatchSel(state.matchSel);
+      setChecked(state.checked);
+      setShowStopConfirm(state.showStopConfirm);
+    },
+    questionId: (task) => task.id,
+    track: () => ({
+      progress: { currentIndex: index, currentPhase: checked[index] ? 'feedback' : 'question', answers: [], runnerState: { choiceSel, sortSel, matchSel, checked, showStopConfirm } },
+      saveOn: [checked, choiceSel, index, matchSel, showStopConfirm, sortSel],
+      timing: true,
+      // The child's "Lõpeta".
+      finished: finishing
+    }),
+    checkpointWhen: !finishing,
+    minimumSeconds: 0,
+    finalPayload: (tasks) => {
+      const results = tasks.map((_, i) => serialize(i));
+      // Local-first save, then best-effort sync under the immutable catalogue
+      // grant captured when this permanent runner started.
+      return { difficulty: 'segaharjutus', questionCount: tasks.length, score: results.filter((result) => result.isCorrect).length, questions: results };
+    },
+    onFinalized: (outcome) => router.push(resultHref(outcome, true))
   });
-
-  useVisibleElapsedTimer(Boolean(session.length && sessionReady && !isSaving && !storageError), setElapsed);
-  useRunnerCheckpoint<ScienceSession>({ enabled: sessionReady && !isSaving, runId, snapshotRef, setStorageError });
+  const { questions: session, sessionReady, storageError, elapsedSeconds: elapsed } = runner;
+  const displayOrder = useMemo(() => (runner.optionOrder ?? {}) as ScienceDisplayOrder, [runner.optionOrder]);
+  const isSaving = finishing && !storageError;
 
   useEffect(() => setError(''), [index]);
 
@@ -344,39 +275,9 @@ function ScienceTestContent() {
     setChecked((prev) => ({ ...prev, [index]: true }));
   };
 
-  const finish = async () => {
-    if (isSaving || !runId || storageError) return;
-    setIsSaving(true);
-    setSaveError('');
-    const results = session.map((_, i) => serialize(i));
-    const score = results.filter((result) => result.isCorrect).length;
-    try {
-      // Local-first save, then best-effort sync under the immutable catalogue
-      // grant captured when this permanent runner started.
-      const outcome = await finalizeRunnerSession({
-        ...runnerFinalizeContract('kiur-science', contractRef.current),
-        runId,
-        seed: seedRef.current,
-        questionIds: session.map((task) => task.id),
-        learner: 'kiur',
-        subject: 'loodusopetus',
-        topic: 'segaharjutus',
-        category: 'Loodusõpetus',
-        difficulty: 'segaharjutus',
-        exerciseId: 'kiur.science.loodusopetus',
-        startedAt,
-        questionCount: session.length,
-        score,
-        elapsedSeconds: elapsed,
-        questions: results
-      });
-      if (outcome.serverAttemptId) router.push(`/history/${outcome.serverAttemptId}`);
-      else router.push(`/tulemus?clientId=${encodeURIComponent(outcome.clientAttemptId)}`);
-    } catch (cause) {
-      setStorageError(runnerStorageFailure(cause).message);
-      setSaveError('Salvestamine ebaõnnestus. Proovi uuesti.');
-      setIsSaving(false);
-    }
+  const finish = () => {
+    if (isSaving || !runner.runId || storageError) return;
+    setFinishing(true);
   };
 
   const handleNext = () => {
@@ -529,7 +430,6 @@ function ScienceTestContent() {
         </section>
 
         {error && <p className='test-error'>{error}</p>}
-        {saveError && <p className='test-error'>{saveError}</p>}
 
         <footer className='test-actions-panel'>
           <button

@@ -20,7 +20,7 @@ import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
 import type { RunnerSessionV3 } from '@/lib/offline/records';
 import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
 import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '@/lib/offline/useRunnerLifecycle';
-import type { Learner } from '@/lib/shared/types';
+import { LEGACY_REWARD_POLICY_VERSION, type Learner } from '@/lib/shared/types';
 
 // The life cycle every offline exercise runner shares (review 10.12), so a
 // runner keeps only its own questions, answers and screens:
@@ -34,17 +34,22 @@ import type { Learner } from '@/lib/shared/types';
 //   - finalize once, with the run's contract, and hand the outcome back.
 
 export type RunnerIdentity = {
-  learner: Learner;
+  // null: the open practice page (no child). Its runs have no catalogue.
+  learner: Learner | null;
   // The runner's capability id; also the session's runnerId.
   runnerId: string;
-  exerciseId: string;
-  subject: string;
+  // null when newRun resolves it from the catalogue (the maths page).
+  exerciseId: string | null;
+  subject: string | null;
   topic: string;
   category: string;
 };
 
 export type NewRun<Question, RunnerState> = {
   questions: Question[];
+  // The catalogue exercise this run belongs to, when the page resolves it
+  // per run; otherwise identity.exerciseId.
+  exerciseId?: string | null;
   runnerState: RunnerState;
   optionOrder?: unknown;
   currentPhase?: string;
@@ -76,27 +81,46 @@ export type OfflineRunnerConfig<Question, Answer, RunnerState, Feedback> = {
   enabled: boolean;
   // The parent's trial: questions in memory only, nothing saved or sent.
   preview?: boolean;
-  // false: wait for start() (a runner with its own start screen); a run
-  // already in the URL is still loaded.
+  // false: wait for start() (a runner with its own start screen), or no new
+  // run at all (an exercise that is switched off); a run already in the URL
+  // is still loaded. Read on every render (default true).
   autoStart?: boolean;
+  // The seed of a new run; default: the time it starts. The science and
+  // maths pages take it from their address.
+  seed?: number;
   // A sync reason: before creating a run, refresh the catalogue until the
   // exercise is allowed in it (about 15 s, then go on).
   waitForCatalogue?: string;
-  newRun: (seed: number) => NewRun<Question, RunnerState>;
+  // The message when the device has no catalogue to start a run from.
+  networkMessage?: string;
+  // Builds a new run's questions, after the catalogue contract was read
+  // (null for a run with no learner). May load its question bank first.
+  newRun: (seed: number, contract: CatalogueContract | null) => NewRun<Question, RunnerState> | Promise<NewRun<Question, RunnerState>>;
   // A saved run was found: set the runner's own state from it.
   restore: (session: RunnerSessionV3<Question, Answer, RunnerState, Feedback>) => void;
+  // A run was created (after start() for a runner with a start screen): set
+  // the runner's own state for its first question. The session may be one an
+  // overlapping start already stored for this run id.
+  onCreated?: (session: RunnerSessionV3<Question, Answer, RunnerState, Feedback>) => void;
   questionId: (question: Question) => string;
   // Where the runner is, given the run's questions (read on every render).
   track: (questions: Question[]) => RunnerTracking<Answer, RunnerState>;
   // Extra conditions on top of the shared ones (default true).
   autosaveWhen?: boolean;
   checkpointWhen?: boolean;
-  finalPayload: (questions: Question[]) => RunnerFinalPayload;
+  // The run's seconds sent with the result are at least this (default 1).
+  minimumSeconds?: number;
+  // Finalize with the generator version the run was created with, not the
+  // build's current one (the maths page: its server re-generates the run).
+  keepRunGeneratorVersion?: boolean;
+  // Called once, when the finished run is finalized. null: the run is not an
+  // attempt (the runner moves on by itself) and nothing is saved.
+  finalPayload: (questions: Question[]) => RunnerFinalPayload | null;
   onFinalized: (outcome: CompleteAttemptResult, runId: string) => void;
 };
 
 export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>(config: OfflineRunnerConfig<Question, Answer, RunnerState, Feedback>) {
-  const { identity, enabled, preview = false, autoStart = true, waitForCatalogue } = config;
+  const { identity, enabled, preview = false, autoStart = true, waitForCatalogue, seed: fixedSeed } = config;
   const { learner, runnerId, exerciseId, subject, topic, category } = identity;
 
   const [runId, setRunId] = useState<string | null>(null);
@@ -107,9 +131,15 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
   const [storageError, setStorageError] = useState('');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [saved, setSaved] = useState(false);
-  const [startRequested, setStartRequested] = useState(autoStart);
+  const [startClicked, setStartClicked] = useState(false);
+  const startRequested = autoStart || startClicked;
+  // No run is open and none is being created: a start screen may show.
+  const [idle, setIdle] = useState(false);
   const startedAtRef = useRef(new Date().toISOString());
   const contractRef = useRef<CatalogueContract | null>(null);
+  // The session's own exercise id and generator version, used to finalize.
+  const runExerciseIdRef = useRef<string | null>(exerciseId);
+  const runGeneratorVersionRef = useRef<string | null>(null);
 
   // The callbacks are read at the moment they run, so a runner may pass
   // fresh closures on every render.
@@ -119,13 +149,17 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
   // The parent's trial round lives only in this page's memory.
   useEffect(() => {
     if (!preview || sessionReady) return;
-    const nextSeed = Date.now();
-    const run = latest.current.newRun(nextSeed);
-    setSeed(nextSeed);
-    setQuestions(run.questions);
-    setOptionOrder(run.optionOrder ?? null);
-    setSessionReady(true);
-  }, [preview, sessionReady]);
+    let cancelled = false;
+    const nextSeed = fixedSeed ?? Date.now();
+    void Promise.resolve(latest.current.newRun(nextSeed, null)).then((run) => {
+      if (cancelled) return;
+      setSeed(nextSeed);
+      setQuestions(run.questions);
+      setOptionOrder(run.optionOrder ?? null);
+      setSessionReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [fixedSeed, preview, sessionReady]);
 
   useEffect(() => {
     if (preview || !enabled || sessionReady) return;
@@ -133,7 +167,10 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
     void (async () => {
       // A runner with a start screen only reopens a run already in the URL.
       const fromUrl = new URL(window.location.href).searchParams.get('run');
-      if (!startRequested && !fromUrl) return;
+      if (!startRequested && !fromUrl) {
+        setIdle(true);
+        return;
+      }
       const id = ensureRunIdInCurrentUrl();
       setRunId(id);
       const existing = await loadRunnerSession<Question, Answer, RunnerState, Feedback>(id);
@@ -142,11 +179,14 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
         if (existing.runnerId !== runnerId) throw new Error('See salvestatud jooks kuulub teisele harjutusele.');
         startedAtRef.current = existing.startedAt;
         contractRef.current = contractFromSession(existing);
+        runExerciseIdRef.current = existing.exerciseId;
+        runGeneratorVersionRef.current = existing.generatorVersion;
         setSeed(Number(existing.seed));
         setQuestions(existing.questions);
         setOptionOrder(existing.optionOrder ?? null);
         setElapsedSeconds(Math.floor(existing.activeElapsedMs / 1000));
         latest.current.restore(existing);
+        setIdle(false);
         setSessionReady(true);
         return;
       }
@@ -154,9 +194,12 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
         window.location.replace(`/tulemus?clientId=${encodeURIComponent(id)}`);
         return;
       }
-      if (!startRequested) return;
-      if (waitForCatalogue) {
-        const match = { exerciseId, subject, topic, category };
+      if (!startRequested) {
+        setIdle(true);
+        return;
+      }
+      if (waitForCatalogue && learner) {
+        const match = { exerciseId, subject: subject ?? '', topic, category };
         // A sync already running (the app's own start-up pull) makes syncNow
         // return early, so keep asking for a while; give up after about 15 s.
         for (let attempt = 0; attempt < 20 && !await isExercisePermittedOffline(learner, match); attempt += 1) {
@@ -166,18 +209,22 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
         }
         if (cancelled) return;
       }
-      const nextSeed = Date.now();
-      const run = latest.current.newRun(nextSeed);
-      const contract = await getCatalogueContract(learner);
+      const networkMessage = latest.current.networkMessage ?? 'Ühenda seade internetiga, et harjutus ette valmistada.';
+      const contract = learner ? await getCatalogueContract(learner) : null;
+      if (learner && !contract) throw new RunnerNeedsNetworkError(networkMessage);
+      const nextSeed = fixedSeed ?? Date.now();
+      const run = await latest.current.newRun(nextSeed, contract);
+      if (cancelled) return;
       const capability = getOfflineRunnerCapability(runnerId);
-      if (!contract || !capability) throw new RunnerNeedsNetworkError('Ühenda seade internetiga, et harjutus ette valmistada.');
+      if (!capability) throw new RunnerNeedsNetworkError(networkMessage);
+      const runExerciseId = run.exerciseId === undefined ? exerciseId : run.exerciseId;
       // Returns the stored session when an overlapping start already wrote one
       // for this run id; the screen must show that session, not this one.
       const created = await createRunnerSession<Question, Answer, RunnerState, Feedback>({
         runId: id,
         learner,
         runnerId,
-        exerciseId,
+        exerciseId: runExerciseId,
         subject,
         topic,
         category,
@@ -188,8 +235,8 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
         currentIndex: 0,
         currentPhase: run.currentPhase ?? 'question',
         runnerState: run.runnerState,
-        catalogueVersion: contract.catalogueVersion,
-        rewardPolicyVersion: contract.rewardPolicyVersion,
+        catalogueVersion: contract?.catalogueVersion ?? null,
+        rewardPolicyVersion: contract?.rewardPolicyVersion ?? LEGACY_REWARD_POLICY_VERSION,
         generatorVersion: capability.generatorVersion,
         runnerVersion: capability.runnerVersion,
         rotationVersion: capability.rotationVersion,
@@ -198,15 +245,19 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
       if (cancelled) return;
       startedAtRef.current = created.startedAt;
       contractRef.current = contract;
+      runExerciseIdRef.current = created.exerciseId;
+      runGeneratorVersionRef.current = created.generatorVersion;
       setSeed(Number(created.seed ?? nextSeed));
       setQuestions(created.questions);
       setOptionOrder(created.optionOrder ?? run.optionOrder ?? null);
+      latest.current.onCreated?.(created);
+      setIdle(false);
       setSessionReady(true);
     })().catch((error) => {
       if (!cancelled) setStorageError(runnerStorageFailure(error).message);
     });
     return () => { cancelled = true; };
-  }, [category, enabled, exerciseId, learner, preview, runnerId, sessionReady, startRequested, subject, topic, waitForCatalogue]);
+  }, [category, enabled, exerciseId, fixedSeed, learner, preview, runnerId, sessionReady, startRequested, subject, topic, waitForCatalogue]);
 
   const stored = !preview;
   const tracking = config.track(questions);
@@ -231,12 +282,14 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
 
   const { finished } = tracking;
   useEffect(() => {
-    if (!stored || !sessionReady || !runId || !finished || saved || !enabled) return;
+    // A failed save stops on the paused screen; it is not retried in a loop.
+    if (!stored || !sessionReady || !runId || !finished || saved || !enabled || storageError) return;
     setSaved(true);
+    const payload = latest.current.finalPayload(questions);
+    if (!payload) return;
     void (async () => {
-      const payload = latest.current.finalPayload(questions);
       const outcome = await finalizeRunnerSession({
-        ...runnerFinalizeContract(runnerId, contractRef.current),
+        ...runnerFinalizeContract(runnerId, contractRef.current, latest.current.keepRunGeneratorVersion ? runGeneratorVersionRef.current : undefined),
         runId,
         seed: seed ?? 0,
         questionIds: payload.questionIds ?? questions.map(latest.current.questionId),
@@ -244,9 +297,9 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
         subject,
         topic,
         category,
-        exerciseId,
+        exerciseId: runExerciseIdRef.current,
         startedAt: startedAtRef.current,
-        elapsedSeconds: Math.max(1, elapsedSeconds),
+        elapsedSeconds: Math.max(latest.current.minimumSeconds ?? 1, elapsedSeconds),
         ...payload
       });
       latest.current.onFinalized(outcome, runId);
@@ -254,10 +307,10 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
       setSaved(false);
       setStorageError(runnerStorageFailure(error).message);
     });
-  }, [category, elapsedSeconds, enabled, exerciseId, finished, learner, questions, runId, runnerId, saved, seed, sessionReady, stored, subject, topic]);
+  }, [category, elapsedSeconds, enabled, finished, learner, questions, runId, runnerId, saved, seed, sessionReady, storageError, stored, subject, topic]);
 
   // A runner with its own start screen creates the run here.
-  const start = useCallback(() => setStartRequested(true), []);
+  const start = useCallback(() => setStartClicked(true), []);
   // A new round in the same page (the parent's trial).
   const restart = useCallback(() => setSessionReady(false), []);
 
@@ -267,6 +320,7 @@ export function useOfflineRunner<Question, Answer, RunnerState, Feedback = null>
     questions,
     optionOrder,
     sessionReady,
+    idle,
     storageError,
     setStorageError,
     elapsedSeconds,

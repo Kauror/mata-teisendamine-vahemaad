@@ -7,23 +7,9 @@ import { shuffleWithSeed as shuffle } from '@/lib/random';
 import { formatStars } from '@/lib/formatStars';
 import type { KiurReadingTask } from '@/lib/kiurReadingTasks';
 import { pickKiurReadingRun } from '@/lib/kiurReadingRun';
-import {
-  createRunnerSession,
-  ensureRunIdInCurrentUrl,
-  finalizeRunnerSession,
-  getCatalogueContract,
-  getLocalAttempt,
-  getMergedExerciseHistory,
-  isRunId,
-  loadRunnerSession,
-  runnerStorageFailure
-} from '@/lib/offline/api';
-import type { CatalogueContract } from '@/lib/offline/api';
-import type { RunnerSessionV3 } from '@/lib/offline/records';
-import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
-import { useRunnerAutosave, useRunnerCheckpoint, useVisibleElapsedTimer } from '@/lib/offline/useRunnerLifecycle';
+import { getMergedExerciseHistory } from '@/lib/offline/api';
 import { useExerciseActive } from '@/lib/offline/useExerciseActive';
-import { contractFromSession, runnerFinalizeContract } from '@/lib/offline/runnerContract';
+import { useOfflineRunner } from '@/lib/offline/useOfflineRunner';
 import RunnerPausedScreen from '@/lib/offline/RunnerPausedScreen';
 import { StopConfirmPanel } from '@/app/components/StopConfirmPanel';
 
@@ -59,8 +45,6 @@ type ReadingRunnerState = {
   showStopConfirm: boolean;
 };
 
-type ReadingSession = RunnerSessionV3<SessionTask, ReviewItem, ReadingRunnerState, null>;
-
 type Reward = {
   awardedAmount: number;
   balanceAfter: number;
@@ -87,35 +71,68 @@ function sourceLabel(task: Pick<KiurReadingTask, 'sourceAuthor' | 'sourceTitle' 
 }
 
 export default function KiurReadingPage() {
-  const [runId, setRunId] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>('start');
-  const [session, setSession] = useState<SessionTask[]>([]);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState('');
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
   const [reward, setReward] = useState<Reward>(null);
-  const [saved, setSaved] = useState(false);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
   const [doneToday, setDoneToday] = useState(false);
   const [validTasks, setValidTasks] = useState<KiurReadingTask[] | null>(null);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [storageError, setStorageError] = useState('');
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const startedAtRef = useRef(new Date().toISOString());
-  const seedRef = useRef<number | string>(0);
-  const contractRef = useRef<CatalogueContract | null>(null);
   const answerLockedRef = useRef(false);
-  // A double tap on "Alusta" must not start two runs: both taps share the run
-  // id in the URL, so the second would build different questions for it.
-  const startingRef = useRef(false);
+
+  // null (still asking) counts as not active, as the old initial false did.
+  const readingActive = useExerciseActive({ learner: 'kiur', exerciseId: 'kiur.reading.loe-ja-vasta', subject: 'lugemine', topic: 'loe-ja-vasta', category: 'Lugemine - loe ja vasta' });
+
+  const runner = useOfflineRunner<SessionTask, ReviewItem, ReadingRunnerState>({
+    identity: { learner: 'kiur', runnerId: 'kiur-reading', exerciseId: 'kiur.reading.loe-ja-vasta', subject: 'lugemine', topic: 'loe-ja-vasta', category: 'Lugemine - loe ja vasta' },
+    // A run already in the URL reopens and finishes whatever the catalogue
+    // says; only a new start waits for the exercise to be switched on.
+    enabled: true,
+    autoStart: false,
+    newRun: () => ({
+      questions: buildSession(validTasks ?? []),
+      runnerState: { score: 0, selectedAnswer: '', reviewItems: [], showStopConfirm: false },
+      currentPhase: 'reading'
+    }),
+    restore: (existing) => {
+      const state = existing.runnerState;
+      setIndex(existing.currentIndex);
+      setPhase(existing.currentPhase as Phase);
+      setScore(state.score);
+      setSelectedAnswer(state.selectedAnswer);
+      setReviewItems(state.reviewItems);
+      setShowStopConfirm(state.showStopConfirm);
+      answerLockedRef.current = existing.currentPhase === 'feedback';
+    },
+    onCreated: () => {
+      setIndex(0);
+      setScore(0);
+      setSelectedAnswer('');
+      setReviewItems([]);
+      setReward(null);
+      setShowStopConfirm(false);
+      answerLockedRef.current = false;
+      setPhase('reading');
+    },
+    questionId: (task) => task.id,
+    track: () => ({
+      progress: { currentIndex: index, currentPhase: phase, answers: reviewItems, runnerState: { score, selectedAnswer, reviewItems, showStopConfirm } },
+      saveOn: [index, phase, reviewItems, score, selectedAnswer, showStopConfirm],
+      timing: phase !== 'start' && phase !== 'result',
+      finished: phase === 'result'
+    }),
+    autosaveWhen: phase !== 'start',
+    checkpointWhen: phase !== 'start',
+    finalPayload: (tasks) => ({ difficulty: 'Loe ja vasta', questionCount: tasks.length, score, questions: reviewItems }),
+    onFinalized: (outcome) => setReward((outcome.reward as Reward) ?? null)
+  });
+  const { questions: session, sessionReady, idle, storageError } = runner;
 
   const current = session[index];
   const runCount = session.length;
   const isCorrect = Boolean(current && selectedAnswer === current.correctAnswer);
-
-  // null (still asking) counts as not active, as the old initial false did.
-  const readingActive = useExerciseActive({ learner: 'kiur', exerciseId: 'kiur.reading.loe-ja-vasta', subject: 'lugemine', topic: 'loe-ja-vasta', category: 'Lugemine - loe ja vasta' });
 
   useEffect(() => {
     let cancelled = false;
@@ -133,156 +150,14 @@ export default function KiurReadingPage() {
       .catch(() => setDoneToday(false));
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const candidate = new URL(window.location.href).searchParams.get('run');
-      if (!isRunId(candidate)) {
-        setSessionReady(true);
-        return;
-      }
-      setRunId(candidate);
-      const existing = await loadRunnerSession<SessionTask, ReviewItem, ReadingRunnerState, null>(candidate);
-      if (cancelled) return;
-      if (!existing) {
-        if (await getLocalAttempt(candidate)) window.location.replace(`/tulemus?clientId=${encodeURIComponent(candidate)}`);
-        else setSessionReady(true);
-        return;
-      }
-      if (existing.runnerId !== 'kiur-reading') throw new Error('See salvestatud jooks kuulub teisele harjutusele.');
-      const state = existing.runnerState;
-      startedAtRef.current = existing.startedAt;
-      seedRef.current = existing.seed ?? 0;
-      contractRef.current = contractFromSession(existing);
-      setSession(existing.questions);
-      setIndex(existing.currentIndex);
-      setPhase(existing.currentPhase as Phase);
-      setScore(state.score);
-      setSelectedAnswer(state.selectedAnswer);
-      setReviewItems(state.reviewItems);
-      setShowStopConfirm(state.showStopConfirm);
-      setElapsedSeconds(Math.floor(existing.activeElapsedMs / 1000));
-      answerLockedRef.current = existing.currentPhase === 'feedback';
-      setSessionReady(true);
-    })().catch((error) => {
-      if (!cancelled) setStorageError(runnerStorageFailure(error).message);
-    });
-    return () => { cancelled = true; };
-  }, []);
-
-  const snapshotRef = useRunnerAutosave<ReadingSession>({
-    currentIndex: index,
-    currentPhase: phase,
-    answers: reviewItems,
-    activeElapsedMs: elapsedSeconds * 1000,
-    runnerState: { score, selectedAnswer, reviewItems, showStopConfirm },
-    status: storageError ? 'paused' : 'active'
-  }, {
-    enabled: sessionReady && phase !== 'start' && phase !== 'result' && !saved && !storageError,
-    runId,
-    setStorageError,
-    changes: [index, phase, reviewItems, runId, saved, score, selectedAnswer, sessionReady, showStopConfirm, storageError]
-  });
-
-  useVisibleElapsedTimer(sessionReady && !saved && !storageError && phase !== 'start' && phase !== 'result', setElapsedSeconds);
-  useRunnerCheckpoint<ReadingSession>({ enabled: sessionReady && phase !== 'start' && !saved, runId, snapshotRef, setStorageError });
-
-  useEffect(() => {
-    if (phase !== 'result' || saved || runCount === 0 || !runId) return;
-    setSaved(true);
-
-    void (async () => {
-      const outcome = await finalizeRunnerSession({
-        ...runnerFinalizeContract('kiur-reading', contractRef.current),
-        runId,
-        seed: seedRef.current,
-        questionIds: session.map((task) => task.id),
-        learner: 'kiur',
-        subject: 'lugemine',
-        topic: 'loe-ja-vasta',
-        category: 'Lugemine - loe ja vasta',
-        difficulty: 'Loe ja vasta',
-        exerciseId: 'kiur.reading.loe-ja-vasta',
-        startedAt: startedAtRef.current,
-        questionCount: runCount,
-        score,
-        elapsedSeconds: Math.max(1, elapsedSeconds),
-        questions: reviewItems
-      });
-      setReward((outcome.reward as Reward) ?? null);
-    })().catch((error) => {
-      setSaved(false);
-      setStorageError(runnerStorageFailure(error).message);
-    });
-  }, [elapsedSeconds, phase, reviewItems, runCount, runId, saved, score, session]);
-
-  const startRun = async () => {
-    if (!readingActive || storageError || startingRef.current) return;
+  const startRun = () => {
+    if (!readingActive || storageError) return;
     if (phase === 'result') {
       window.location.assign('/kiur/lugemine');
       return;
     }
-    const nextSession = buildSession(validTasks ?? []);
-    if (!nextSession.length) return;
-    startingRef.current = true;
-    try {
-      await createRun(nextSession);
-    } finally {
-      startingRef.current = false;
-    }
-  };
-
-  const createRun = async (nextSession: SessionTask[]) => {
-    const id = ensureRunIdInCurrentUrl();
-    const contract = await getCatalogueContract('kiur');
-    const capability = getOfflineRunnerCapability('kiur-reading');
-    if (!contract || !capability) {
-      setStorageError('Ühenda seade internetiga, et harjutus ette valmistada.');
-      return;
-    }
-    const startedAt = new Date().toISOString();
-    const nextSeed = Date.now();
-    try {
-      // Returns the stored session when this run id already has one; the
-      // screen must show that session, not the questions built just now.
-      const created = await createRunnerSession<SessionTask, ReviewItem, ReadingRunnerState, null>({
-        runId: id,
-        learner: 'kiur',
-        runnerId: 'kiur-reading',
-        exerciseId: 'kiur.reading.loe-ja-vasta',
-        subject: 'lugemine',
-        topic: 'loe-ja-vasta',
-        category: 'Lugemine - loe ja vasta',
-        seed: nextSeed,
-        questions: nextSession,
-        answers: [],
-        currentPhase: 'reading',
-        runnerState: { score: 0, selectedAnswer: '', reviewItems: [], showStopConfirm: false },
-        catalogueVersion: contract.catalogueVersion,
-        rewardPolicyVersion: contract.rewardPolicyVersion,
-        generatorVersion: capability.generatorVersion,
-        runnerVersion: capability.runnerVersion,
-        rotationVersion: capability.rotationVersion,
-        startedAt
-      });
-      startedAtRef.current = created.startedAt;
-      seedRef.current = created.seed ?? nextSeed;
-      contractRef.current = contract;
-      setRunId(id);
-      setSession(created.questions);
-      setIndex(0);
-      setScore(0);
-      setSelectedAnswer('');
-      setReviewItems([]);
-      setReward(null);
-      setSaved(false);
-      setShowStopConfirm(false);
-      setElapsedSeconds(0);
-      answerLockedRef.current = false;
-      setPhase('reading');
-    } catch (error) {
-      setStorageError(runnerStorageFailure(error).message);
-    }
+    if (!(validTasks ?? []).length) return;
+    runner.start();
   };
 
   const chooseAnswer = (answer: string) => {
@@ -326,7 +201,7 @@ export default function KiurReadingPage() {
     return <RunnerPausedScreen variant='practice' mainClassName='container english-page kiur-reading-page' shellClassName='practice-shell english-shell kiur-reading-shell' message={storageError} backHref='/kiur' />;
   }
 
-  if (!sessionReady) {
+  if (!sessionReady && !idle) {
     return <main className='container english-page kiur-reading-page'><section className='practice-shell english-shell kiur-reading-shell'>Taastan harjutust...</section></main>;
   }
 
