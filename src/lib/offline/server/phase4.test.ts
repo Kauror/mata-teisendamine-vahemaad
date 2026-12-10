@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { insertAttempt } from '@/lib/offline/server/insertAttempt';
 import { runSyncPushV2 } from '@/lib/offline/server/syncService';
-import { getHistoryEpoch, getTombstonesAfter } from '@/lib/offline/server/tombstones';
+import { getHistoryEpoch, getTombstonePageAfter } from '@/lib/offline/server/tombstones';
 import { cid, FIXTURE_EXERCISE, resetAttemptData, serveGrant, v2Attempt } from '@/lib/offline/server/v2AttemptFixture';
 import { deleteAllHistory, deleteAttempt } from '@/lib/historyMaintenance';
 import { updateChildLearningExerciseStatus } from '@/lib/learningExercises';
@@ -35,7 +35,7 @@ describe('tombstones + history epoch', () => {
     // Stars earned are intentionally NOT reversed by deletion.
     expect(getBalance('kiur')).toBe(balanceBefore);
 
-    const tombstones = getTombstonesAfter(0);
+    const tombstones = getTombstonePageAfter(0).tombstones;
     expect(tombstones).toHaveLength(1);
     expect(tombstones[0].serverAttemptId).toBe(created.serverAttemptId);
     expect(tombstones[0].clientAttemptId).toBe(cid('t-1'));
@@ -61,10 +61,10 @@ describe('tombstones + history epoch', () => {
     const a = offlineAttempt('t-a', '2026-07-14T09:00:00.000Z');
     const b = offlineAttempt('t-b', '2026-07-14T10:00:00.000Z');
     deleteAttempt(a.serverAttemptId!);
-    const first = getTombstonesAfter(0);
+    const first = getTombstonePageAfter(0).tombstones;
     expect(first).toHaveLength(1);
     deleteAttempt(b.serverAttemptId!);
-    const afterCursor = getTombstonesAfter(first[0].tombstoneId);
+    const afterCursor = getTombstonePageAfter(first[0].tombstoneId).tombstones;
     expect(afterCursor).toHaveLength(1);
     expect(afterCursor[0].clientAttemptId).toBe(cid('t-b'));
   });

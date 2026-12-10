@@ -1512,6 +1512,26 @@ function addKorrutusmangNewCrowns(connection: DatabaseConnection) {
   `);
 }
 
+// A gift's retry key gets its own column (review 10.12), like a purchase's
+// clientPurchaseId, instead of a lookup by JSON field. Only the giver's 'sent'
+// row carries it. Gifts made before keep it in metadataJson too and are copied
+// over; should one id ever appear twice, the oldest row keeps it.
+function addPointGiftClientId(connection: DatabaseConnection) {
+  addColumn(connection, 'point_ledger', 'clientGiftId', 'TEXT');
+  connection.exec(`
+    UPDATE point_ledger SET clientGiftId = json_extract(metadataJson, '$.clientGiftId')
+    WHERE id IN (
+      SELECT MIN(id) FROM point_ledger
+      WHERE source = 'point_gift' AND json_valid(metadataJson)
+        AND json_extract(metadataJson, '$.direction') = 'sent'
+        AND json_extract(metadataJson, '$.clientGiftId') IS NOT NULL
+      GROUP BY json_extract(metadataJson, '$.clientGiftId')
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_point_ledger_client_gift_id
+      ON point_ledger(clientGiftId) WHERE clientGiftId IS NOT NULL;
+  `);
+}
+
 // Korrutusmäng game layer: time per round (the daily cap), experience and
 // crystals per round, the stars attempt it created, duels, fact mastery, the
 // parent's settings, cap lifts for a day, prizes and settled weeks.
@@ -1799,6 +1819,12 @@ const migrations: Migration[] = [
     name: 'korrutusmang_new_crowns',
     checksumSource: 'korrutusmang_new_crowns:v1:2026-12-09',
     up: addKorrutusmangNewCrowns
+  },
+  {
+    id: 27,
+    name: 'point_gift_client_id',
+    checksumSource: 'point_gift_client_id:v1:2026-12-10',
+    up: addPointGiftClientId
   }
 ];
 
@@ -1910,17 +1936,31 @@ export function closeDatabaseForTests() {
 
 export type CachedStatement = ReturnType<DatabaseConnection['prepare']>;
 
-// Prepared statements keyed by their exact SQL text (SRV-09). `db.prepare`
-// compiles anew on every call; hot paths (the sync/projection loop) use `stmt`
-// so each statement is compiled once per connection. The cache belongs to one
-// connection: it is dropped when the singleton is closed or replaced, so a
-// statement is never run against a closed or different database. Callers must
-// not switch a cached statement into raw/pluck/expand mode, because that state
-// would leak to the next caller.
+// Prepared statements keyed by their exact SQL text (SRV-09). Both `stmt` and
+// `db.prepare` (through the proxy below) compile each statement once per
+// connection. The cache belongs to one connection: it is dropped when the
+// singleton is closed or replaced, so a statement is never run against a closed
+// or different database. Callers must not switch a cached statement into
+// raw/pluck/expand mode or bind it, and must not run the same SQL again while
+// iterating it, because that state would leak to the next caller; nothing in
+// src or scripts does (checked 10.12). A few queries build an IN (?, ?, ...)
+// list of varying length, so the cache is capped and drops its oldest entry.
+const STATEMENT_CACHE_LIMIT = 1000;
 const statementCache = new Map<string, CachedStatement>();
 let statementCacheOwner: DatabaseConnection | null = null;
 
+// Tests that count which queries a request runs used to spy on
+// connection.prepare; with the cache a repeated query is not prepared again,
+// so they listen here instead. Called for every stmt / db.prepare call.
+const statementObservers = new Set<(sql: string) => void>();
+
+export function observeStatementsForTests(listener: (sql: string) => void): () => void {
+  statementObservers.add(listener);
+  return () => statementObservers.delete(listener);
+}
+
 export function stmt(sql: string): CachedStatement {
+  if (statementObservers.size > 0) for (const listener of statementObservers) listener(sql);
   const connection = getDatabase();
   if (statementCacheOwner !== connection) {
     statementCache.clear();
@@ -1929,13 +1969,17 @@ export function stmt(sql: string): CachedStatement {
   let statement = statementCache.get(sql);
   if (!statement) {
     statement = connection.prepare(sql);
+    if (statementCache.size >= STATEMENT_CACHE_LIMIT) statementCache.delete(statementCache.keys().next().value!);
     statementCache.set(sql, statement);
   }
   return statement;
 }
 
+// `db.prepare(sql)` on the default export is `stmt(sql)`: the same cached
+// statement. Every other property is the live connection's.
 const db = new Proxy({} as DatabaseConnection, {
   get(_target, property) {
+    if (property === 'prepare') return stmt;
     const connection = getDatabase() as unknown as Record<PropertyKey, unknown>;
     const value = connection[property];
     return typeof value === 'function' ? value.bind(connection) : value;

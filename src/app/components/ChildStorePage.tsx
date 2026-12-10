@@ -13,6 +13,7 @@ import { getDashboardSnapshot } from '@/lib/offline/api';
 import { METRIC_PLACEHOLDER } from '@/lib/metricDisplay';
 import { Modal } from '@/app/components/Modal';
 import { CHILD_PROFILES } from '@/lib/profiles';
+import type { Learner } from '@/lib/shared/types';
 
 // Buying, freezes and gifts spend the child's stars, so a peeking parent is
 // stopped before the request (the server refuses it as well).
@@ -22,7 +23,6 @@ function refusedWhilePeeking(setError: (message: string) => void) {
   return true;
 }
 
-type Learner = 'kiur' | 'kirsi';
 
 type StoreItem = {
   id: number;

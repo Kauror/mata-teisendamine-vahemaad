@@ -5,6 +5,7 @@ import type {
   OfflineTaskActionPayload
 } from '@/lib/shared/types';
 import {
+  isLearner,
   MAX_PENDING_ACTIONS_PER_SYNC,
   MAX_PENDING_ATTEMPTS_PER_SYNC,
 } from '@/lib/shared/types';
@@ -187,7 +188,7 @@ export function validateRemediationActionRecordV2(value: unknown, requestDeviceI
     (!requestDeviceId || value.deviceId === requestDeviceId) &&
     isRfcUuid(value.bundleId) &&
     isRfcUuid(value.sessionId) &&
-    (value.learner === 'kiur' || value.learner === 'kirsi') &&
+    isLearner(value.learner) &&
     isRfc3339(value.completedAt) &&
     Array.isArray(value.answers) &&
     value.answers.length > 0 &&

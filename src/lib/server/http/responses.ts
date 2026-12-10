@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isLearner } from '@/lib/shared/types';
+import { ParentAuthRequiredError, parentAuthRequiredResponse } from '@/lib/server/http/parentGuard';
 import { DEFAULT_JSON_BODY_BYTES } from '@/lib/server/http/jsonRequest';
 import { publicErrorMessage, readJsonBody } from '@/lib/server/http/requestValidation';
 import type { Learner } from '@/lib/tasks';
@@ -12,7 +14,7 @@ export const SERVER_ERROR_MESSAGE = 'Midagi läks valesti. Proovi uuesti.';
 
 // The learner a request names, or null.
 export function parseLearner(value: unknown): Learner | null {
-  return value === 'kiur' || value === 'kirsi' ? value : null;
+  return isLearner(value) ? value : null;
 }
 
 // The {message} routes. Domain code throws a plain Error with a user-facing
@@ -57,6 +59,7 @@ export async function runJsonRoute(work: () => Promise<unknown> | unknown, toRes
   try {
     return NextResponse.json(await work());
   } catch (error) {
+    if (error instanceof ParentAuthRequiredError) return parentAuthRequiredResponse();
     return toResponse(error);
   }
 }

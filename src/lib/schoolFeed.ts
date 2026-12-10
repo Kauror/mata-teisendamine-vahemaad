@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import db from '@/lib/db';
 import { addAppDays, todayDateString } from '@/lib/appDate';
+import { isLearner, type Learner } from '@/lib/shared/types';
 
 // School news from Minu (the parent's own dashboard on the same server).
 // Minu reads eKool's weekly reports and the teachers' mail and pushes one
@@ -12,7 +13,6 @@ import { addAppDays, todayDateString } from '@/lib/appDate';
 const FEED_KEY = 'school_feed';
 export const SCHOOL_FEED_MAX_BYTES = 256 * 1024;
 
-type Learner = 'kiur' | 'kirsi';
 
 export type SchoolTask = {
   date: string; // YYYY-MM-DD, the due day
@@ -41,7 +41,6 @@ export type SchoolFeed = {
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const LEARNERS: Learner[] = ['kiur', 'kirsi'];
 
 function str(value: unknown, max: number) {
   return typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').slice(0, max) : '';
@@ -82,7 +81,7 @@ export function parseSchoolFeed(input: unknown): SchoolFeed | null {
       recent: list(parent.recent, 60, (row) => {
         const date = str(row.date, 10);
         if (!DATE.test(date) || !kinds.has(String(row.kind))) return null;
-        const child = LEARNERS.includes(row.child as Learner) ? (row.child as Learner) : null;
+        const child = isLearner(row.child) ? row.child : null;
         return { child, date, kind: row.kind as SchoolNews['kind'], subject: str(row.subject, 120), value: str(row.value, 20), text: str(row.text, 800) };
       }),
       events: list(parent.events, 30, (row) => {

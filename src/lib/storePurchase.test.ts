@@ -119,3 +119,25 @@ describe('streak freeze retry', () => {
     expect(heldFreezeCount('kiur')).toBe(1);
   });
 });
+
+// B5: availability dates are compared as text against app dates, so they must
+// be real calendar dates and the range must not be reversed.
+describe('store item availability dates', () => {
+  const base = { title: 'Kino', price: 2, visibility: 'both' as const, stockType: 'unlimited' as const };
+
+  it('accepts real dates, an open range and no dates', () => {
+    expect(() => createStoreItem({ ...base, availableFrom: '2026-12-01', availableUntil: '2026-12-31' })).not.toThrow();
+    expect(() => createStoreItem({ ...base, availableFrom: '2026-12-10', availableUntil: '2026-12-10' })).not.toThrow();
+    expect(() => createStoreItem({ ...base, availableFrom: '2026-12-01' })).not.toThrow();
+    expect(() => createStoreItem({ ...base, availableFrom: null, availableUntil: null })).not.toThrow();
+  });
+
+  it.each(['2026-02-30', '2026-13-01', '10.12.2026', '2026-1-5', 'homme'])('refuses %s', (value) => {
+    expect(() => createStoreItem({ ...base, availableFrom: value })).toThrow('Kuupäev peab olema kujul AAAA-KK-PP.');
+    expect(() => createStoreItem({ ...base, availableUntil: value })).toThrow('Kuupäev peab olema kujul AAAA-KK-PP.');
+  });
+
+  it('refuses a start after the end', () => {
+    expect(() => createStoreItem({ ...base, availableFrom: '2026-12-31', availableUntil: '2026-12-01' })).toThrow('Saadavuse algus ei saa olla hiljem kui lõpp.');
+  });
+});

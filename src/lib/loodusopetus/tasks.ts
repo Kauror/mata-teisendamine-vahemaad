@@ -1,12 +1,10 @@
 import rawDataset from '@/data/kiurLoodusopetusTasks.json';
 import type { ScienceDataset, ScienceTask } from './types';
-import { pickScienceSessionFrom } from './session';
 
 export { SCIENCE_SESSION_SIZES, cleanScienceAnswer, isScienceSessionSize, type ScienceSessionSize } from './session';
 
 const dataset = rawDataset as unknown as ScienceDataset;
 
-export const LOODUSOPETUS_METADATA = dataset.metadata;
 export const LOODUSOPETUS_TASKS: ScienceTask[] = dataset.tasks;
 
 const TASKS_BY_ID = new Map(LOODUSOPETUS_TASKS.map((task) => [task.id, task]));
@@ -29,10 +27,4 @@ export const FORMER_SCIENCE_MATCHES: Readonly<Record<string, ReadonlyArray<Reado
 // than trusting a copy of the question that travelled with the answer.
 export function getScienceTaskById(id: string): ScienceTask | undefined {
   return TASKS_BY_ID.get(id);
-}
-
-// Picks `count` unique tasks from the full pool; the runner picks the same
-// tasks (by id, in the same order) from its lighter copy in ./runnerTasks.
-export function pickScienceSession(count: number, seed: number): ScienceTask[] {
-  return pickScienceSessionFrom(LOODUSOPETUS_TASKS, count, seed);
 }

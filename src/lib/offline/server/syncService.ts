@@ -35,6 +35,7 @@ import {
   type TaskActionResult
 } from '@/lib/shared/types';
 import { getMathLevels } from '@/lib/server/mathLevels';
+import { LEARNERS } from '@/lib/shared/types';
 
 function dashboardFor(learner: Learner): ChildDashboardSnapshot {
   return {
@@ -114,7 +115,6 @@ export function runSyncPushV2(request: OfflineSyncPushRequestV2): OfflineSyncPus
   return { protocolVersion: 2, phase: 'push', serverTime, attemptResults, taskActionResults, remediationActionResults };
 }
 
-const LEARNERS: Learner[] = ['kiur', 'kirsi'];
 const RESEND_REMAINING_MS = CATALOGUE_RESEND_REMAINING_DAYS * 86_400_000;
 
 // Honour the client's page size within [MIN_PULL_PAGE_SIZE, max].

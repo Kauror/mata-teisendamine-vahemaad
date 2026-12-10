@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runSyncPullV2, runSyncPushV2 } from '@/lib/offline/server/syncService';
-import type { OfflineSyncPullRequestV2, OfflineSyncPushRequestV2, OfflineSyncPushResponseV2 } from '@/lib/shared/types';
+import { isLearner, type OfflineSyncPullRequestV2, type OfflineSyncPushRequestV2, type OfflineSyncPushResponseV2 } from '@/lib/shared/types';
 import { parseOfflineSyncRequest, PublicRequestError, readJsonBody } from '@/lib/server/http/requestValidation';
 import { runSyncRouteFaultInjector } from './faultInjection';
 import { PEEK_READ_ONLY_ACTION_MESSAGE, PEEK_READ_ONLY_CODE } from '@/lib/peekMode';
 import { isPeekingRequest } from '@/lib/server/peekRequest';
 import { deviceDecision } from '@/lib/server/deviceAccess';
 import type { ChildLearner } from '@/lib/auth/deviceBinding';
+import { getDb } from '@/lib/server/lazyDb';
 
 type RefusedLearners = Map<ChildLearner, { code: string; message: string }>;
 type PushRecord = { learner?: unknown; clientAttemptId?: unknown; clientActionId?: unknown };
@@ -58,10 +59,6 @@ async function pushAllowedRecords(req: NextRequest, body: OfflineSyncPushRequest
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-async function getDb() {
-  return (await import('@/lib/db')).default;
-}
-
 // The learners a push would write for, as the records claim them.
 function pushLearners(body: OfflineSyncPushRequestV2): ChildLearner[] {
   const pending = body.pending as unknown as Record<string, unknown>;
@@ -70,7 +67,7 @@ function pushLearners(body: OfflineSyncPushRequestV2): ChildLearner[] {
     const records = Array.isArray(pending?.[key]) ? pending[key] as unknown[] : [];
     for (const record of records) {
       const learner = (record as { learner?: unknown } | null)?.learner;
-      if (learner === 'kiur' || learner === 'kirsi') learners.add(learner);
+      if (isLearner(learner)) learners.add(learner);
     }
   }
   return [...learners];

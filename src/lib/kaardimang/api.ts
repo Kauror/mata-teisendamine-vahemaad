@@ -23,10 +23,10 @@ export type KaardimangScope = 'child' | 'parent' | 'preview';
 // child route answers 'forbidden'; the parent area keeps working.
 export const KAARDIMANG_CHILD_ENABLED = true;
 
-export type KaardimangErrorCode = 'unauthorized' | 'forbidden' | 'not_found' | 'invalid_request' | 'stale' | 'not_current_question' | 'offline';
+export type KaardimangErrorCode = 'parent_auth_required' | 'forbidden' | 'not_found' | 'invalid_request' | 'stale' | 'not_current_question' | 'offline';
 
 export const KAARDIMANG_ERROR_STATUS: Record<KaardimangErrorCode, number> = {
-  unauthorized: 401,
+  parent_auth_required: 401,
   forbidden: 403,
   not_found: 404,
   invalid_request: 400,
@@ -94,7 +94,9 @@ export type NoticesResponse = { notices: KaardimangNotice[] };
 
 export type KaardimangAchievementView = { id: string; emoji: string; title: string; description: string; current: number; target: number; unlocked: boolean };
 
-export type CompetitionSummary = {
+// A competition as stored: an ended one shows its frozen table, an open one
+// the live table. Built once, in competitionView (server/kaardimang/competition.ts).
+export type CompetitionView = {
   id: number;
   title: string;
   views: string[];
@@ -102,8 +104,12 @@ export type CompetitionSummary = {
   endDate: string;
   rewards: [number, number, number];
   status: 'active' | 'ended' | 'cancelled';
-  daysLeftEt: string;
   standings: StandingRow[];
+};
+
+// The view as a player (or the parent's preview) sees it.
+export type CompetitionSummary = CompetitionView & {
+  daysLeftEt: string;
   // Counted rounds still left for this player today (null in the preview).
   countedLeftToday: number | null;
 };

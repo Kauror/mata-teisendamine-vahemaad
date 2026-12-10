@@ -18,7 +18,7 @@ import {
   type KaardimangPlayer,
   type StandingRow
 } from '@/lib/kaardimang/competition';
-import type { KaardimangNotice } from '@/lib/kaardimang/api';
+import type { CompetitionView, KaardimangNotice } from '@/lib/kaardimang/api';
 
 // The family competition on the server (backlog KM-02): player levels, the
 // one open competition, its standings, and the prizes when it ends. A
@@ -39,16 +39,7 @@ export type CompetitionRow = {
   resultsJson: string | null;
 };
 
-export type CompetitionView = {
-  id: number;
-  title: string;
-  views: string[];
-  startDate: string;
-  endDate: string;
-  rewards: [number, number, number];
-  status: 'active' | 'ended' | 'cancelled';
-  standings: StandingRow[];
-};
+export type { CompetitionView };
 
 export class CompetitionError extends Error {}
 
@@ -97,7 +88,7 @@ export function standingsFor(competitionId: number): StandingRow[] {
   }));
 }
 
-function toView(row: CompetitionRow): CompetitionView {
+export function competitionView(row: CompetitionRow): CompetitionView {
   const standings = row.status !== 'active' && row.resultsJson ? JSON.parse(row.resultsJson) as StandingRow[] : standingsFor(row.id);
   return {
     id: row.id,
@@ -157,20 +148,25 @@ export function activeCompetitionRow(today = todayDateString()): CompetitionRow 
 
 export function activeCompetition(today = todayDateString()): CompetitionView | null {
   const row = activeCompetitionRow(today);
-  return row ? toView(row) : null;
+  return row ? competitionView(row) : null;
 }
 
 // For the home page: the open competition, or the one that ended in the last week.
 export function homeCompetition(today = todayDateString()): (CompetitionView & { justEnded: boolean }) | null {
   const active = activeCompetitionRow(today);
-  if (active) return { ...toView(active), justEnded: false };
+  if (active) return { ...competitionView(active), justEnded: false };
   const recent = db.prepare("SELECT * FROM kaardimang_competitions WHERE status = 'ended' AND endDate >= ? ORDER BY endDate DESC, id DESC LIMIT 1").get(addAppDays(today, -7)) as CompetitionRow | undefined;
-  return recent ? { ...toView(recent), justEnded: true } : null;
+  return recent ? { ...competitionView(recent), justEnded: true } : null;
 }
 
 export function competitionHistory(limit = 10): CompetitionView[] {
+  return competitionHistoryRows(limit).map(competitionView);
+}
+
+// The newest competitions, newest first, after settling any that have ended.
+export function competitionHistoryRows(limit = 10): CompetitionRow[] {
   settleEndedCompetitions();
-  return (db.prepare('SELECT * FROM kaardimang_competitions ORDER BY id DESC LIMIT ?').all(limit) as CompetitionRow[]).map(toView);
+  return db.prepare('SELECT * FROM kaardimang_competitions ORDER BY id DESC LIMIT ?').all(limit) as CompetitionRow[];
 }
 
 export function countedRoundsToday(player: KaardimangPlayer, competitionId: number, today = todayDateString()): number {
@@ -266,7 +262,7 @@ export function createCompetition(input: { title: unknown; views: unknown; days:
       INSERT INTO kaardimang_competitions (title, viewsJson, startDate, endDate, rewardsJson, status, createdAt)
       VALUES (?, ?, ?, ?, ?, 'active', ?)
     `).run(title, JSON.stringify(views), today, addAppDays(today, days - 1), JSON.stringify(rewards), nowIso()).lastInsertRowid);
-    return toView(db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(id) as CompetitionRow);
+    return competitionView(db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(id) as CompetitionRow);
   }).immediate();
 }
 
@@ -280,7 +276,7 @@ export function endCompetitionNow(id: unknown): CompetitionView {
   return db.transaction(() => {
     const row = loadActive(id);
     settle(row, nowIso());
-    return toView(db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(row.id) as CompetitionRow);
+    return competitionView(db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(row.id) as CompetitionRow);
   }).immediate();
 }
 
@@ -291,7 +287,7 @@ export function cancelCompetition(id: unknown): CompetitionView {
     const row = loadActive(id);
     db.prepare("UPDATE kaardimang_competitions SET status = 'cancelled', endedAt = ?, resultsJson = ? WHERE id = ? AND status = 'active'")
       .run(nowIso(), JSON.stringify(standingsFor(row.id)), row.id);
-    return toView(db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(row.id) as CompetitionRow);
+    return competitionView(db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(row.id) as CompetitionRow);
   }).immediate();
 }
 
@@ -318,7 +314,7 @@ export function extendCompetition(id: unknown, days: unknown, today = todayDateS
     db.prepare('UPDATE kaardimang_competitions SET endDate = ? WHERE id = ?').run(endDate, row.id);
     // The last days moved: the reminder comes again when they arrive.
     db.prepare("DELETE FROM kaardimang_notices WHERE competitionId = ? AND kind = 'last_days'").run(row.id);
-    return toView(db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(row.id) as CompetitionRow);
+    return competitionView(db.prepare('SELECT * FROM kaardimang_competitions WHERE id = ?').get(row.id) as CompetitionRow);
   }).immediate();
 }
 

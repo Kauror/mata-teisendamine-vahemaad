@@ -1,25 +1,16 @@
 import { NextResponse } from 'next/server';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { deleteAllHistory } from '@/lib/historyMaintenance';
 import { GET as getVisibleHistory } from '@/app/api/history/route';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-function unauthorized() {
-  return NextResponse.json(
-    { code: 'parent_auth_required', message: 'Vanema sisselogimine on vajalik.' },
-    { status: 401 }
-  );
-}
-
-export async function GET(request: Request) {
-  if (!await hasParentSession()) return unauthorized();
+export const GET = withParent(async (request: Request) => {
   return getVisibleHistory(request);
-}
+});
 
-export async function DELETE() {
-  if (!await hasParentSession()) return unauthorized();
+export const DELETE = withParent(async () => {
   try {
     deleteAllHistory();
     return NextResponse.json({ ok: true });
@@ -30,4 +21,4 @@ export async function DELETE() {
       { status: 500 }
     );
   }
-}
+});

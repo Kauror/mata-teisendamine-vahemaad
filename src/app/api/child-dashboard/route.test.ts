@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import db from '@/lib/db';
+import { makeEligibleAttempt } from '@/lib/server/rewards/passingDays.fixture';
 import { GET } from '@/app/api/child-dashboard/route';
 import { addAppDays } from '@/lib/appDate';
 import { getAchievements } from '@/lib/achievements';
@@ -35,6 +36,7 @@ function studyDay(learner: Learner, date: string) {
     INSERT INTO attempts (createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions, learner)
     VALUES (?, 'Korrutamine', 'Lihtne', 10, 9, 60, '[]', ?)
   `).run(`${date}T10:00:00.000Z`, learner).lastInsertRowid);
+  makeEligibleAttempt(id, date);
   db.prepare(`
     INSERT INTO study_attempt_rewards (attemptId, learner, exerciseKey, score, questionCount, scorePercent,
       baseValueBeforeScore, earnedBeforeCap, awardedAmount, dailyCap, dailyLearningEarnedBefore,

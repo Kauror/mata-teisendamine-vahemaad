@@ -915,7 +915,6 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .view-button,.delete-button{min-height:44px;padding:0 14px;border:0;border-radius:13px;font-size:14px;font-weight:850;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .view-button{background:var(--c-blue-50);color:var(--c-blue-700)}
 .delete-button{background:var(--c-red-500);color:var(--c-white)}
-.delete-text-button{min-height:44px;border:0;background:transparent;color:var(--c-red-700);font-size:13px;font-weight:850;text-decoration:underline;cursor:pointer;padding:0 4px}
 .confirm-panel{grid-column:1/-1;background:var(--c-fff5f5);border:1px solid var(--c-red-200);border-radius:14px;padding:10px;display:grid;gap:8px}
 .confirm-panel p{margin:0;color:var(--c-red-900)}
 .confirm-actions{display:flex;gap:8px;justify-content:flex-end}

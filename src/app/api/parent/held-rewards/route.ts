@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { publicErrorResponse } from '@/lib/server/http/responses';
 import db from '@/lib/db';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { approveHeldRewardAttempt, declineHeldRewardAttempt, listHeldRewardAttempts } from '@/lib/server/rewards/projection';
 
 export const dynamic = 'force-dynamic';
@@ -12,15 +12,13 @@ export const runtime = 'nodejs';
 // were withheld or flagged needs_review, and approve one so it settles exactly
 // once (approval also refreshes the daily leaderboard), or decline it so it
 // earns nothing and leaves the list.
-export async function GET() {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const GET = withParent(async () => {
   // The exercise's own title, so the parent reads "Korrutamine", not an id.
   const titles = new Map((db.prepare('SELECT id, title FROM learning_exercises').all() as Array<{ id: string; title: string }>).map((row) => [row.id, row.title]));
   return NextResponse.json({ held: listHeldRewardAttempts().map((item) => ({ ...item, exerciseTitle: item.exerciseId ? titles.get(item.exerciseId) ?? null : null })) });
-}
+});
 
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const POST = withParent(async (req: NextRequest) => {
   try {
     const jsonBody = await readJsonObjectRequest(req);
     if (jsonBody instanceof NextResponse) return jsonBody;
@@ -37,4 +35,4 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return publicErrorResponse(error, 'Toimingut ei saanud teha.', 409);
   }
-}
+});

@@ -840,7 +840,7 @@ export function submitRemediationSession(input: {
 // --- Reward settlement (protocol v2) ---------------------------------------
 //
 // Kordamine used to insert a protocol-v1 attempt and settle it with the legacy
-// awardStudyPointsForAttempt engine, whose daily cap only counted other v1
+// v1 study-reward engine (since removed), whose daily cap only counted other v1
 // ledger rows, while every other exercise is protocol v2. The two caps — and
 // the two streak bonuses — therefore applied side by side. A completion is now
 // a protocol-v2 row settled by applyRewardProjectionV2, exactly like the
