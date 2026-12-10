@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import db, { getDatabase } from '@/lib/db';
+import db, { observeStatementsForTests } from '@/lib/db';
 import { attemptRowShape } from '@/lib/server/attempts/attemptRowShape.testutil';
 import { getBalance } from '@/lib/tasks';
 import { updateLearningPointSettings } from '@/lib/learningPoints';
@@ -688,17 +688,14 @@ describe('preview isolation (A5, A6)', () => {
 // Audit 4.12 P3: an answer or a submit built the whole course state 2–3 times.
 // Counts loadCourseState runs by its manual-unlocks query.
 function courseStateBuilds(action: () => unknown) {
-  const connection = getDatabase();
-  const original = connection.prepare;
   let builds = 0;
-  connection.prepare = ((sql: string) => {
+  const stop = observeStatementsForTests((sql) => {
     if (sql.includes('FROM textbook_manual_unlocks WHERE learner = ? AND courseId = ? AND unlocked = 1')) builds++;
-    return original.call(connection, sql);
-  }) as typeof connection.prepare;
+  });
   try {
     action();
   } finally {
-    connection.prepare = original;
+    stop();
   }
   return builds;
 }

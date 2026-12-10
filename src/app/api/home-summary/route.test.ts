@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import db, { getDatabase } from '@/lib/db';
+import db, { observeStatementsForTests } from '@/lib/db';
 import { makeEligibleAttempt } from '@/lib/server/rewards/passingDays.fixture';
 import { GET as homeSummary } from '@/app/api/home-summary/route';
 import { GET as history } from '@/app/api/history/route';
@@ -157,11 +157,16 @@ describe('GET /api/home-summary', () => {
   });
 
   it('reads only today\'s leaderboard row, never the whole board', async () => {
-    // `db` is a proxy; spy on the connection it forwards to.
-    const prepare = vi.spyOn(getDatabase(), 'prepare');
-    await homeSummary(summaryRequest());
-    const boardReads = prepare.mock.calls
-      .map(([sql]) => String(sql).replace(/\s+/g, ' ').trim())
+    // Every db.prepare / stmt call, cached or not.
+    const seen: string[] = [];
+    const stop = observeStatementsForTests((sql) => seen.push(sql));
+    try {
+      await homeSummary(summaryRequest());
+    } finally {
+      stop();
+    }
+    const boardReads = seen
+      .map((sql) => sql.replace(/\s+/g, ' ').trim())
       .filter((sql) => /^SELECT\b.*\bFROM daily_leaderboard\b/i.test(sql));
     expect(boardReads.some((sql) => /WHERE date = \?/.test(sql))).toBe(true);
     // Every read is scoped: today's row, or a month for the trophies.
