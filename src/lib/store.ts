@@ -103,8 +103,20 @@ function validateItemInput(input: {
   if (!['unlimited', 'fixed_stock', 'daily_stock', 'one_time_global'].includes(input.stockType)) throw new Error('Vale tüüp.');
   if (input.stockType === 'fixed_stock' && (!Number.isInteger(input.fixedStockRemaining) || Number(input.fixedStockRemaining) < 0)) throw new Error('Kogus peab olema vähemalt 0.');
   if (input.stockType === 'daily_stock' && (!Number.isInteger(input.dailyStockLimit) || Number(input.dailyStockLimit) < 1)) throw new Error('Päevane kogus peab olema vähemalt 1.');
+  // Availability dates are compared as text against app dates, so anything but
+  // a real YYYY-MM-DD date would hide or show the item on the wrong days.
+  const from = input.availableFrom || null;
+  const until = input.availableUntil || null;
+  if ((from && !isCalendarDate(from)) || (until && !isCalendarDate(until))) throw new Error('Kuupäev peab olema kujul AAAA-KK-PP.');
+  if (from && until && from > until) throw new Error('Saadavuse algus ei saa olla hiljem kui lõpp.');
   const weekdays = input.availableWeekdays?.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7) ?? [];
   return { title, description, weekdays };
+}
+
+function isCalendarDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 function purchaseDate(row: { purchasedAt: string; metadataJson: string | null }) {
