@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeOfflineDbForTests, OFFLINE_DB_NAME } from '@/lib/offline/db';
 import { attemptRepo, bootstrapRepo, metaRepo } from '@/lib/offline/repositories';
-import { prepareOffline, runCatchUpSync, runOfflineBootstrap } from '@/lib/offline/readiness';
+import { runCatchUpSync, runOfflineBootstrap } from '@/lib/offline/readiness';
 import { syncNow } from '@/lib/offline/syncEngine';
 import type { LocalAttempt } from '@/lib/offline/records';
 
@@ -92,10 +92,10 @@ describe('online cold start (OFF-06)', () => {
     expect(await bootstrapRepo.get('taskBootstrapComplete', false)).toBe(true);
   });
 
-  it('with nothing queued: one ping, no push, one pull (prepareOffline one-shot too)', async () => {
+  it('with nothing queued: one ping, no push, one pull', async () => {
     const fetchMock = mockServer();
 
-    expect(await prepareOffline()).toBe(true);
+    expect((await runOfflineBootstrap({ runSync: syncNow })).done).toBe(true);
 
     expect(count(fetchMock)).toEqual({ pings: 1, pushes: 0, pulls: 1 });
   });

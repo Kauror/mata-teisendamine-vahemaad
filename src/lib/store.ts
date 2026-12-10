@@ -104,8 +104,20 @@ function validateItemInput(input: {
   if (!['unlimited', 'fixed_stock', 'daily_stock', 'one_time_global'].includes(input.stockType)) throw new Error('Vale tüüp.');
   if (input.stockType === 'fixed_stock' && (!Number.isInteger(input.fixedStockRemaining) || Number(input.fixedStockRemaining) < 0)) throw new Error('Kogus peab olema vähemalt 0.');
   if (input.stockType === 'daily_stock' && (!Number.isInteger(input.dailyStockLimit) || Number(input.dailyStockLimit) < 1)) throw new Error('Päevane kogus peab olema vähemalt 1.');
+  // Availability dates are compared as text against app dates, so anything but
+  // a real YYYY-MM-DD date would hide or show the item on the wrong days.
+  const from = input.availableFrom || null;
+  const until = input.availableUntil || null;
+  if ((from && !isCalendarDate(from)) || (until && !isCalendarDate(until))) throw new Error('Kuupäev peab olema kujul AAAA-KK-PP.');
+  if (from && until && from > until) throw new Error('Saadavuse algus ei saa olla hiljem kui lõpp.');
   const weekdays = input.availableWeekdays?.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7) ?? [];
   return { title, description, weekdays };
+}
+
+function isCalendarDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 function purchaseDate(row: { purchasedAt: string; metadataJson: string | null }) {
@@ -129,18 +141,28 @@ function purchaseDate(row: { purchasedAt: string; metadataJson: string | null })
 // metadataJson from making json_extract throw; such a row falls back to its
 // purchase time, as purchaseDate() does.
 function getDailyUsed(itemId: number, date: string) {
+  return getDailyUsedForItems([itemId], date).get(itemId) ?? 0;
+}
+
+// getDailyUsed for many items in one query (the parent's store list).
+function getDailyUsedForItems(itemIds: readonly number[], date: string): Map<number, number> {
+  const used = new Map<number, number>();
+  if (itemIds.length === 0) return used;
   const bracket = appDayTextBracket(date, date);
   const rows = db.prepare(`
-    SELECT purchasedAt, metadataJson FROM store_purchases
-    WHERE storeItemId = ?
+    SELECT storeItemId, purchasedAt, metadataJson FROM store_purchases
+    WHERE storeItemId IN (${itemIds.map(() => '?').join(', ')})
       AND (
         (CASE WHEN json_valid(metadataJson) AND json_type(metadataJson) = 'object' THEN json_type(metadataJson, '$.date') END) = 'text'
           AND (CASE WHEN json_valid(metadataJson) AND json_type(metadataJson) = 'object' THEN json_extract(metadataJson, '$.date') END) = ?
         OR (CASE WHEN json_valid(metadataJson) AND json_type(metadataJson) = 'object' THEN json_type(metadataJson, '$.date') END) IS NOT 'text'
           AND ((purchasedAt >= ? AND purchasedAt < ?) OR ${notDatePrefixed('purchasedAt')})
       )
-  `).all(itemId, date, bracket.fromInclusive, bracket.toExclusive) as Array<{ purchasedAt: string; metadataJson: string | null }>;
-  return rows.filter((row) => purchaseDate(row) === date).length;
+  `).all(...itemIds, date, bracket.fromInclusive, bracket.toExclusive) as Array<{ storeItemId: number; purchasedAt: string; metadataJson: string | null }>;
+  for (const row of rows) {
+    if (purchaseDate(row) === date) used.set(row.storeItemId, (used.get(row.storeItemId) ?? 0) + 1);
+  }
+  return used;
 }
 
 function isHiddenToday(itemId: number, date: string) {
@@ -326,14 +348,11 @@ export function purchaseStoreItem(learner: Learner, itemId: number, date = today
         if (updated.changes !== 1) throw new Error('Otsas.');
       }
 
-      if (item.stockType === 'daily_stock') {
-        const remaining = Math.max(0, (item.dailyStockLimit ?? 0) - getDailyUsed(item.id, date));
-        if (remaining <= 0) throw new Error('Täna otsas.');
-      }
-
-      if (item.stockType === 'one_time_global' && oneTimeBought(item.id)) {
-        throw new Error('Ostetud.');
-      }
+      // itemState has just counted today's purchases of a daily item and looked
+      // for an earlier one of a one-time item, inside this transaction; reuse
+      // its answers rather than reading them again.
+      if (item.stockType === 'daily_stock' && (state.dailyRemaining ?? 0) <= 0) throw new Error('Täna otsas.');
+      if (item.stockType === 'one_time_global' && state.state === 'already_bought') throw new Error('Ostetud.');
 
       return {
         price: item.price,
@@ -405,10 +424,11 @@ export function giftPoints(from: Learner, to: Learner, amount: number, clientGif
 export function getParentStoreDashboard(date = todayDateString()) {
   const items = db.prepare('SELECT * FROM store_items WHERE deletedAt IS NULL ORDER BY createdAt DESC').all() as StoreItemRow[];
   const list = storeListContext(date);
+  const dailyUsed = getDailyUsedForItems(items.filter((item) => item.stockType === 'daily_stock').map((item) => item.id), date);
   const enriched = items.map((item) => ({
     ...item,
     hiddenToday: list.hidden.has(item.id),
-    dailyRemaining: item.stockType === 'daily_stock' ? Math.max(0, (item.dailyStockLimit ?? 0) - getDailyUsed(item.id, date)) : null,
+    dailyRemaining: item.stockType === 'daily_stock' ? Math.max(0, (item.dailyStockLimit ?? 0) - (dailyUsed.get(item.id) ?? 0)) : null,
     boughtOnce: item.stockType === 'one_time_global' ? list.boughtOnce.has(item.id) : false
   }));
   const purchases = db.prepare('SELECT * FROM store_purchases ORDER BY purchasedAt DESC LIMIT 100').all() as StorePurchase[];

@@ -1,13 +1,11 @@
-import db from '@/lib/db';
-import { isoToAppDate } from '@/lib/appDate';
+import { passingStudyDates } from '@/lib/server/rewards/passingDays';
 import type { Learner } from '@/lib/tasks';
 
-// The set of calendar days a child actually studied on. Shared by the streak
-// counter and by streak freezes, which need the same answer to spot a gap —
-// keeping one definition stops the two drifting apart.
+// The set of app days a child studied on: days with at least one passing
+// attempt, the same days the reward projection pays its streak over (see
+// passingDays.ts). Shared by the shown streak, streak freezes and the
+// days-this-week count, which need the same answer to spot a gap — keeping one
+// definition stops them drifting apart.
 export function studyDates(learner: Learner): Set<string> {
-  const rows = db
-    .prepare('SELECT createdAt FROM study_attempt_rewards WHERE learner = ?')
-    .all(learner) as Array<{ createdAt: string }>;
-  return new Set(rows.map((row) => isoToAppDate(row.createdAt)).filter((day): day is string => day !== null));
+  return passingStudyDates(learner);
 }

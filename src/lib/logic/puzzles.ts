@@ -734,9 +734,3 @@ export function generateLogicSession(learner: Learner, seed: number, count = LOG
     return { id: `${index + 1}-${type}`, level, ...draft };
   });
 }
-
-// A one-line text of the puzzle for the saved result (history, parent view),
-// where the drawing itself is rebuilt from `visual`.
-export function logicQuestionText(puzzle: LogicPuzzle): string {
-  return puzzle.prompt;
-}

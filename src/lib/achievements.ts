@@ -5,6 +5,7 @@ import { DAILY_EXERCISE_LIMIT, getActiveLearningExercises, getLearningExerciseCa
 import { getLearningDaysThisWeek } from '@/lib/learningPoints';
 import { historyLearnerClause } from '@/lib/server/historyLearnerFilter';
 import { isoToAppDate, startOfAppWeek } from '@/lib/appDate';
+import { appDayTextBracket, notDatePrefixed } from '@/lib/appDayWindow';
 import { todayDateString, type Learner } from '@/lib/tasks';
 
 export type Achievement = {
@@ -19,16 +20,31 @@ export type Achievement = {
   tooltipCount: number;
 };
 
-type AttemptRow = { createdAt: string };
-
-// Total exercise sessions the child has completed. Each attempt row is one
-// finished exercise, so this is simply how many they belong to. The learner
-// filter runs in SQL — historyLearnerClause is the SQL twin of isKirsiAttempt,
-// so legacy rows without a learner are still assigned by category — instead of
-// loading both children's whole history on every dashboard read.
-function learnerAttempts(learner: Learner) {
+// How many exercise sessions the child has completed: in all, today and this
+// week. Each attempt row is one finished exercise. The learner filter runs in
+// SQL — historyLearnerClause is the SQL twin of isKirsiAttempt, so legacy rows
+// without a learner are still assigned by category. The total is a COUNT, and
+// only this week's rows are read (through the createdAt index, bracketed as in
+// appDayWindow.ts, with the exact app-day check in JS), instead of every
+// attempt the child ever made on each dashboard read.
+export function learnerAttemptCounts(learner: Learner, today: string) {
   const filter = historyLearnerClause(learner, 'a');
-  return db.prepare(`SELECT a.createdAt FROM attempts a WHERE ${filter.sql}`).all(...filter.params) as AttemptRow[];
+  const total = (db.prepare(`SELECT COUNT(*) AS n FROM attempts a WHERE ${filter.sql}`).get(...filter.params) as { n: number }).n;
+  const weekStart = startOfAppWeek(today);
+  const bracket = appDayTextBracket(weekStart, today);
+  const recent = db.prepare(`
+    SELECT a.createdAt FROM attempts a
+    WHERE ${filter.sql} AND ((a.createdAt >= ? AND a.createdAt < ?) OR ${notDatePrefixed('a.createdAt')})
+  `).all(...filter.params, bracket.fromInclusive, bracket.toExclusive) as Array<{ createdAt: string }>;
+  let exercisesToday = 0;
+  let exercisesThisWeek = 0;
+  for (const attempt of recent) {
+    const date = isoToAppDate(attempt.createdAt);
+    if (date === null || date < weekStart || date > today) continue;
+    exercisesThisWeek += 1;
+    if (date === today) exercisesToday += 1;
+  }
+  return { total, today: exercisesToday, thisWeek: exercisesThisWeek };
 }
 
 const PERFECT_WEEK_DAYS = 7;
@@ -54,14 +70,10 @@ export function getAchievements(
   today = todayDateString(),
   studyDates?: Set<string>
 ): Achievement[] {
-  const attempts = learnerAttempts(learner);
-  const exercises = attempts.length;
-  const weekStart = startOfAppWeek(today);
-  const exercisesToday = attempts.filter((attempt) => isoToAppDate(attempt.createdAt) === today).length;
-  const exercisesThisWeek = attempts.filter((attempt) => {
-    const date = isoToAppDate(attempt.createdAt);
-    return date !== null && date >= weekStart && date <= today;
-  }).length;
+  const counts = learnerAttemptCounts(learner, today);
+  const exercises = counts.total;
+  const exercisesToday = counts.today;
+  const exercisesThisWeek = counts.thisWeek;
   const exerciseMilestone = latestExerciseMilestone(exercises);
   const nextExerciseMilestone = EXERCISE_MILESTONES.find((milestone) => milestone > exercises) ?? 999;
   const dailyExercises = completedExercisesToday(learner);
