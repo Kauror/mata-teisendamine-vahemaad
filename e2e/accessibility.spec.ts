@@ -144,7 +144,7 @@ test('child-specific history selects the child and contains no destructive contr
   await expect(page.getByRole('heading', { name: 'Minu ajalugu' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Laps' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '← Kiur' })).toHaveAttribute('href', '/kiur');
-  await expect(page.locator('.delete-button,.delete-text-button,.history-delete-all-link')).toHaveCount(0);
+  await expect(page.locator('.delete-button,.history-delete-all-link')).toHaveCount(0);
 });
 
 test('parent controls are keyboard-accessible after parent login', async ({ page }) => {

@@ -1,9 +1,6 @@
 import db from '@/lib/db';
-import { addAppDays, appDateRange, isoToAppDate, startOfAppWeek } from '@/lib/appDate';
-import { ledgerRowsForAppDays } from '@/lib/appDayWindow';
-import { isKirsiAttempt } from '@/lib/history';
-import { awardLearningStreakRewards, AwardedStreakReward, getStreakRewardsForAttempt } from '@/lib/rewardRules';
-import { sprintAttemptQualifies } from '@/lib/sprintReward';
+import { addAppDays, appDateRange, startOfAppWeek } from '@/lib/appDate';
+import { AwardedStreakReward, getStreakRewardsForAttempt } from '@/lib/rewardRules';
 import { frozenDates } from '@/lib/streakFreeze';
 import { studyDates } from '@/lib/studyDays';
 import { getBalance, Learner, nowIso, todayDateString } from '@/lib/tasks';
@@ -48,17 +45,6 @@ type StudyRewardMetadata = {
   balanceAfterAward?: number;
 };
 
-type AttemptRow = {
-  id: number;
-  createdAt: string;
-  category: string;
-  questionCount: number;
-  score: number;
-  learner?: string | null;
-  subject?: string | null;
-  topic?: string | null;
-};
-
 type LearningPointSettingsRow = Omit<LearningPointSettings, 'learningPointsEnabled' | 'streakBonusEnabled'> & {
   learningPointsEnabled: number;
   streakBonusEnabled: number;
@@ -74,8 +60,6 @@ const DEFAULT_SETTINGS: LearningPointSettings = {
   learningPointsEnabled: true,
   streakBonusEnabled: true
 };
-
-const MIN_REWARD_SCORE_PERCENT = 0.5;
 
 const KEY_BY_CATEGORY: Record<string, string> = {
   'Inglise keel - sprint': 'kiur.english.sprint',
@@ -184,30 +168,6 @@ export function exerciseKeyForAttempt(learner: Learner, category: string, topic?
   return `${learner}.math.${category.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'harjutus'}`;
 }
 
-function parseLearner(row: AttemptRow): Learner | null {
-  if (row.learner === 'kiur' || row.learner === 'kirsi') return row.learner;
-  return isKirsiAttempt(row.category, row.learner) ? 'kirsi' : 'kiur';
-}
-
-// createdAt is stored as a UTC ISO string, but a day is reckoned in the app's
-// local timezone (see appDate). Bucketing therefore happens in JS via
-// isoToAppDate rather than a SQL substr, which would slice the UTC date and
-// mis-attribute attempts made near local midnight.
-function dateOf(value: string) {
-  return isoToAppDate(value) ?? value.slice(0, 10);
-}
-
-// The legacy (v1) cap: study_exercise stars written on that app day.
-function dailyLearningEarned(learner: Learner, date: string) {
-  return ledgerRowsForAppDays(learner, date, date)
-    .reduce((total, row) => (row.source === 'study_exercise' ? total + row.amount : total), 0);
-}
-
-function decayCountToday(learner: Learner, exerciseKey: string, date: string) {
-  const rows = db.prepare('SELECT createdAt FROM study_attempt_rewards WHERE learner = ? AND exerciseKey = ?').all(learner, exerciseKey) as Array<{ createdAt: string }>;
-  return rows.filter((row) => isoToAppDate(row.createdAt) === date).length;
-}
-
 function countLearningStreakFrom(dates: Set<string>, startDate: string, frozen: Set<string> = new Set()) {
   let streak = 0;
   for (let day = startDate; dates.has(day) || frozen.has(day); day = addAppDays(day, -1)) streak += 1;
@@ -235,116 +195,6 @@ export function getActiveLearningStreak(learner: Learner, today = todayDateStrin
   const todayStreak = countLearningStreakFrom(dates, today, frozen);
   if (todayStreak > 0) return todayStreak;
   return countLearningStreakFrom(dates, addAppDays(today, -1), frozen);
-}
-
-function hadStudyAttemptBeforeToday(learner: Learner, date: string, attemptId: number) {
-  const rows = db.prepare('SELECT attemptId, createdAt FROM study_attempt_rewards WHERE learner = ? AND attemptId <> ?').all(learner, attemptId) as Array<{ createdAt: string }>;
-  return rows.some((row) => isoToAppDate(row.createdAt) === date);
-}
-
-export function awardStudyPointsForAttempt(attemptId: number): StudyReward | null {
-  const existing = getStudyReward(attemptId);
-  if (existing) return existing;
-
-  const attempt = db.prepare('SELECT id, createdAt, category, questionCount, score, learner, subject, topic FROM attempts WHERE id = ?').get(attemptId) as AttemptRow | undefined;
-  if (!attempt || (attempt.subject === 'inglise-keel' && attempt.topic !== 'sprint')) return null;
-  const learner = parseLearner(attempt);
-  if (!learner || attempt.questionCount <= 0) return null;
-
-  const settings = getLearningPointSettings();
-  const date = dateOf(attempt.createdAt);
-  const exerciseKey = exerciseKeyForAttempt(learner, attempt.category, attempt.topic);
-
-  const tx = db.transaction(() => {
-    const duplicate = getStudyReward(attemptId);
-    if (duplicate) return duplicate;
-
-    const attemptNumber = decayCountToday(learner, exerciseKey, date) + 1;
-    const decayedBaseValue = settings.baseValue - settings.decayStep * (attemptNumber - 1);
-    const baseValue = settings.learningPointsEnabled ? Math.max(settings.minimumValue, decayedBaseValue) : 0;
-    const scorePercent = Math.max(0, Math.min(1, attempt.score / attempt.questionCount));
-    // Kiur's sprint must clear half of his standing record; everything else
-    // always clears this gate (it is constrained only by the score percent).
-    const meetsMinimumWork = sprintAttemptQualifies({ id: attempt.id, subject: attempt.subject, topic: attempt.topic, score: attempt.score });
-    const meetsRewardThreshold = meetsMinimumWork && scorePercent >= MIN_REWARD_SCORE_PERCENT;
-    const earnedBeforeCap = meetsRewardThreshold ? baseValue : 0;
-    const before = dailyLearningEarned(learner, date);
-    const remaining = Math.max(0, settings.dailyCap - before);
-    const awarded = settings.learningPointsEnabled && meetsRewardThreshold ? Math.max(0, Math.min(earnedBeforeCap, remaining)) : 0;
-    const roundedAwarded = Math.round(awarded * 100) / 100;
-    const after = before + roundedAwarded;
-    const createdAt = nowIso();
-
-    let ledgerEntryId: number | null = null;
-    if (roundedAwarded > 0) {
-      const ledger = db.prepare(`
-        INSERT INTO point_ledger (learner, amount, source, sourceId, description, createdAt, metadataJson)
-        VALUES (?, ?, 'study_exercise', ?, ?, ?, ?)
-      `).run(learner, roundedAwarded, attemptId, `Harjutus: ${attempt.category}`, createdAt, JSON.stringify({ exerciseKey, score: attempt.score, questionCount: attempt.questionCount, scorePercent, baseValueBeforeScore: baseValue, earnedBeforeCap, awardedAmount: roundedAwarded, dailyCap: settings.dailyCap, dailyLearningEarnedBefore: before, dailyLearningEarnedAfter: after, decayAttemptNumberToday: attemptNumber }));
-      ledgerEntryId = Number(ledger.lastInsertRowid);
-    }
-
-    db.prepare(`
-      INSERT INTO study_attempt_rewards (attemptId, learner, exerciseKey, score, questionCount, scorePercent, baseValueBeforeScore, earnedBeforeCap, awardedAmount, dailyCap, dailyLearningEarnedBefore, dailyLearningEarnedAfter, decayAttemptNumberToday, ledgerEntryId, createdAt, metadataJson)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(attemptId, learner, exerciseKey, attempt.score, attempt.questionCount, scorePercent, baseValue, earnedBeforeCap, roundedAwarded, settings.dailyCap, before, after, attemptNumber, ledgerEntryId, createdAt, JSON.stringify({ settings }));
-
-    const isNewStreakDay = !hadStudyAttemptBeforeToday(learner, date, attemptId);
-    const streakLength = getCurrentLearningStreak(learner, date);
-    let streakBonusAmount = 0;
-    let streakBonusAwarded = false;
-
-    if (meetsRewardThreshold && isNewStreakDay && settings.streakBonusEnabled && settings.streakBonusAmount > 0 && streakLength > 0 && streakLength % settings.streakIntervalDays === 0) {
-      const bonusLedger = db.prepare(`
-        INSERT INTO point_ledger (learner, amount, source, sourceId, description, createdAt, metadataJson)
-        VALUES (?, ?, 'streak_bonus', ?, ?, ?, ?)
-      `).run(learner, settings.streakBonusAmount, attemptId, `Õpiseeria boonus: ${streakLength} päeva`, createdAt, JSON.stringify({ streakLength, streakInterval: settings.streakIntervalDays, bonusAmount: settings.streakBonusAmount, triggeringAttemptId: attemptId }));
-      const bonus = db.prepare(`
-        INSERT OR IGNORE INTO streak_bonus_awards (learner, streakLength, streakDate, amount, attemptId, ledgerEntryId, createdAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(learner, streakLength, date, settings.streakBonusAmount, attemptId, bonusLedger.lastInsertRowid, createdAt);
-      if (bonus.changes === 0) {
-        db.prepare('DELETE FROM point_ledger WHERE id = ?').run(bonusLedger.lastInsertRowid);
-      } else {
-        streakBonusAmount = settings.streakBonusAmount;
-        streakBonusAwarded = true;
-      }
-    }
-
-    // Configurable streak rewards from the parent reward area fire when the
-    // study streak hits a parent-defined threshold (e.g. 5 days → N stars).
-    const streakRewards = meetsRewardThreshold && isNewStreakDay
-      ? awardLearningStreakRewards({ learner, streakLength, streakDate: date, attemptId, createdAt })
-      : [];
-
-    const balanceAfterAward = getBalance(learner);
-    db.prepare('UPDATE study_attempt_rewards SET metadataJson = ? WHERE attemptId = ?').run(JSON.stringify({ settings, balanceAfterAward }), attemptId);
-
-    return {
-      attemptId,
-      learner,
-      exerciseKey,
-      score: attempt.score,
-      questionCount: attempt.questionCount,
-      scorePercent,
-      baseValueBeforeScore: baseValue,
-      earnedBeforeCap,
-      awardedAmount: roundedAwarded,
-      dailyCap: settings.dailyCap,
-      dailyLearningEarnedBefore: before,
-      dailyLearningEarnedAfter: after,
-      decayAttemptNumberToday: attemptNumber,
-      ledgerEntryId,
-      streakLength,
-      streakBonusAmount,
-      streakBonusAwarded,
-      streakRewards,
-      balanceAfter: balanceAfterAward,
-      capReached: settings.learningPointsEnabled && earnedBeforeCap > roundedAwarded
-    };
-  });
-
-  return tx();
 }
 
 export function getStudyReward(attemptId: number): StudyReward | null {

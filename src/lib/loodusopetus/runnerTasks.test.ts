@@ -3,7 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import rawDataset from '@/data/kiurLoodusopetusTasks.json';
 import { RUNNER_OMITTED_TASK_FIELDS, projectScienceRunnerTasks, serializeRunnerTasks } from '../../../scripts/project-science-tasks.mjs';
-import { LOODUSOPETUS_TASKS, pickScienceSession } from './tasks';
+import { LOODUSOPETUS_TASKS } from './tasks';
+import { pickScienceSessionFrom } from './session';
 import { RUNNER_SCIENCE_TASKS, pickRunnerScienceSession } from './runnerTasks';
 
 describe('science runner task pool (EX-12)', () => {
@@ -23,7 +24,7 @@ describe('science runner task pool (EX-12)', () => {
   });
 
   it.each([[10, 1], [10, 42], [25, 7], [25, 1_760_000_000_000]])('picks the same %i tasks for seed %i as the full pool', (count, seed) => {
-    expect(pickRunnerScienceSession(count, seed).map((task) => task.id)).toEqual(pickScienceSession(count, seed).map((task) => task.id));
+    expect(pickRunnerScienceSession(count, seed).map((task) => task.id)).toEqual(pickScienceSessionFrom(LOODUSOPETUS_TASKS, count, seed).map((task) => task.id));
   });
 });
 
