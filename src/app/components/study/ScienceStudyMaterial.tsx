@@ -72,7 +72,7 @@ const PLANETS = [
 function PlanetStripGraphic() {
   return (
     <div className='study-scroll-x'>
-      <svg viewBox='0 0 760 90' role='img' aria-label='Planeedid Päikesest alates: Merkuur, Veenus, Maa, Marss, Jupiter, Saturn, Uraan, Neptuun' style={{ minWidth: 640, height: 90 }}>
+      <svg viewBox='0 0 760 90' role='img' aria-label='Planeedid Päikesest alates: Merkuur, Veenus, Maa, Marss, Jupiter, Saturn, Uraan, Neptuun' className='planet-strip-svg'>
         <circle cx='24' cy='45' r='20' fill={SUN} stroke='#d97706' strokeWidth='2' />
         {PLANETS.map((planet, i) => {
           const x = 110 + i * 82;
