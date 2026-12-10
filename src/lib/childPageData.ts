@@ -18,7 +18,7 @@
 // fetch() is and what crossorigin="anonymous" produces. So the URLs live here,
 // and both the preload and the fetch build them from these helpers.
 
-type Learner = 'kiur' | 'kirsi';
+import type { Learner } from '@/lib/shared/types';
 
 export const NOTICE_URL = '/api/notice';
 

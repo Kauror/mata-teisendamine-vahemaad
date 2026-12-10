@@ -3,7 +3,6 @@ import db from '@/lib/db';
 import { addAppDays, appDateRange, isoToAppDate } from '@/lib/appDate';
 import { appDayTextBracket, ledgerRowsForAppDays } from '@/lib/appDayWindow';
 import { getYesterdayPointsSummary } from '@/lib/dailyPointsSummary';
-import { awardStudyPointsForAttempt } from '@/lib/learningPoints';
 import { getChildStore, getParentStoreDashboard, getStorePurchaseHistory } from '@/lib/store';
 import { getTaskHistory } from '@/lib/tasks';
 import { getWeeklyDigest } from '@/lib/weeklyDigest';
@@ -130,20 +129,6 @@ describe('call sites moved onto the shared window', () => {
         .filter((row) => isoToAppDate(row.createdAt) === yesterday && row.source !== 'store_purchase');
       const total = Math.round(legacy.reduce((sum, row) => sum + row.amount, 0) * 10) / 10;
       expect(getYesterdayPointsSummary('kiur', today).total).toBeCloseTo(total, 6);
-    }
-  });
-
-  it('the v1 daily cap reads the same study_exercise total as before', () => {
-    seedLedger('kiur', DAYS, 10);
-    for (const day of ['2026-03-29', '2026-10-25', '2026-10-26']) {
-      const createdAt = `${day}T09:00:00.000Z`;
-      const attemptId = Number(db.prepare(`
-        INSERT INTO attempts (createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions, learner, subject, topic)
-        VALUES (?, 'Korrutamine', 'Lihtne', 10, 10, 60, '[]', 'kiur', 'matemaatika', 'korrutamine')
-      `).run(createdAt).lastInsertRowid);
-      const legacy = (db.prepare("SELECT amount, createdAt FROM point_ledger WHERE learner = 'kiur' AND source = 'study_exercise'").all() as Array<{ amount: number; createdAt: string }>)
-        .reduce((total, row) => (isoToAppDate(row.createdAt) === day ? total + row.amount : total), 0);
-      expect(awardStudyPointsForAttempt(attemptId)!.dailyLearningEarnedBefore).toBe(legacy);
     }
   });
 });

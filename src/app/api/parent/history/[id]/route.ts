@@ -1,17 +1,11 @@
 import { NextResponse } from 'next/server';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { deleteAttempt } from '@/lib/historyMaintenance';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function DELETE(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!await hasParentSession()) {
-    return NextResponse.json(
-      { code: 'parent_auth_required', message: 'Vanema sisselogimine on vajalik.' },
-      { status: 401 }
-    );
-  }
+export const DELETE = withParent(async (_: Request, { params }: { params: Promise<{ id: string }> }) => {
   const attemptId = Number((await params).id);
   if (!Number.isInteger(attemptId)) {
     return NextResponse.json({ code: 'invalid_history_id', message: 'Vale tulemus.' }, { status: 400 });
@@ -28,4 +22,4 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
       { status: 500 }
     );
   }
-}
+});

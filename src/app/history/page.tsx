@@ -1,5 +1,6 @@
 'use client';
 
+import { isLearner } from '@/lib/shared/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { compactTopicLabel, dayLabel, entryWord, groupHistoryByMonth, learnerLabel, rewardStatusMessage, subjectLabel } from '@/lib/history';
@@ -189,7 +190,7 @@ export default function HistoryPage() {
 
   useEffect(() => {
     const requestedChild = new URLSearchParams(window.location.search).get('child');
-    if (requestedChild === 'kiur' || requestedChild === 'kirsi') {
+    if (isLearner(requestedChild)) {
       setChildFilter(requestedChild);
       setOwnChild(requestedChild);
     }

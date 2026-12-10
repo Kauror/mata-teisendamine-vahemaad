@@ -1,3 +1,4 @@
+import { isLearner } from '@/lib/shared/types';
 import { createHash } from 'node:crypto';
 import db, { stmt } from '@/lib/db';
 import { OFFLINE_CAPABILITY_MANIFEST, type OfflineRunnerCapability } from '@/lib/offline/capabilities';
@@ -152,7 +153,7 @@ export function snapshotCurrentRewardPolicy(): RewardPolicyV2 {
       type: 'learning_streak',
       thresholdDays: rule.thresholdDays,
       rewardStars: rule.rewardStars,
-      learnerScope: rule.learnerScope === 'kiur' || rule.learnerScope === 'kirsi' ? rule.learnerScope : 'both'
+      learnerScope: isLearner(rule.learnerScope) ? rule.learnerScope : 'both'
     }))
   };
 }

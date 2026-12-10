@@ -6,7 +6,7 @@ import { usePeekMode } from '@/app/components/usePeekMode';
 import { formatStars } from '@/lib/formatStars';
 import { isRecapForYesterday } from '@/lib/homeDay';
 import { mayRecordSeenMarker } from '@/lib/peekMode';
-import type { Learner } from '@/lib/tasks';
+import type { Learner } from '@/lib/shared/types';
 import type { YesterdayPointsSummary } from '@/lib/dailyPointsSummary';
 import { Modal } from '@/app/components/Modal';
 

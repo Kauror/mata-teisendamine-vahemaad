@@ -6,6 +6,7 @@
 
 import { randomInt, shuffleWithRng, type RNG } from '@/lib/random';
 import { DIVIDE, TIMES } from '@/lib/korrutusmang/signs';
+import { numberOptions, pick } from '@/lib/korrutusmang/options';
 import type { KmQuestion, KmVisual } from '@/lib/korrutusmang/types';
 
 type Thing = { emoji: string; many: string; container: string; inside: string; one: string; all: string };
@@ -34,26 +35,6 @@ const JUMPERS = [
 ] as const;
 
 const STEP_WORD: Record<number, string> = { 2: 'kahe', 3: 'kolme', 5: 'viie', 10: 'kümne' };
-
-function pick<T>(rng: RNG, items: readonly T[]): T {
-  return items[randomInt(rng, 0, items.length - 1)];
-}
-
-// The right answer plus near misses, in a seeded order. Never negative, never twice.
-function numberOptions(rng: RNG, answer: number, near: number[]): string[] {
-  const options = new Set<number>([answer]);
-  for (const value of near) {
-    if (options.size >= 3) break;
-    if (value >= 0 && value !== answer) options.add(value);
-  }
-  let spread = 1;
-  while (options.size < 3) {
-    if (answer + spread >= 0) options.add(answer + spread);
-    if (options.size < 3 && answer - spread >= 0) options.add(answer - spread);
-    spread += 1;
-  }
-  return shuffleWithRng(rng, [...options].map(String));
-}
 
 function textOptions(rng: RNG, answer: string, others: string[]): string[] {
   const unique = [answer, ...others.filter((item, index) => item !== answer && others.indexOf(item) === index)].slice(0, 3);

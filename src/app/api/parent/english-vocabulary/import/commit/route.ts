@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { IMPORT_JSON_BODY_BYTES, readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { parseImportRows } from '@/lib/vocabulary/importPlan';
 import { parseImportMapping, parseImportMode, parseImportTable, vocabErrorResponse } from '@/lib/server/vocabulary/http';
 import { commitImport } from '@/lib/server/vocabulary/units';
@@ -11,8 +11,7 @@ export const runtime = 'nodejs';
 // Step 3: the parent confirmed the preview identified by `planHash`. The plan
 // is recomputed and must match, then written in one transaction. Imported
 // units are never published automatically.
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const POST = withParent(async (req: NextRequest) => {
   const jsonBody = await readJsonObjectRequest(req, IMPORT_JSON_BODY_BYTES);
   if (jsonBody instanceof NextResponse) return jsonBody;
   const body = jsonBody as Record<string, unknown>;
@@ -26,4 +25,4 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return vocabErrorResponse(error);
   }
-}
+});

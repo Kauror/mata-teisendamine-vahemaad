@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { deviceDecision } from '@/lib/server/deviceAccess';
-import { hasParentSession } from '@/lib/parentAuth';
+import { requireParentSession } from '@/lib/server/http/parentGuard';
 import { parseLearner, readJsonObject, runJsonRoute, serverErrorResponse } from '@/lib/server/http/responses';
 import { chooseCompanion, KmSettingsError, KmShopError, saveSettings } from '@/lib/server/korrutusmang/game';
 import { parentKorrutusmangOverview } from '@/lib/server/korrutusmang/parent';
@@ -13,7 +13,6 @@ import type { KmLearner } from '@/lib/korrutusmang/types';
 // /api/parent/* writes and the peek read-only rule for child writes.
 
 class KmForbidden extends Error {}
-class KmUnauthorized extends Error {}
 
 function learnerOf(req: NextRequest): KmLearner {
   const learner = parseLearner(new URL(req.url).searchParams.get('player'));
@@ -26,7 +25,6 @@ function errorResponse(error: unknown) {
     return NextResponse.json({ code: 'invalid_request', message: error.message }, { status: 400 });
   }
   if (error instanceof KmForbidden) return NextResponse.json({ code: 'forbidden', message: error.message }, { status: 403 });
-  if (error instanceof KmUnauthorized) return NextResponse.json({ code: 'unauthorized', message: error.message }, { status: 401 });
   return serverErrorResponse('Korrutusmäng', error);
 }
 
@@ -40,7 +38,7 @@ async function childWrite<T>(req: NextRequest, work: (learner: KmLearner, body: 
 }
 
 async function asParent<T>(work: () => T) {
-  if (!await hasParentSession()) throw new KmUnauthorized('Vanema sisselogimine on vajalik.');
+  await requireParentSession();
   return work();
 }
 

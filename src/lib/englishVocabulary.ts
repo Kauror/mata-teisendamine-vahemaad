@@ -648,5 +648,3 @@ export const ENGLISH_VOCABULARY: EnglishVocabularyWord[] = [
 
 // The words a new sprint may show: every word except the retired duplicates.
 export const ACTIVE_ENGLISH_VOCABULARY = ENGLISH_VOCABULARY.filter((word) => !word.retired);
-
-export const ENGLISH_VOCABULARY_COUNT = ACTIVE_ENGLISH_VOCABULARY.length;

@@ -9,10 +9,6 @@ export function writeTombstone(serverAttemptId: number | null, clientAttemptId: 
   db.prepare('INSERT INTO attempt_tombstones (serverAttemptId, clientAttemptId, deletedAt) VALUES (?, ?, ?)').run(serverAttemptId, clientAttemptId, nowIso());
 }
 
-export function getTombstonesAfter(cursorId: number): AttemptTombstone[] {
-  return getTombstonePageAfter(cursorId).tombstones;
-}
-
 export function getTombstonePageAfter(cursorId: number, limit = MAX_HISTORY_PULL_PER_SYNC): { tombstones: AttemptTombstone[]; hasMore: boolean } {
   const rows = db.prepare('SELECT tombstoneId, serverAttemptId, clientAttemptId, deletedAt FROM attempt_tombstones WHERE tombstoneId > ? ORDER BY tombstoneId ASC LIMIT ?')
     .all(cursorId, limit + 1) as AttemptTombstone[];

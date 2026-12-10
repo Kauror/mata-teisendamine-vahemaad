@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import db from '@/lib/db';
 import { getBalance, nowIso, todayDateString, type Learner } from '@/lib/tasks';
+import { spendStars } from '@/lib/spendStars';
 import { STICKER_PRICE_STARS, pageById, pickSticker, stickerById, type Sticker } from '@/lib/stickers';
 
 export type OwnedSticker = { stickerId: string; acquiredAt: string };
@@ -86,61 +87,47 @@ export function purchaseSticker(
   clientPurchaseId: string | null = null,
   roll: () => number = () => randomInt(0, 1_000_000) / 1_000_000
 ): StickerPurchaseResult {
-  const buy = db.transaction((): StickerPurchaseResult => {
-    if (clientPurchaseId) {
-      const earlier = db.prepare('SELECT storeItemId, learner, balanceAfterPurchase, metadataJson FROM store_purchases WHERE clientPurchaseId = ?')
-        .get(clientPurchaseId) as { storeItemId: number | null; learner: string; balanceAfterPurchase: number; metadataJson: string | null } | undefined;
-      if (earlier) {
-        const meta = earlier.metadataJson ? (JSON.parse(earlier.metadataJson) as { kind?: string; stickerId?: string; pageId?: string }) : {};
-        const sticker = meta.stickerId ? stickerById(meta.stickerId) : null;
-        if (earlier.storeItemId !== null || meta.kind !== 'sticker' || earlier.learner !== learner || meta.pageId !== pageId || !sticker) {
-          throw new Error('Seda ostu ei saa korrata.');
-        }
-        return resultFor(learner, sticker, pageId, earlier.balanceAfterPurchase);
+  let bought: Sticker | null = null;
+  return spendStars({
+    learner,
+    clientPurchaseId,
+    replay: (earlier): StickerPurchaseResult => {
+      const meta = earlier.metadataJson ? (JSON.parse(earlier.metadataJson) as { kind?: string; stickerId?: string; pageId?: string }) : {};
+      const sticker = meta.stickerId ? stickerById(meta.stickerId) : null;
+      if (earlier.storeItemId !== null || meta.kind !== 'sticker' || earlier.learner !== learner || meta.pageId !== pageId || !sticker) {
+        throw new Error('Seda ostu ei saa korrata.');
       }
+      return resultFor(learner, sticker, pageId, earlier.balanceAfterPurchase);
+    },
+    plan: () => {
+      // A retry of a purchase made while the album was on still answers above.
+      if (!isStickerAlbumEnabled(learner)) throw new Error('Kleepsualbum on praegu suletud.');
+      const page = pageById(pageId);
+      if (!page) throw new Error('Sellist albumi lehte ei ole.');
+      const owned = ownedIds(learner);
+      const sticker = pickSticker(page.stickers.filter((entry) => !owned.has(entry.id)), roll());
+      if (!sticker) throw new Error('See leht on juba täis.');
+      bought = sticker;
+      const title = `Kleeps: ${sticker.emoji} ${sticker.name}`;
+      // Also a shop purchase with no storeItemId, like the freeze.
+      return {
+        price: STICKER_PRICE_STARS,
+        ledger: { source: 'sticker_purchase', description: title, metadata: { stickerId: sticker.id, pageId } },
+        purchase: {
+          storeItemId: null,
+          title,
+          description: `Kleepsualbum: ${page.title}`,
+          visibility: learner,
+          stockType: 'unlimited',
+          metadata: { kind: 'sticker', stickerId: sticker.id, pageId, date: todayDateString() }
+        }
+      };
+    },
+    finish: ({ purchaseId, balanceAfter, createdAt }): StickerPurchaseResult => {
+      const sticker = bought!;
+      db.prepare('INSERT INTO child_stickers (learner, stickerId, purchaseId, acquiredAt) VALUES (?, ?, ?, ?)')
+        .run(learner, sticker.id, purchaseId, createdAt);
+      return resultFor(learner, sticker, pageId, balanceAfter);
     }
-
-    // A retry of a purchase made while the album was on still answers above.
-    if (!isStickerAlbumEnabled(learner)) throw new Error('Kleepsualbum on praegu suletud.');
-    const page = pageById(pageId);
-    if (!page) throw new Error('Sellist albumi lehte ei ole.');
-    const owned = ownedIds(learner);
-    const sticker = pickSticker(page.stickers.filter((entry) => !owned.has(entry.id)), roll());
-    if (!sticker) throw new Error('See leht on juba täis.');
-    if (getBalance(learner) < STICKER_PRICE_STARS) throw new Error('Tähti ei ole piisavalt.');
-
-    const createdAt = nowIso();
-    const title = `Kleeps: ${sticker.emoji} ${sticker.name}`;
-    const ledger = db.prepare(`
-      INSERT INTO point_ledger (learner, amount, source, description, createdAt, metadataJson)
-      VALUES (?, ?, 'sticker_purchase', ?, ?, ?)
-    `).run(learner, -STICKER_PRICE_STARS, title, createdAt, JSON.stringify({ stickerId: sticker.id, pageId }));
-    const balanceAfter = getBalance(learner);
-
-    // Also a shop purchase with no storeItemId, like the freeze: the child's
-    // "Hiljuti ostetud" and the parent's purchase list then explain where the
-    // stars went, and the retry key above has a home.
-    const purchase = db.prepare(`
-      INSERT INTO store_purchases (storeItemId, learner, titleSnapshot, descriptionSnapshot, priceSnapshot,
-        visibilitySnapshot, stockTypeSnapshot, purchasedAt, ledgerEntryId, balanceAfterPurchase, metadataJson, clientPurchaseId)
-      VALUES (NULL, ?, ?, ?, ?, ?, 'unlimited', ?, ?, ?, ?, ?)
-    `).run(
-      learner,
-      title,
-      `Kleepsualbum: ${page.title}`,
-      STICKER_PRICE_STARS,
-      learner,
-      createdAt,
-      Number(ledger.lastInsertRowid),
-      balanceAfter,
-      JSON.stringify({ kind: 'sticker', stickerId: sticker.id, pageId, date: todayDateString() }),
-      clientPurchaseId
-    );
-
-    db.prepare('INSERT INTO child_stickers (learner, stickerId, purchaseId, acquiredAt) VALUES (?, ?, ?, ?)')
-      .run(learner, sticker.id, Number(purchase.lastInsertRowid), createdAt);
-
-    return resultFor(learner, sticker, pageId, balanceAfter);
   });
-  return buy();
 }

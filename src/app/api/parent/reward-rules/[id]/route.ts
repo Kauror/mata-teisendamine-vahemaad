@@ -1,21 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { publicErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
-import { deleteRewardRule, listRewardRules, RewardLearnerScope, updateRewardRule } from '@/lib/rewardRules';
+import { withParent } from '@/lib/server/http/parentGuard';
+import { deleteRewardRule, listRewardRules, updateRewardRule } from '@/lib/rewardRules';
+import { rewardRuleInputFromBody } from '@/lib/server/http/parentBodies';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-
-function parseBody(body: Record<string, unknown>) {
-  return {
-    type: 'learning_streak' as const,
-    thresholdDays: Number(body.thresholdDays),
-    rewardStars: Number(body.rewardStars),
-    learnerScope: (body.learnerScope as RewardLearnerScope) || 'both',
-    enabled: body.enabled !== false
-  };
-}
 
 async function ruleId(params: Promise<{ id: string }>) {
   const { id } = await params;
@@ -23,24 +14,22 @@ async function ruleId(params: Promise<{ id: string }>) {
   return Number.isInteger(value) ? value : null;
 }
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const PUT = withParent(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const id = await ruleId(params);
   if (!id) return NextResponse.json({ message: 'Vale auhind.' }, { status: 400 });
   try {
     const jsonBody = await readJsonObjectRequest(req);
     if (jsonBody instanceof NextResponse) return jsonBody;
-    updateRewardRule(id, parseBody(jsonBody));
+    updateRewardRule(id, rewardRuleInputFromBody(jsonBody));
     return NextResponse.json({ rules: listRewardRules() });
   } catch (error) {
     return publicErrorResponse(error, 'Auhinda ei saanud muuta.', 400);
   }
-}
+});
 
-export async function DELETE(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const DELETE = withParent(async (_: Request, { params }: { params: Promise<{ id: string }> }) => {
   const id = await ruleId(params);
   if (!id) return NextResponse.json({ message: 'Vale auhind.' }, { status: 400 });
   deleteRewardRule(id);
   return NextResponse.json({ rules: listRewardRules() });
-}
+});

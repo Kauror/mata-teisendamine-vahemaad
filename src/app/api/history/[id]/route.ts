@@ -1,11 +1,8 @@
 import { NextResponse } from 'next/server';
+import { getDb } from '@/lib/server/lazyDb';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-
-async function getDb() {
-  return (await import('@/lib/db')).default;
-}
 
 function safeParseQuestions(raw: unknown) {
   if (typeof raw !== 'string') return [];

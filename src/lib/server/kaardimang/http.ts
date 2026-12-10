@@ -1,12 +1,14 @@
+import { isLearner } from '@/lib/shared/types';
 import { NextRequest, NextResponse } from 'next/server';
 import { deviceDecision } from '@/lib/server/deviceAccess';
 import { actionIdFrom, readJsonObject, revisionFrom, runJsonRoute, serverErrorResponse } from '@/lib/server/http/responses';
-import { hasParentSession } from '@/lib/parentAuth';
+import { requireParentSession } from '@/lib/server/http/parentGuard';
+import { todayDateString } from '@/lib/appDate';
 import { ACTION_ID_PATTERN } from '@/lib/textbook/api';
 import { KAARDIMANG_CHILD_ENABLED, KAARDIMANG_ERROR_STATUS, ROUND_ID_PATTERN, type KaardimangErrorResponse, type KaardimangScope } from '@/lib/kaardimang/api';
 import { CHILD_PLAYERS, isPlayer, PARENT_PLAYERS } from '@/lib/kaardimang/competition';
-import { cancelCompetition, CompetitionError, competitionHistory, createCompetition, deleteCompetition, endCompetitionNow, extendCompetition, markNoticeSeen, pendingNotices, playerLevels, setPlayerLevel } from '@/lib/server/kaardimang/competition';
-import { answer, competitionSummaryFor, getOverview, getRound, KaardimangApiError, markShown, parentOverview, resetPreview, startRound, type KaardimangContext } from '@/lib/server/kaardimang/rounds';
+import { cancelCompetition, CompetitionError, competitionHistoryRows, createCompetition, deleteCompetition, endCompetitionNow, extendCompetition, markNoticeSeen, pendingNotices, playerLevels, setPlayerLevel } from '@/lib/server/kaardimang/competition';
+import { answer, getOverview, getRound, KaardimangApiError, markShown, parentCompetitionSummary, parentOverview, resetPreview, startRound, type KaardimangContext } from '@/lib/server/kaardimang/rounds';
 
 // HTTP glue for every Kaardimäng route. The ROUTE decides who plays: child
 // routes (/api/kaardimang/…?player=kiur|kirsi) act for a child, parent play
@@ -19,12 +21,12 @@ import { answer, competitionSummaryFor, getOverview, getRound, KaardimangApiErro
 
 async function contextFor(scope: KaardimangScope, req: NextRequest): Promise<KaardimangContext> {
   if (scope === 'preview') {
-    if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+    await requireParentSession();
     return { scope, learner: 'preview' };
   }
   const player = new URL(req.url).searchParams.get('player');
   if (scope === 'parent') {
-    if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+    await requireParentSession();
     if (!isPlayer(player) || !PARENT_PLAYERS.includes(player)) throw new KaardimangApiError('invalid_request', 'Vali, kes mängib.');
     return { scope, learner: player };
   }
@@ -38,7 +40,7 @@ async function contextFor(scope: KaardimangScope, req: NextRequest): Promise<Kaa
 // Child writes: a device bound to the other child may not play as this one.
 async function writeContextFor(scope: KaardimangScope, req: NextRequest): Promise<KaardimangContext> {
   const context = await contextFor(scope, req);
-  if (scope === 'child' && (context.learner === 'kiur' || context.learner === 'kirsi')) {
+  if (scope === 'child' && isLearner(context.learner)) {
     const decision = await deviceDecision(req, context.learner);
     if (!decision.ok) throw new KaardimangApiError('forbidden', decision.message);
   }
@@ -122,7 +124,7 @@ export function kaardimangHandlers(scope: KaardimangScope) {
 }
 
 async function asParent<T>(work: () => T) {
-  if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+  await requireParentSession();
   try {
     return work();
   } catch (error) {
@@ -131,11 +133,16 @@ async function asParent<T>(work: () => T) {
   }
 }
 
+// Built once from the rows competitionHistoryRows already read: each summary
+// used to re-read its row and work out live standings even for a finished
+// competition, only to replace them with the stored results.
 function parentCompetitionView() {
-  const history = competitionHistory();
+  const rows = competitionHistoryRows();
+  const today = todayDateString();
+  const active = rows.find((row) => row.status === 'active');
   return {
-    active: history.find((item) => item.status === 'active') ? competitionSummaryFor(history.find((item) => item.status === 'active')!.id) : null,
-    history: history.filter((item) => item.status !== 'active').map((item) => competitionSummaryFor(item.id)),
+    active: active ? parentCompetitionSummary(active, today) : null,
+    history: rows.filter((row) => row.status !== 'active').map((row) => parentCompetitionSummary(row, today)),
     levels: playerLevels()
   };
 }
@@ -143,13 +150,13 @@ function parentCompetitionView() {
 export const parentKaardimangHandlers = {
   overview: {
     GET: () => run(async () => {
-      if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+      await requireParentSession();
       return parentOverview();
     })
   },
   previewReset: {
     POST: (req: NextRequest) => run(async () => {
-      if (!await hasParentSession()) throw new KaardimangApiError('unauthorized', 'Vanema sisselogimine on vajalik.');
+      await requireParentSession();
       actionIdOf(await readJson(req));
       return resetPreview();
     })

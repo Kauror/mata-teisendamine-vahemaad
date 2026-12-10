@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { hasParentSession, setParentSession, updateParentPassword, verifyParentPassword } from '@/lib/parentAuth';
+import { setParentSession, updateParentPassword, verifyParentPassword } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { loginIdentity, reserveLoginAttempt, waitForLoginSlowdown, type LoginReservation } from '@/lib/auth/rateLimit';
 import { PublicRequestError, readJsonBody } from '@/lib/server/http/requestValidation';
 import { publicErrorResponse, rateLimitedResponse } from '@/lib/server/http/responses';
@@ -11,8 +12,7 @@ export const runtime = 'nodejs';
 // parent session (a parent signed in on the child's phone), so it shares the
 // parent sign-in throttle: wrong guesses count as sign-in failures, and while
 // the source is blocked even the right password is refused.
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const POST = withParent(async (req: NextRequest) => {
   const identity = loginIdentity(req.headers);
   let attempt: LoginReservation;
   try {
@@ -47,4 +47,4 @@ export async function POST(req: NextRequest) {
   }
   await setParentSession();
   return NextResponse.json({ ok: true });
-}
+});
