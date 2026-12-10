@@ -38,7 +38,7 @@ export default function LocalResultContent({ clientId }: { clientId: string | nu
   if (result === undefined) return <main className='container'><section className='question-card'>Laadin tulemust…</section></main>;
   if (result === null) {
     return (
-      <main className='container' style={{ display: 'grid', gap: 16, placeItems: 'center', minHeight: '50vh', textAlign: 'center' }}>
+      <main className='container local-result-missing'>
         <h1>Tulemust ei leitud</h1>
         <p>See tulemus ei ole selles seadmes salvestatud.</p>
         <Link href='/history' className='dashboard-history-link'>Ava ajalugu</Link>
@@ -70,16 +70,16 @@ export default function LocalResultContent({ clientId }: { clientId: string | nu
   const isPerfect = attempt.questionCount > 0 && attempt.score === attempt.questionCount;
 
   return (
-    <main className='container' style={{ display: 'grid', gap: 16 }}>
+    <main className='container local-result'>
       {/* Every question right — the only score that gets the cannon. */}
       {isPerfect ? <Celebration /> : null}
-      <section className='question-card' style={{ display: 'grid', gap: 12, textAlign: 'center' }}>
-        <div style={{ fontSize: 44 }} aria-hidden>{percent >= 50 ? '🎉' : '💪'}</div>
+      <section className='question-card local-result-summary'>
+        <div className='local-result-emoji' aria-hidden>{percent >= 50 ? '🎉' : '💪'}</div>
         <h1>Harjutus tehtud!</h1>
-        <p style={{ fontSize: 22, fontWeight: 900 }}>{attempt.score} / {attempt.questionCount} õiget</p>
-        <div className='offline-stale-chip' style={{ justifySelf: 'center' }}>{status}</div>
+        <p className='local-result-score'>{attempt.score} / {attempt.questionCount} õiget</p>
+        <div className='offline-stale-chip local-result-status'>{status}</div>
         {rewardNote && <p className='result-held-notice' role='status'>{rewardNote}</p>}
-        {result.kind === 'local' && !online && !rewardNote && <p style={{ color: '#64748b', fontSize: 13 }}>Tähed liidetakse kontole, kui internet naaseb.</p>}
+        {result.kind === 'local' && !online && !rewardNote && <p className='local-result-offline-note'>Tähed liidetakse kontole, kui internet naaseb.</p>}
       </section>
       {questions.length > 0 && (
         <ResultFilter wrongCount={questions.filter((question) => !question.isCorrect).length} total={questions.length}>
