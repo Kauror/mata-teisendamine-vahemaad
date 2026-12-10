@@ -1,5 +1,6 @@
 import db from '@/lib/db';
 import { addAppDays, appDateRange, isoToAppDate, todayDateString } from '@/lib/appDate';
+import { spendStars } from '@/lib/spendStars';
 import { studyDates } from '@/lib/studyDays';
 import { getBalance, nowIso, type Learner } from '@/lib/tasks';
 
@@ -70,58 +71,42 @@ export function frozenDates(learner: Learner): Set<string> {
 // store_purchases.clientPurchaseId column, which is unique, so a shop item's
 // id cannot be replayed as a freeze or the other way round.
 export function purchaseStreakFreeze(learner: Learner, clientPurchaseId: string | null = null) {
-  const buy = db.transaction(() => {
-    if (clientPurchaseId) {
-      const earlier = db.prepare('SELECT storeItemId, learner, metadataJson FROM store_purchases WHERE clientPurchaseId = ?')
-        .get(clientPurchaseId) as { storeItemId: number | null; learner: string; metadataJson: string | null } | undefined;
-      if (earlier) {
-        const kind = earlier.metadataJson ? (JSON.parse(earlier.metadataJson) as { kind?: string }).kind : undefined;
-        if (earlier.storeItemId !== null || kind !== 'streak_freeze' || earlier.learner !== learner) throw new Error('Seda ostu ei saa korrata.');
-        return { held: heldFreezeCount(learner), balance: getBalance(learner) };
+  return spendStars({
+    learner,
+    clientPurchaseId,
+    replay: (earlier) => {
+      const kind = earlier.metadataJson ? (JSON.parse(earlier.metadataJson) as { kind?: string }).kind : undefined;
+      if (earlier.storeItemId !== null || kind !== 'streak_freeze' || earlier.learner !== learner) throw new Error('Seda ostu ei saa korrata.');
+      return { held: heldFreezeCount(learner), balance: getBalance(learner) };
+    },
+    plan: () => {
+      if (heldFreezeCount(learner) >= MAX_HELD_FREEZES) {
+        throw new Error(`Sul on juba ${MAX_HELD_FREEZES} külmutust.`);
       }
+      // Also a shop purchase (with no storeItemId — the freeze is built in,
+      // not a parent-authored row). Without it the child watches ten stars
+      // disappear with nothing in "Hiljuti ostetud" to explain it.
+      return {
+        price: FREEZE_PRICE_STARS,
+        ledger: { source: 'streak_freeze', description: 'Külmutus ❄️', metadata: { price: FREEZE_PRICE_STARS } },
+        purchase: {
+          storeItemId: null,
+          title: 'Külmutus ❄️',
+          description: 'Hoiab õpiseeria alles, kui üks päev jääb harjutamata.',
+          visibility: learner,
+          stockType: 'unlimited',
+          metadata: { kind: 'streak_freeze' }
+        }
+      };
+    },
+    finish: ({ ledgerEntryId, balanceAfter, createdAt }) => {
+      db.prepare(`
+        INSERT INTO streak_freezes (learner, source, priceStars, ledgerEntryId, acquiredAt, createdAt, updatedAt)
+        VALUES (?, 'purchase', ?, ?, ?, ?, ?)
+      `).run(learner, FREEZE_PRICE_STARS, ledgerEntryId, createdAt, createdAt, createdAt);
+      return { held: heldFreezeCount(learner), balance: balanceAfter };
     }
-    if (heldFreezeCount(learner) >= MAX_HELD_FREEZES) {
-      throw new Error(`Sul on juba ${MAX_HELD_FREEZES} külmutust.`);
-    }
-    const balance = getBalance(learner);
-    if (balance < FREEZE_PRICE_STARS) throw new Error('Tähti ei ole piisavalt.');
-
-    const createdAt = nowIso();
-    const ledger = db.prepare(`
-      INSERT INTO point_ledger (learner, amount, source, description, createdAt, metadataJson)
-      VALUES (?, ?, 'streak_freeze', ?, ?, ?)
-    `).run(learner, -FREEZE_PRICE_STARS, 'Külmutus ❄️', createdAt, JSON.stringify({ price: FREEZE_PRICE_STARS }));
-
-    db.prepare(`
-      INSERT INTO streak_freezes (learner, source, priceStars, ledgerEntryId, acquiredAt, createdAt, updatedAt)
-      VALUES (?, 'purchase', ?, ?, ?, ?, ?)
-    `).run(learner, FREEZE_PRICE_STARS, Number(ledger.lastInsertRowid), createdAt, createdAt, createdAt);
-
-    // Also record it as a shop purchase (with no storeItemId — the freeze is
-    // built in, not a parent-authored row). Without this the child watches ten
-    // stars disappear with nothing in "Hiljuti ostetud" to explain it, and the
-    // parent's purchase history is silently incomplete.
-    const balanceAfter = getBalance(learner);
-    db.prepare(`
-      INSERT INTO store_purchases (storeItemId, learner, titleSnapshot, descriptionSnapshot, priceSnapshot,
-        visibilitySnapshot, stockTypeSnapshot, purchasedAt, ledgerEntryId, balanceAfterPurchase, metadataJson, clientPurchaseId)
-      VALUES (NULL, ?, ?, ?, ?, ?, 'unlimited', ?, ?, ?, ?, ?)
-    `).run(
-      learner,
-      'Külmutus ❄️',
-      'Hoiab õpiseeria alles, kui üks päev jääb harjutamata.',
-      FREEZE_PRICE_STARS,
-      learner,
-      createdAt,
-      Number(ledger.lastInsertRowid),
-      balanceAfter,
-      JSON.stringify({ kind: 'streak_freeze' }),
-      clientPurchaseId
-    );
-
-    return { held: heldFreezeCount(learner), balance: balanceAfter };
   });
-  return buy();
 }
 
 // A parent hands one over for a day that genuinely was not the child's fault -
