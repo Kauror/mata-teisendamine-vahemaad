@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { parentFetch } from '@/app/components/parent/parentApi';
 import { useParentApi } from '@/app/components/parent/useParentApi';
+import { localDateEt } from '@/lib/formatDate';
 import type { ParentUnitSummary, ParentWordDetail } from '@/lib/server/vocabulary/overview';
 import type { ImportCell, ImportMapping, ImportMode, ImportPlan, ImportTable } from '@/lib/vocabulary/importPlan';
 
@@ -55,7 +56,7 @@ function accessLabel(unit: ParentUnitSummary): { text: string; tone: 'good' | 'm
 }
 
 function dateLabel(value: string | null) {
-  return value ? new Date(value).toLocaleDateString('et-EE', { day: 'numeric', month: 'numeric', year: 'numeric' }) : '–';
+  return value ? localDateEt(value) : '–';
 }
 
 function scoreLabel(score: { correct: number; total: number; percent: number } | null) {

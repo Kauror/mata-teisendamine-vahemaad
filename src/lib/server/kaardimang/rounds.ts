@@ -23,7 +23,7 @@ import { CHILD_PLAYERS, daysLeftEt, masteryOf, PLAYER_NAMES, scoreAnswer, viewOp
 import { todayDateString } from '@/lib/appDate';
 import { seededRng } from '@/lib/random';
 import { kaardimangAchievements } from '@/lib/server/kaardimang/achievements';
-import { activeCompetitionRow, COUNTED_ROUNDS_PER_DAY, countedRoundsToday, medalsOf, pendingNotices, playerLevel, standingsFor, type CompetitionRow } from '@/lib/server/kaardimang/competition';
+import { activeCompetitionRow, competitionView, COUNTED_ROUNDS_PER_DAY, countedRoundsToday, medalsOf, pendingNotices, playerLevel, type CompetitionRow } from '@/lib/server/kaardimang/competition';
 
 // Kaardimäng rounds on the server. A round is frozen when it starts
 // (questions, options, keys, data version) and then only moves forward one
@@ -198,26 +198,13 @@ export function competitionSummaryFor(id: number, today = todayDateString()): Co
 // standings frozen into resultsJson when it ended; only an open one (or an old
 // finished one without stored results) works its standings out from the points.
 export function parentCompetitionSummary(row: CompetitionRow, today = todayDateString()): CompetitionSummary {
-  const stored = row.status !== 'active' && row.resultsJson ? JSON.parse(row.resultsJson) as CompetitionSummary['standings'] : null;
-  return competitionSummary(row, 'preview', today, stored);
+  return competitionSummary(row, 'preview', today);
 }
 
-function competitionSummary(
-  row: CompetitionRow,
-  learner: KaardimangLearner,
-  today: string,
-  storedStandings: CompetitionSummary['standings'] | null = null
-): CompetitionSummary {
+function competitionSummary(row: CompetitionRow, learner: KaardimangLearner, today: string): CompetitionSummary {
   return {
-    id: row.id,
-    title: row.title,
-    views: JSON.parse(row.viewsJson) as string[],
-    startDate: row.startDate,
-    endDate: row.endDate,
-    rewards: JSON.parse(row.rewardsJson) as [number, number, number],
-    status: row.status,
+    ...competitionView(row),
     daysLeftEt: daysLeftEt(today, row.endDate),
-    standings: storedStandings ?? standingsFor(row.id),
     countedLeftToday: learner === 'preview' ? null : Math.max(0, COUNTED_ROUNDS_PER_DAY - countedRoundsToday(learner, row.id, today))
   };
 }

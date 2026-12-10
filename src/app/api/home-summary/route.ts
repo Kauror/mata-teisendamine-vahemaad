@@ -10,12 +10,12 @@ import { homeCompetition } from '@/lib/server/kaardimang/competition';
 import { daysLeftEt } from '@/lib/kaardimang/competition';
 import { parentDecisionCount } from '@/lib/server/parentPending';
 import { isPeekingRequest } from '@/lib/server/peekRequest';
+import { LEARNERS } from '@/lib/shared/types';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const RECENT_PER_CHILD = 3;
-const LEARNERS: Learner[] = ['kiur', 'kirsi'];
 
 // Everything the home page shows, in one request (audit WEB-04/05/15,
 // SRV-10/11). It used to take five: two history pages, the whole leaderboard

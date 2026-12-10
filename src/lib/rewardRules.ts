@@ -1,3 +1,4 @@
+import { isLearner } from '@/lib/shared/types';
 import db from '@/lib/db';
 import { nowIso } from '@/lib/tasks';
 import { ensureCurrentRewardPolicy } from '@/lib/server/rewards/policy';
@@ -47,7 +48,7 @@ function mapRow(row: RewardRuleRow): RewardRule {
     type: 'learning_streak',
     thresholdDays: row.thresholdDays,
     rewardStars: row.rewardStars,
-    learnerScope: row.learnerScope === 'kiur' || row.learnerScope === 'kirsi' ? row.learnerScope : 'both',
+    learnerScope: isLearner(row.learnerScope) ? row.learnerScope : 'both',
     enabled: Boolean(row.enabled)
   };
 }
@@ -67,7 +68,7 @@ function validate(input: RewardRuleInput) {
   const thresholdDays = Number(input.thresholdDays);
   const rewardStars = Number(input.rewardStars);
   const learnerScope: RewardLearnerScope =
-    input.learnerScope === 'kiur' || input.learnerScope === 'kirsi' ? input.learnerScope : 'both';
+    isLearner(input.learnerScope) ? input.learnerScope : 'both';
   if (!Number.isInteger(thresholdDays) || thresholdDays < 1 || thresholdDays > 365) {
     throw new Error('Päevade arv peab olema 1-365.');
   }

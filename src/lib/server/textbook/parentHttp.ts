@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import type { Learner } from '@/lib/shared/types';
+import { isLearner, type Learner } from '@/lib/shared/types';
 import { TextbookApiError, previewContext } from '@/lib/server/textbook/context';
 import { actionIdOf, readJson, requireParent, runTextbookRoute as run, segment } from '@/lib/server/textbook/http';
 import { buildCourseOverview, resolveCourse } from '@/lib/server/textbook/learner';
@@ -22,7 +22,7 @@ function booleanOf(body: Record<string, unknown>, key: string): boolean {
 function learnerOf(body: Record<string, unknown>): Learner | undefined {
   const value = body.learner;
   if (value === undefined || value === null) return undefined;
-  if (value === 'kiur' || value === 'kirsi') return value;
+  if (isLearner(value)) return value;
   throw new TextbookApiError('invalid_request', 'Laps on vigane.');
 }
 

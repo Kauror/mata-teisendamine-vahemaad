@@ -8,6 +8,7 @@ import { getStudyReward } from '@/lib/learningPoints';
 import { getCanonicalRewardSummary } from '@/lib/server/rewards/projection';
 import { reviewContext } from '@/lib/reviewAnswers';
 import { SavedQuestionReview } from '@/app/components/AnswerReview';
+import { getDb } from '@/lib/server/lazyDb';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -44,10 +45,6 @@ type SavedQuestion = {
   clockHour?: number;
   clockMinutes?: 0 | 15 | 30 | 45;
 };
-
-async function getDb() {
-  return (await import('@/lib/db')).default;
-}
 
 type AttemptRow = {
   id: number;

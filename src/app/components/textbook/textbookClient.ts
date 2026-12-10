@@ -49,7 +49,7 @@ export type TextbookResult<T> = { ok: true; data: T } | { ok: false; error: Text
 export const TEXTBOOK_OFFLINE_MESSAGE = 'Õpiku õppetükid vajavad internetiühendust. Kontrolli ühendust ja proovi uuesti.';
 
 const FALLBACK_MESSAGES: Partial<Record<TextbookErrorCode, string>> = {
-  unauthorized: 'Vanema sisselogimine on aegunud. Logi uuesti sisse.',
+  parent_auth_required: 'Vanema sisselogimine on aegunud. Logi uuesti sisse.',
   forbidden: 'Seda õppetükki ei saa avada.',
   not_found: 'Seda ei leitud.',
   locked: 'See õppetükk on veel lukus.',

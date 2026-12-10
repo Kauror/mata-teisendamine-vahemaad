@@ -5,7 +5,7 @@ import {
   isDeviceBinding,
   signDeviceBinding
 } from '@/lib/auth/deviceBinding';
-import { hasParentSession } from '@/lib/parentAuth';
+import { withParent } from '@/lib/server/http/parentGuard';
 import { isDeviceBindingRequired, readDeviceBinding, readDeviceToken, setDeviceBindingRequired } from '@/lib/server/deviceAccess';
 import { deviceLabel, listDevices, registerDevice, removeDevice, type DeviceApp } from '@/lib/server/deviceRegistry';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
@@ -30,13 +30,11 @@ async function state(req: NextRequest, binding?: Awaited<ReturnType<typeof readD
   };
 }
 
-export async function GET(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const GET = withParent(async (req: NextRequest) => {
   return NextResponse.json(await state(req), { headers: { 'Cache-Control': 'no-store' } });
-}
+});
 
-export async function POST(req: NextRequest) {
-  if (!await hasParentSession()) return NextResponse.json({ message: 'Ligipääs puudub.' }, { status: 401 });
+export const POST = withParent(async (req: NextRequest) => {
   const jsonBody = await readJsonObjectRequest(req);
   if (jsonBody instanceof NextResponse) return jsonBody;
 
@@ -73,4 +71,4 @@ export async function POST(req: NextRequest) {
   if (binding) response.cookies.set(DEVICE_BINDING_COOKIE, await signDeviceBinding(binding, Date.now(), deviceId ?? undefined), deviceBindingCookieOptions());
   else response.cookies.set(DEVICE_BINDING_COOKIE, '', deviceBindingCookieOptions(0));
   return response;
-}
+});

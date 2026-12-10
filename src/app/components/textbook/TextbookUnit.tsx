@@ -6,14 +6,7 @@ import { textbookPaths } from '@/app/components/textbook/pages';
 import { correctWord, nextAction, pagesLabel, unitSteps } from '@/app/components/textbook/status';
 import { TextbookLoading, TextbookProblem, TextbookShell } from '@/app/components/textbook/TextbookShell';
 import { useLearnerClient, useTextbookLoad } from '@/app/components/textbook/useTextbook';
-
-function formatDate(iso: string) {
-  try {
-    return new Date(iso).toLocaleDateString('et-EE', { day: 'numeric', month: 'long' });
-  } catch {
-    return iso.slice(0, 10);
-  }
-}
+import { localDateEt } from '@/lib/formatDate';
 
 export function UnitStepper({ detail }: { detail: Pick<UnitDetailResponse, 'gates' | 'unit' | 'nextStep'> }) {
   const steps = unitSteps(detail);
@@ -108,7 +101,7 @@ export default function TextbookUnit({ scope, courseId, unitId }: { scope: Textb
           <ul className='tb-attempt-list' aria-label='Testi katsed'>
             {data.attempts.map((attempt) => (
               <li key={attempt.sessionId} data-passed={attempt.passed ? 'true' : 'false'}>
-                <span>{attempt.attemptNumber}. katse · {formatDate(attempt.submittedAt)}</span>
+                <span>{attempt.attemptNumber}. katse · {localDateEt(attempt.submittedAt, 'dayMonth')}</span>
                 <strong>{attempt.correct}/{attempt.total} {correctWord(attempt.correct)} · {attempt.passed ? 'läbitud' : 'jäi läbimata'}</strong>
               </li>
             ))}

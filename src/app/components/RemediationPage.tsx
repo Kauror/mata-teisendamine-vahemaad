@@ -19,8 +19,8 @@ import {
   type RemediationQuestion
 } from '@/lib/shared/remediationQuestion';
 import { CHILD_PROFILES } from '@/lib/profiles';
+import type { Learner } from '@/lib/shared/types';
 
-type Learner = 'kiur' | 'kirsi';
 
 type Answer = {
   sessionItemId: number;

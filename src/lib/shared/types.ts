@@ -4,6 +4,15 @@
 
 export type Learner = 'kiur' | 'kirsi';
 
+// The children, in the order the app lists them.
+export const LEARNERS: readonly Learner[] = ['kiur', 'kirsi'];
+
+// The one test for "is this one of the children": request parameters, stored
+// rows and device bindings all go through it.
+export function isLearner(value: unknown): value is Learner {
+  return value === 'kiur' || value === 'kirsi';
+}
+
 export type LearningExerciseStatus = 'hidden' | 'rotation' | 'permanent';
 export type LearningExerciseSubject = 'matemaatika' | 'inglise-keel' | 'lugemine' | 'loodusopetus' | 'loogika';
 
