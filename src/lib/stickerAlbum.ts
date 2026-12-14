@@ -1,10 +1,12 @@
 import { randomInt } from 'node:crypto';
 import db from '@/lib/db';
+import { CHILD_PROFILES } from '@/lib/profiles';
 import { getBalance, nowIso, todayDateString, type Learner } from '@/lib/tasks';
 import { spendStars } from '@/lib/spendStars';
-import { STICKER_PRICE_STARS, pageById, pickSticker, stickerById, type Sticker } from '@/lib/stickers';
+import { STICKER_GIFT_PRICE_STARS, STICKER_PRICE_STARS, pageById, pickSticker, stickerById, type Sticker } from '@/lib/stickers';
 
-export type OwnedSticker = { stickerId: string; acquiredAt: string };
+// giftedBy: the other child, when this sticker came as their gift.
+export type OwnedSticker = { stickerId: string; acquiredAt: string; giftedBy?: Learner };
 
 export type StickerAlbum = {
   learner: Learner;
@@ -13,6 +15,9 @@ export type StickerAlbum = {
   enabled: boolean;
   balance: number;
   price: number;
+  giftPrice: number;
+  // The other child's stickers, so a gift they already have is not offered.
+  sibling: { learner: Learner; enabled: boolean; owned: string[] };
   owned: OwnedSticker[];
 };
 
@@ -51,15 +56,34 @@ function ownedIds(learner: Learner) {
   return new Set(rows.map((row) => row.stickerId));
 }
 
+const siblingOf = (learner: Learner): Learner => CHILD_PROFILES[learner].sibling;
+
+// A gifted sticker's purchaseId points at the giver's store_purchases row, so
+// a row paid for by the other child is a gift from them.
+function ownedStickers(learner: Learner): OwnedSticker[] {
+  const rows = db.prepare(`
+    SELECT cs.stickerId, cs.acquiredAt, sp.learner AS payer
+    FROM child_stickers cs LEFT JOIN store_purchases sp ON sp.id = cs.purchaseId
+    WHERE cs.learner = ? ORDER BY cs.acquiredAt, cs.id
+  `).all(learner) as Array<{ stickerId: string; acquiredAt: string; payer: string | null }>;
+  return rows
+    // A sticker retired from the catalogue stays in the table but is not shown.
+    .filter((row) => stickerById(row.stickerId) !== null)
+    .map(({ stickerId, acquiredAt, payer }) => (payer && payer !== learner
+      ? { stickerId, acquiredAt, giftedBy: payer as Learner }
+      : { stickerId, acquiredAt }));
+}
+
 export function getStickerAlbum(learner: Learner): StickerAlbum {
-  const owned = db.prepare('SELECT stickerId, acquiredAt FROM child_stickers WHERE learner = ? ORDER BY acquiredAt, id').all(learner) as OwnedSticker[];
+  const sibling = siblingOf(learner);
   return {
     learner,
     enabled: isStickerAlbumEnabled(learner),
     balance: getBalance(learner),
     price: STICKER_PRICE_STARS,
-    // A sticker retired from the catalogue stays in the table but is not shown.
-    owned: owned.filter((row) => stickerById(row.stickerId) !== null)
+    giftPrice: STICKER_GIFT_PRICE_STARS,
+    sibling: { learner: sibling, enabled: isStickerAlbumEnabled(sibling), owned: [...ownedIds(sibling)] },
+    owned: ownedStickers(learner)
   };
 }
 
@@ -128,6 +152,57 @@ export function purchaseSticker(
       db.prepare('INSERT INTO child_stickers (learner, stickerId, purchaseId, acquiredAt) VALUES (?, ?, ?, ?)')
         .run(learner, sticker.id, purchaseId, createdAt);
       return resultFor(learner, sticker, pageId, balanceAfter);
+    }
+  });
+}
+
+export type StickerGiftResult = { sticker: Sticker; to: Learner; balanceAfter: number };
+
+
+// Gives one sticker the child owns to the other child (KO 14.12). The sticker
+// moves: it leaves the giver's album (the giver can get it again later) and
+// lands in the receiver's. Giving costs the giver STICKER_GIFT_PRICE_STARS, so
+// it is a spend like a purchase: in "Hiljuti ostetud", the parent's list and
+// the ledger (source sticker_gift). `clientPurchaseId` is the retry key.
+export function giftSticker(from: Learner, stickerId: string, clientPurchaseId: string | null = null): StickerGiftResult {
+  const to = siblingOf(from);
+  return spendStars({
+    learner: from,
+    clientPurchaseId,
+    replay: (earlier): StickerGiftResult => {
+      const meta = earlier.metadataJson ? (JSON.parse(earlier.metadataJson) as { kind?: string; stickerId?: string; to?: string }) : {};
+      const sticker = meta.stickerId ? stickerById(meta.stickerId) : null;
+      if (earlier.storeItemId !== null || meta.kind !== 'sticker_gift' || earlier.learner !== from || meta.stickerId !== stickerId || !sticker) {
+        throw new Error('Seda kingitust ei saa korrata.');
+      }
+      return { sticker, to, balanceAfter: earlier.balanceAfterPurchase };
+    },
+    plan: () => {
+      if (!isStickerAlbumEnabled(from)) throw new Error('Kleepsualbum on praegu suletud.');
+      if (!isStickerAlbumEnabled(to)) throw new Error(`${CHILD_PROFILES[to].adessive} on album praegu suletud.`);
+      const sticker = stickerById(stickerId);
+      if (!sticker || !ownedIds(from).has(sticker.id)) throw new Error('Sul ei ole seda kleepsu.');
+      if (ownedIds(to).has(sticker.id)) throw new Error(`${CHILD_PROFILES[to].adessive} on see kleeps juba olemas.`);
+      const title = `Kingitud kleeps ${CHILD_PROFILES[to].allative}: ${sticker.emoji} ${sticker.name}`;
+      return {
+        price: STICKER_GIFT_PRICE_STARS,
+        ledger: { source: 'sticker_gift', description: title, metadata: { stickerId: sticker.id, from, to } },
+        purchase: {
+          storeItemId: null,
+          title,
+          description: 'Kleepsualbum: kingitus',
+          visibility: from,
+          stockType: 'unlimited',
+          metadata: { kind: 'sticker_gift', stickerId: sticker.id, from, to, date: todayDateString() }
+        }
+      };
+    },
+    finish: ({ purchaseId, balanceAfter, createdAt }): StickerGiftResult => {
+      const sticker = stickerById(stickerId)!;
+      db.prepare('DELETE FROM child_stickers WHERE learner = ? AND stickerId = ?').run(from, sticker.id);
+      db.prepare('INSERT INTO child_stickers (learner, stickerId, purchaseId, acquiredAt) VALUES (?, ?, ?, ?)')
+        .run(to, sticker.id, purchaseId, createdAt);
+      return { sticker, to, balanceAfter };
     }
   });
 }

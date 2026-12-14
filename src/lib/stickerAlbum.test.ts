@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import db from '@/lib/db';
-import { getStickerAlbum, isStickerAlbumEnabled, purchaseSticker, setStickerAlbumEnabled, stickerAlbumSwitches } from '@/lib/stickerAlbum';
-import { ALL_STICKERS, STICKER_PAGES, STICKER_PRICE_STARS, pageById, pickSticker } from '@/lib/stickers';
+import { getStickerAlbum, giftSticker, isStickerAlbumEnabled, purchaseSticker, setStickerAlbumEnabled, stickerAlbumSwitches } from '@/lib/stickerAlbum';
+import { ALL_STICKERS, STICKER_GIFT_PRICE_STARS, STICKER_PAGES, STICKER_PRICE_STARS, pageById, pickSticker } from '@/lib/stickers';
 import { getChildStore, getParentStoreDashboard } from '@/lib/store';
 import { getBalance, manualPointAdjustment } from '@/lib/tasks';
 
@@ -116,5 +116,59 @@ describe('parent switch (code review 5.12)', () => {
     expect(purchaseSticker('kirsi', 'mets', key(903)).pageId).toBe('mets');
     setStickerAlbumEnabled('kiur', true);
     expect(purchaseSticker('kiur', 'mets', key(904)).pageId).toBe('mets');
+  });
+});
+
+describe('gifting a sticker (KO 14.12)', () => {
+  it('moves the sticker to the other child and costs the giver 1 star', () => {
+    expect(STICKER_GIFT_PRICE_STARS).toBe(1);
+    manualPointAdjustment('kirsi', STICKER_PRICE_STARS + 1, 'test');
+    const bought = purchaseSticker('kirsi', 'mets', key(1001));
+    expect(getStickerAlbum('kiur').sibling.owned).toEqual([bought.sticker.id]);
+    const gift = giftSticker('kirsi', bought.sticker.id, key(1002));
+    expect(gift).toMatchObject({ to: 'kiur', balanceAfter: 0 });
+    expect(getBalance('kirsi')).toBe(0);
+    expect(getBalance('kiur')).toBe(0);
+    expect(getStickerAlbum('kirsi').owned).toEqual([]);
+    expect(getStickerAlbum('kiur').owned).toEqual([expect.objectContaining({ stickerId: bought.sticker.id, giftedBy: 'kirsi' })]);
+    expect(getChildStore('kirsi').purchases[0]).toMatchObject({ titleSnapshot: `Kingitud kleeps Kiurile: ${bought.sticker.emoji} ${bought.sticker.name}`, priceSnapshot: 1 });
+    const ledger = db.prepare("SELECT amount, source FROM point_ledger WHERE learner = 'kirsi' ORDER BY id DESC LIMIT 1").get();
+    expect(ledger).toEqual({ amount: -1, source: 'sticker_gift' });
+    // A bought sticker is not marked as a gift.
+    manualPointAdjustment('kiur', STICKER_PRICE_STARS, 'test');
+    purchaseSticker('kiur', 'meri', key(1003));
+    expect(getStickerAlbum('kiur').owned.filter((row) => row.giftedBy)).toHaveLength(1);
+  });
+
+  it('a retry with the same id gives once', () => {
+    manualPointAdjustment('kiur', STICKER_PRICE_STARS + 5, 'test');
+    const bought = purchaseSticker('kiur', 'kosmos', key(1011));
+    giftSticker('kiur', bought.sticker.id, key(1012));
+    expect(giftSticker('kiur', bought.sticker.id, key(1012)).to).toBe('kirsi');
+    expect(getBalance('kiur')).toBe(4);
+    expect(getStickerAlbum('kirsi').owned).toHaveLength(1);
+    expect(() => giftSticker('kiur', 'pere-sipsu', key(1012))).toThrow('korrata');
+  });
+
+  it('refuses a sticker the giver lacks, one the receiver has, no stars, or a closed album', () => {
+    manualPointAdjustment('kiur', STICKER_PRICE_STARS * 2 + 1, 'test');
+    manualPointAdjustment('kirsi', 20, 'test');
+    expect(() => giftSticker('kiur', 'pere-sipsu')).toThrow('Sul ei ole');
+    expect(() => giftSticker('kiur', 'no-such')).toThrow('Sul ei ole');
+    const page = pageById('pere')!;
+    for (let i = 0; i < page.stickers.length; i++) purchaseSticker('kirsi', 'pere', key(1020 + i));
+    const mine = purchaseSticker('kiur', 'pere', key(1030));
+    expect(() => giftSticker('kiur', mine.sticker.id)).toThrow('Kirsil on see kleeps juba olemas.');
+    const other = purchaseSticker('kiur', 'mets', key(1031));
+    expect(getBalance('kiur')).toBe(1);
+    setStickerAlbumEnabled('kirsi', false);
+    expect(() => giftSticker('kiur', other.sticker.id)).toThrow('Kirsil on album praegu suletud.');
+    setStickerAlbumEnabled('kirsi', true);
+    setStickerAlbumEnabled('kiur', false);
+    expect(() => giftSticker('kiur', other.sticker.id)).toThrow('Kleepsualbum on praegu suletud.');
+    setStickerAlbumEnabled('kiur', true);
+    db.prepare("INSERT INTO point_ledger (learner, amount, source, description, createdAt) VALUES ('kiur', -1, 'manual_adjustment', 'test', ?)").run(new Date().toISOString());
+    expect(() => giftSticker('kiur', other.sticker.id)).toThrow('Tähti');
+    expect(getStickerAlbum('kiur').owned).toHaveLength(2);
   });
 });
