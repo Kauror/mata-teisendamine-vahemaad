@@ -19,7 +19,10 @@ type AlbumData = {
   enabled?: boolean;
   balance: number;
   price: number;
-  owned: Array<{ stickerId: string; acquiredAt: string }>;
+  // Absent from an older server: gifting is not offered.
+  giftPrice?: number;
+  sibling?: { learner: Learner; enabled: boolean; owned: string[] };
+  owned: Array<{ stickerId: string; acquiredAt: string; giftedBy?: Learner }>;
 };
 
 // The sticker's picture: a drawn one when there is one, else the emoji.
@@ -49,6 +52,11 @@ export default function StickerAlbumPage({ learner }: { learner: Learner }) {
   const [purchaseKey, setPurchaseKey] = useState<string | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [opened, setOpened] = useState<Sticker | null>(null);
+  // Gifting the opened sticker: ask first, then one retry key per gift.
+  const [giftAsk, setGiftAsk] = useState(false);
+  const [giftKey, setGiftKey] = useState<string | null>(null);
+  const [giftError, setGiftError] = useState('');
+  const [gifted, setGifted] = useState<{ sticker: Sticker; balanceAfter: number } | null>(null);
 
   const load = useCallback(() => {
     fetch(`/api/store/album?learner=${learner}`)
@@ -65,6 +73,8 @@ export default function StickerAlbumPage({ learner }: { learner: Learner }) {
   }, [load]);
 
   const owned = useMemo(() => new Set(data?.owned.map((row) => row.stickerId) ?? []), [data]);
+  const giftedBy = useMemo(() => new Map((data?.owned ?? []).filter((row) => row.giftedBy).map((row) => [row.stickerId, row.giftedBy!])), [data]);
+  const sibling = data?.sibling ? CHILD_PROFILES[data.sibling.learner] : null;
   const page = pageById(pageId) ?? STICKER_PAGES[0];
   const pageOwned = page.stickers.filter((sticker) => owned.has(sticker.id)).length;
   const pageFull = pageOwned === page.stickers.length;
@@ -98,6 +108,52 @@ export default function StickerAlbumPage({ learner }: { learner: Learner }) {
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ostu ei saanud teha.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const closeOpened = () => {
+    setOpened(null);
+    setGiftAsk(false);
+    setGiftKey(null);
+    setGiftError('');
+  };
+
+  const giftPrice = data?.giftPrice ?? null;
+  // Why the opened sticker cannot be given right now, or null when it can.
+  const giftBlocked = (sticker: Sticker): string | null => {
+    if (!data?.sibling || giftPrice === null || !sibling) return null;
+    if (!data.sibling.enabled) return `${sibling.adessive} on album praegu suletud.`;
+    if (data.sibling.owned.includes(sticker.id)) return `${sibling.adessive} on see kleeps juba olemas.`;
+    if ((balance ?? 0) < giftPrice) return `Kinkimiseks on vaja ${giftPrice} ⭐.`;
+    if (!online) return 'Kinkimiseks on vaja internetiühendust.';
+    return null;
+  };
+
+  const give = async (sticker: Sticker) => {
+    if (busy || giftBlocked(sticker)) return;
+    if (readPeekMode()) {
+      setGiftError(PEEK_READ_ONLY_ACTION_MESSAGE);
+      return;
+    }
+    const key = giftKey ?? createRunId();
+    setGiftKey(key);
+    setBusy(true);
+    setGiftError('');
+    try {
+      const res = await fetch('/api/store/sticker-gift', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ learner, stickerId: sticker.id, clientPurchaseId: key })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.message || 'Kinkimine ebaõnnestus.');
+      closeOpened();
+      setGifted({ sticker, balanceAfter: body.balanceAfter });
+      load();
+    } catch (err) {
+      setGiftError(err instanceof Error ? err.message : 'Kinkimine ebaõnnestus.');
     } finally {
       setBusy(false);
     }
@@ -168,8 +224,9 @@ export default function StickerAlbumPage({ learner }: { learner: Learner }) {
                       data-golden={Boolean(sticker.golden)}
                       data-new={reveal?.sticker.id === sticker.id}
                       onClick={() => setOpened(sticker)}
-                      aria-label={`${sticker.name}${sticker.golden ? ', kuldne kleeps' : ''}`}
+                      aria-label={`${sticker.name}${sticker.golden ? ', kuldne kleeps' : ''}${giftedBy.has(sticker.id) ? `, kingitus ${CHILD_PROFILES[giftedBy.get(sticker.id)!].ablative}` : ''}`}
                     >
+                      {giftedBy.has(sticker.id) && <span aria-hidden className='album-slot-gift'>🎁</span>}
                       <StickerArt sticker={sticker} className='album-slot-emoji' />
                       <span className='album-slot-name'>{sticker.name}</span>
                     </button>
@@ -201,11 +258,36 @@ export default function StickerAlbumPage({ learner }: { learner: Learner }) {
       )}
 
       {opened && (
-        <Modal titleId='sticker-open-title' onClose={() => setOpened(null)} className='sticker-reveal' dataAttributes={{ 'data-golden': String(Boolean(opened.golden)) }}>
+        <Modal titleId='sticker-open-title' onClose={closeOpened} className='sticker-reveal' dataAttributes={{ 'data-golden': String(Boolean(opened.golden)) }}>
           <span className='sticker-reveal-card still' aria-hidden><StickerArt sticker={opened} className='sticker-reveal-art' /></span>
           <h2 id='sticker-open-title'>{opened.name}</h2>
+          {giftedBy.has(opened.id) && <span className='sticker-gift-from'>🎁 Kingitus {CHILD_PROFILES[giftedBy.get(opened.id)!].ablative}</span>}
           <span className='sticker-reveal-fact'>{opened.fact}</span>
-          <button type='button' autoFocus onClick={() => setOpened(null)}>Selge</button>
+          {giftError && <p className='error'>{giftError}</p>}
+          {sibling && giftPrice !== null && (giftAsk ? (
+            <div className='sticker-gift-ask'>
+              <strong>Kingid kleepsu „{opened.name}“ {sibling.allative}? See läheb sinu albumist ära ja maksab {giftPrice} ⭐.</strong>
+              <div className='sticker-gift-actions'>
+                <button type='button' className='sticker-gift-yes' disabled={busy} onClick={() => give(opened)}>{busy ? 'Kingin…' : `Jah, kingi · ${giftPrice} ⭐`}</button>
+                <button type='button' className='sticker-gift-no' disabled={busy} onClick={() => setGiftAsk(false)}>Ei</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <button type='button' className='sticker-gift-button' disabled={Boolean(giftBlocked(opened))} onClick={() => setGiftAsk(true)}>🎁 Kingi {sibling.allative} · {giftPrice} ⭐</button>
+              {giftBlocked(opened) && <small className='album-hint'>{giftBlocked(opened)}</small>}
+            </>
+          ))}
+          <button type='button' autoFocus onClick={closeOpened}>Selge</button>
+        </Modal>
+      )}
+
+      {gifted && sibling && (
+        <Modal titleId='sticker-gifted-title' onClose={() => setGifted(null)} className='sticker-reveal' dataAttributes={{ 'data-golden': String(Boolean(gifted.sticker.golden)) }}>
+          <h2 id='sticker-gifted-title'>Kingitud! 🎁</h2>
+          <span className='sticker-reveal-card' aria-hidden><StickerArt sticker={gifted.sticker} className='sticker-reveal-art' /></span>
+          <p>{gifted.sticker.name} on nüüd {sibling.genitive} albumis.</p>
+          <button type='button' autoFocus onClick={() => setGifted(null)}>Tore</button>
         </Modal>
       )}
     </main>

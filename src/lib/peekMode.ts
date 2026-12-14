@@ -91,6 +91,7 @@ export function isChildWritePath(pathname: string) {
     || pathname === '/api/store/purchase'
     || pathname === '/api/store/freeze'
     || pathname === '/api/store/sticker'
+    || pathname === '/api/store/sticker-gift'
     || pathname === '/api/store/gift';
 }
 
