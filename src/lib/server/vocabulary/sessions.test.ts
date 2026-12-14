@@ -25,6 +25,7 @@ import {
   type SessionView
 } from '@/lib/server/vocabulary/sessions';
 import { getChildVocabularyHome, getParentUnitWords, getParentVocabularyOverview } from '@/lib/server/vocabulary/overview';
+import { vocabFailedRoundsForAttempt } from '@/lib/server/vocabulary/history';
 import { parseImportRows, type ImportTable } from '@/lib/vocabulary/importPlan';
 
 const LEARNER = 'kiur' as const;
@@ -305,6 +306,53 @@ describe('vocabulary sessions', () => {
     const missed = details.words.find((word) => word.testWrong > 0)!;
     expect(missed).toMatchObject({ testWrong: 1, correctionWrong: 0, studyWrong: 0, practiceCorrect: 1, needsPractice: false, recentWrongAnswers: ['xxx'] });
     expect(details.mostMissed[0]).toMatchObject({ id: missed.id, mistakes: 1 });
+  });
+});
+
+describe('showing the mistakes of a test', () => {
+  it('lists the wrong words with the typed answer on the round summary and keeps them for history', () => {
+    const unit = unitWithWords(8, 10);
+    finishStudy(unit.id);
+    let view = startOrResumeSession(LEARNER, { unitId: unit.id, mode: 'test' });
+    const missed: string[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      const estonian = view.test!.prompt!.estonian;
+      if (index < 3) missed.push(estonian);
+      view = act(view, { type: 'answer', answer: index < 3 ? `wrong ${index}` : englishFor(unit.id, estonian) });
+      expect(view.test!.lastRound).toBeNull();
+      view = act(view, { type: 'continue' });
+    }
+    expect(view.test!.phase).toBe('full_summary');
+    expect(view.test!.lastRound!.mistakes).toEqual(missed.map((estonian, index) => ({
+      wordId: expect.any(String), estonian, answer: `wrong ${index}`, expected: englishFor(unit.id, estonian)
+    })));
+
+    view = act(view, { type: 'continue' });
+    while (view.test!.phase === 'correction') {
+      view = act(view, { type: 'answer', answer: englishFor(unit.id, view.test!.prompt!.estonian) });
+      view = act(view, { type: 'continue' });
+    }
+    view = act(view, { type: 'continue' });
+    while (view.status === 'active') {
+      view = act(view, { type: 'answer', answer: englishFor(unit.id, view.test!.prompt!.estonian) });
+      view = act(view, { type: 'continue' });
+    }
+    expect(view.test!.phase).toBe('passed');
+    expect(view.test!.lastRound!.mistakes).toEqual([]);
+
+    const attempt = db.prepare('SELECT id FROM attempts').get() as { id: number };
+    const rounds = vocabFailedRoundsForAttempt(db, attempt.id);
+    expect(rounds).toHaveLength(1);
+    expect(rounds[0]).toMatchObject({ round: 1, correct: 7, total: 10 });
+    expect(rounds[0].mistakes.map((mistake) => [mistake.estonian, mistake.answer])).toEqual(missed.map((estonian, index) => [estonian, `wrong ${index}`]));
+  });
+
+  it('has no earlier rounds for a test passed on the first try', () => {
+    const unit = unitWithWords(9, 5);
+    finishStudy(unit.id);
+    playTest(unit.id, 0);
+    const attempt = db.prepare('SELECT id FROM attempts').get() as { id: number };
+    expect(vocabFailedRoundsForAttempt(db, attempt.id)).toEqual([]);
   });
 });
 

@@ -209,6 +209,13 @@ test('parent imports units and Kiur studies, tests, passes and practises', async
   await expect(page.getByRole('heading', { name: '2/3 õigesti' })).toBeVisible();
   await expect(page.getByText('Kordame kõigepealt 1 sõna.')).toBeVisible();
   await expect(page.getByText('Seejärel proovid kõiki 3 sõna uuesti.')).toBeVisible();
+  // The summary names the word that went wrong, what was typed and the answer.
+  const mistakes = page.locator('.vocab-mistake');
+  await expect(page.getByRole('heading', { name: 'See sõna läks valesti' })).toBeVisible();
+  await expect(mistakes).toHaveCount(1);
+  await expect(mistakes.first()).toContainText(missed);
+  await expect(mistakes.first()).toContainText('Sinu vastus: kat');
+  await expect(mistakes.first()).toContainText(`Õige: ${englishFor(missed)}`);
 
   // Correction: wrong again, so it is asked again, then right.
   await page.getByRole('button', { name: 'Alusta kordamist' }).click();
@@ -234,6 +241,7 @@ test('parent imports units and Kiur studies, tests, passes and practises', async
   await expect(page.getByText('3/3 õigesti — 100%')).toBeVisible();
   await expect(page.getByText(`Unit ${first} — Animals on läbitud.`)).toBeVisible();
   await expect(page.getByText(`Unit ${first + 1} — School on nüüd avatud.`)).toBeVisible();
+  await expect(page.locator('.vocab-mistake')).toHaveCount(0);
 
   // Back on the list: passed, the next unit open, the missed word waiting.
   await page.getByRole('link', { name: 'Tagasi õppetükkide juurde' }).click();
@@ -261,6 +269,17 @@ test('parent imports units and Kiur studies, tests, passes and practises', async
   await openVocabularyAdmin(page);
   await expect(unitRow(page, first).getByText(/^Läbitud /)).toBeVisible();
   await expect(unitRow(page, first).locator('dd').filter({ hasText: '2/3 (66%)' })).toBeVisible();
+
+  // History keeps the failed first try and its mistake under the passed result.
+  const history = await page.request.get('/api/history?learner=kiur&subject=inglise-keel&topic=sonavara&limit=50');
+  const passedAttempt = (await history.json() as { items: Array<{ id: number; score: number; questionCount: number }> }).items
+    .find((item) => item.questionCount === 3 && item.score === 3)!;
+  await navigateStable(page, `/history/${passedAttempt.id}`);
+  const earlier = page.locator('.vocab-earlier-rounds');
+  await expect(earlier.getByRole('heading', { name: 'Varasemad katsed' })).toBeVisible();
+  await expect(earlier.getByRole('heading', { name: '1. katse: 2/3 õigesti' })).toBeVisible();
+  await expect(earlier.locator('.vocab-mistake')).toHaveCount(1);
+  await expect(earlier.locator('.vocab-mistake').first()).toContainText('Sinu vastus: kat');
 });
 
 test('vocabulary admin endpoints refuse a family session without the parent', async ({ page }) => {

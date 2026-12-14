@@ -1763,6 +1763,14 @@ a.pv-btn{display:inline-flex;align-items:center;justify-content:center;text-deco
 .vocab-summary{display:grid;gap:8px;padding:18px;border-radius:22px;background:var(--inner-bg);border:1px solid var(--vocab-line);color:var(--vocab-ink);font-size:18px;font-weight:700;text-align:center}
 .vocab-summary p{margin:0}
 .vocab-summary-big{font-size:clamp(22px,4vw,28px)}
+.vocab-mistakes{display:grid;gap:8px}
+.vocab-mistakes-title{margin:0;font-size:18px;font-weight:900;color:var(--vocab-ink)}
+.vocab-mistake-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.vocab-mistake{display:grid;gap:2px;padding:10px 14px;border-radius:16px;background:var(--vocab-unknown-bg);border:1px solid var(--vocab-unknown-border);color:var(--vocab-unknown-ink);font-size:16px;font-weight:700}
+.vocab-mistake-word{font-size:18px;font-weight:900;color:var(--vocab-ink)}
+.vocab-mistake-expected strong{color:var(--vocab-known-ink)}
+.vocab-earlier-rounds{gap:14px}
+.vocab-earlier-rounds h2{margin:0;font-size:20px;font-weight:900}
 .vocab-reward{padding:12px 14px;border-radius:18px;background:var(--pill-stars-bg);color:var(--pill-stars-ink);font-weight:750;text-align:center}
 .vocab-reward p{margin:0}
 @media (max-width:520px){.vocab-unit-card{padding:14px;border-radius:20px}.vocab-unit-head{flex-direction:column;gap:6px}.vocab-card-face{padding:18px}.vocab-grade{min-height:54px;font-size:17px}}

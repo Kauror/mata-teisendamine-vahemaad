@@ -9,6 +9,9 @@ import { getCanonicalRewardSummary } from '@/lib/server/rewards/projection';
 import { reviewContext } from '@/lib/reviewAnswers';
 import { SavedQuestionReview } from '@/app/components/AnswerReview';
 import { getDb } from '@/lib/server/lazyDb';
+import { VocabMistakeList } from '@/app/components/vocabulary/VocabMistakeList';
+import { vocabFailedRoundsForAttempt } from '@/lib/server/vocabulary/history';
+import { VOCAB_EXERCISE_ID } from '@/lib/vocabulary/constants';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -60,6 +63,7 @@ type AttemptRow = {
   topic?: string | null;
   rewardSettlementStatus?: string | null;
   protocolVersion?: number | null;
+  exerciseId?: string | null;
 };
 
 function safeParseQuestions(raw: string): SavedQuestion[] {
@@ -99,6 +103,10 @@ export default async function HistoryDetail({ params }: { params: Promise<{ id: 
   const reward = canonicalReward ? null : getStudyReward(row.id);
   const remediationSession = db.prepare('SELECT metadataJson FROM remediation_sessions WHERE historyAttemptId = ?').get(row.id) as { metadataJson?: string | null } | undefined;
   const remediationMetadata = safeParseMetadata(remediationSession?.metadataJson);
+
+  // A vocabulary test that passed on a later try: the tries before it, with
+  // the words that went wrong in each.
+  const vocabFailedRounds = row.exerciseId === VOCAB_EXERCISE_ID ? vocabFailedRoundsForAttempt(db, row.id) : [];
 
   const isKirsi = isKirsiAttempt(row.category, row.learner);
   const isRemediation = row.subject === 'kordamine' || row.topic === 'kordamine' || row.category === 'Kordamine';
@@ -177,6 +185,19 @@ export default async function HistoryDetail({ params }: { params: Promise<{ id: 
             </div>
           )}
         </section>
+
+        {vocabFailedRounds.length > 0 && (
+          <section className='result-summary-card vocab-earlier-rounds'>
+            <h2>Varasemad katsed</h2>
+            {vocabFailedRounds.map((round) => (
+              <VocabMistakeList
+                key={round.round}
+                mistakes={round.mistakes}
+                title={`${round.round}. katse: ${round.correct}/${round.total} õigesti`}
+              />
+            ))}
+          </section>
+        )}
 
         <ResultFilter wrongCount={questions.filter((q) => !q.isCorrect).length} total={questions.length}>
         {questions.map((q, i) => (
