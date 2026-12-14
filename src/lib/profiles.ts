@@ -9,14 +9,18 @@ export const CHILD_PROFILES: Readonly<Record<ChildId, {
   name: string;
   // "Kiuri tähti", "Kirsi tähti": the possessor in the genitive.
   genitive: string;
+  // "Kingi Kirsile", "Kingitus Kirsilt", "Kirsil on see olemas".
+  allative: string;
+  ablative: string;
+  adessive: string;
   accent: 'blue' | 'pink';
   home: `/${ChildId}`;
   store: `/${ChildId}/pood`;
   album: `/${ChildId}/album`;
   sibling: ChildId;
 }>> = {
-  kiur: { name: 'Kiur', genitive: 'Kiuri', accent: 'blue', home: '/kiur', store: '/kiur/pood', album: '/kiur/album', sibling: 'kirsi' },
-  kirsi: { name: 'Kirsi', genitive: 'Kirsi', accent: 'pink', home: '/kirsi', store: '/kirsi/pood', album: '/kirsi/album', sibling: 'kiur' }
+  kiur: { name: 'Kiur', genitive: 'Kiuri', allative: 'Kiurile', ablative: 'Kiurilt', adessive: 'Kiuril', accent: 'blue', home: '/kiur', store: '/kiur/pood', album: '/kiur/album', sibling: 'kirsi' },
+  kirsi: { name: 'Kirsi', genitive: 'Kirsi', allative: 'Kirsile', ablative: 'Kirsilt', adessive: 'Kirsil', accent: 'pink', home: '/kirsi', store: '/kirsi/pood', album: '/kirsi/album', sibling: 'kiur' }
 };
 
 export const PARENT_PROFILES: Readonly<Record<ParentId, {

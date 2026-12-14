@@ -11,6 +11,8 @@
 // sticker, leave its id here.
 
 export const STICKER_PRICE_STARS = 3;
+// Giving an owned sticker to the other child costs the giver this much (KO 14.12).
+export const STICKER_GIFT_PRICE_STARS = 1;
 
 // How much more likely an ordinary sticker is to be picked than the golden one.
 export const ORDINARY_STICKER_WEIGHT = 3;
