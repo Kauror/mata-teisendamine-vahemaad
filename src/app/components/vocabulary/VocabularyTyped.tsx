@@ -8,6 +8,7 @@ import { VocabularyProblem, VocabularyProgress, VocabularyShell } from '@/app/co
 import { formatStars } from '@/lib/formatStars';
 import { VOCAB_ALL_PASSED_MESSAGE, VOCAB_HOME_ROUTE } from '@/lib/vocabulary/constants';
 import type { TypedFeedback } from '@/lib/vocabulary/engine';
+import { VocabMistakeList } from '@/app/components/vocabulary/VocabMistakeList';
 import { UnitTestNextLink } from '@/app/components/unitTests/UnitTestNextLink';
 
 // The typed-answer screens: the unit test and "Korda eksitud sõnu". One word at
@@ -105,6 +106,7 @@ export function VocabularyTest({ unitId }: { unitId: string }) {
             ? <p>{view.nextUnitOpened ? `${view.nextUnit.label} on nüüd avatud.` : `Järgmine: ${view.nextUnit.label}`}</p>
             : view.allUnitsPassed ? <p>{VOCAB_ALL_PASSED_MESSAGE}</p> : null}
         </div>
+        <VocabMistakeList mistakes={test.lastRound.mistakes ?? []} title={test.lastRound.mistakes?.length === 1 ? 'See sõna läks valesti' : 'Need sõnad läksid valesti'} />
         {test.counted === false ? (
           <div className='vocab-reward'>
             <p>Täna on selle õppetüki test juba arvesse läinud. See kord oli harjutamiseks — tähti ja võistluse punkti see ei too.</p>
@@ -137,6 +139,7 @@ export function VocabularyTest({ unitId }: { unitId: string }) {
           <p>Kordame kõigepealt {wrong} sõna.</p>
           <p>Seejärel proovid kõiki {test.total} sõna uuesti.</p>
         </div>
+        <VocabMistakeList mistakes={test.lastRound.mistakes ?? []} title={wrong === 1 ? 'See sõna läks valesti' : 'Need sõnad läksid valesti'} />
         <div className='vocab-actions'>
           <button type='button' className='start-button' disabled={busy} onClick={() => void send({ type: 'continue' })}>Alusta kordamist</button>
         </div>

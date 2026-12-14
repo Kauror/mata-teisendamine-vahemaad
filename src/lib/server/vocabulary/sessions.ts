@@ -96,6 +96,10 @@ type SessionRow = {
   completedAt: string | null;
 };
 
+// One word typed wrong in a full test round: what the child wrote and what
+// was expected. Shown on the round's result screen and in the history.
+export type VocabMistake = { wordId: string; estonian: string; answer: string; expected: string };
+
 export type VocabUnitInfo = { id: string; unitNumber: number; title: string; label: string };
 
 export type SessionView = {
@@ -127,7 +131,7 @@ export type SessionView = {
     queueLength: number;
     prompt: { wordId: string; estonian: string } | null;
     feedback: TypedFeedback | null;
-    lastRound: { round: number; correct: number; total: number; percent: number; wrongCount: number; passed: boolean } | null;
+    lastRound: { round: number; correct: number; total: number; percent: number; wrongCount: number; passed: boolean; mistakes: VocabMistake[] } | null;
     firstRound: { correct: number; total: number; percent: number } | null;
     counted: boolean | null;
   };
@@ -222,6 +226,16 @@ function rewardFor(row: SessionRow): SessionView['reward'] {
   };
 }
 
+// The wrong answers of the last full round. roundAnswers still holds that
+// round until the next full round starts, so this is only read outside 'full'.
+function lastRoundMistakes(state: TestState): VocabMistake[] {
+  if (state.phase === 'full') return [];
+  return state.roundAnswers.filter((answer) => !answer.correct).map((answer) => {
+    const word = state.words.find((candidate) => candidate.id === answer.wordId);
+    return { wordId: answer.wordId, estonian: word?.estonian ?? '', answer: answer.answer, expected: word?.english ?? '' };
+  });
+}
+
 function typedPrompt(word: { id: string; estonian: string } | null) {
   return word ? { wordId: word.id, estonian: word.estonian } : null;
 }
@@ -260,7 +274,7 @@ export function buildSessionView(row: SessionRow): SessionView {
         // The English answer is never sent before the child has answered.
         prompt: typedPrompt(currentTestWord(state)),
         feedback: state.feedback,
-        lastRound: last ? { round: last.round, correct: last.correct, total: last.total, percent: displayPercent(last.correct, last.total), wrongCount: last.wrongWordIds.length, passed: last.passed } : null,
+        lastRound: last ? { round: last.round, correct: last.correct, total: last.total, percent: displayPercent(last.correct, last.total), wrongCount: last.wrongWordIds.length, passed: last.passed, mistakes: lastRoundMistakes(state) } : null,
         firstRound: first ? { correct: first.correct, total: first.total, percent: displayPercent(first.correct, first.total) } : null,
         // A passed test counts (stars, history, the daily contest) once per unit
         // per day; a repeat on the same day is practice.
