@@ -11,6 +11,8 @@ import { todayDateString } from '@/lib/appDate';
 import { prefersStoredCatalogue } from '@/lib/exerciseGridSource';
 import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
 import KorrutusmangLaunch from '@/app/components/korrutusmang/KorrutusmangLaunch';
+import NuputamineLaunch from '@/app/components/logic/NuputamineLaunch';
+import { logicExerciseId } from '@/lib/logic/puzzles';
 
 // Exercises that only work with a connection (their sessions live on the
 // server). Offline, their cards say so instead of opening a dead end.
@@ -82,6 +84,8 @@ export default function ChildExerciseGrid({
         ) : null}
         {exercises.map((exercise) => exercise.id === KORRUTUSMANG_EXERCISE_ID ? (
           <KorrutusmangLaunch key={exercise.id} href={exercise.route} doneToday={doneCounts[exercise.id] ?? 0} offlineNote={offlineNote(exercise.route)} />
+        ) : exercise.id === logicExerciseId(learner) ? (
+          <NuputamineLaunch key={exercise.id} href={exercise.route} doneToday={doneCounts[exercise.id] ?? 0} offlineNote={offlineNote(exercise.route)} />
         ) : (
           <Link key={exercise.id} className='child-exercise-card' data-accent={exercise.accent} href={exercise.route}>
             {doneCounts[exercise.id] ? (
