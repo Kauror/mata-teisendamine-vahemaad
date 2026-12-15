@@ -6,7 +6,7 @@ import { ENGLISH_VOCABULARY } from '@/lib/englishVocabulary';
 import { KIRSI_FIRST_SOUND_TASKS } from '@/lib/kirsiFirstSoundTasks';
 import { kirsiPictureWordQuestions, KIRSI_READING_PAIRS } from '@/lib/kirsiReadingPairs';
 import { KIUR_READING_TASKS } from '@/lib/kiurReadingTasks';
-import { generateLogicSession, LOGIC_GENERATOR_VERSION, LOGIC_QUESTION_COUNT } from '@/lib/logic/puzzles';
+import { generateLogicSession, isLogicGeneratorVersion, LOGIC_QUESTION_COUNT } from '@/lib/logic/puzzles';
 import { FORMER_SCIENCE_MATCHES, LOODUSOPETUS_TASKS } from '@/lib/loodusopetus/tasks';
 import { isChoiceTask, type ScienceTask } from '@/lib/loodusopetus/types';
 import type { Difficulty, GeneratedQuestion } from '@/lib/types';
@@ -34,6 +34,9 @@ export type VerifiedScore = {
   score: number;
   questionCount: number;
   isCorrect: boolean[];
+  // Nuputamine: each question's options, solution and drawing as replayed from
+  // the seed, stored in place of the phone's copy.
+  canonicalQuestions?: Record<string, unknown>[];
 };
 
 export class AttemptContractError extends Error {
@@ -168,31 +171,47 @@ function verifyEnglish(input: VerifiableAttempt) {
 
 // Nuputamine is replayed from the seed like maths: the server builds the same
 // puzzles and scores the chosen option itself.
-function verifyLogic(input: VerifiableAttempt) {
-  if (input.generatorVersion !== LOGIC_GENERATOR_VERSION) throw new AttemptContractError(`Unsupported logic generator version: ${String(input.generatorVersion)}`);
+// The run is replayed with the generator version it was made with. The saved
+// options, solution and drawing are replaced by the replayed ones, so the
+// result screens show the puzzle that was scored, not the phone's copy of it.
+function verifyLogic(input: VerifiableAttempt): { correctness: boolean[]; canonicalQuestions: Record<string, unknown>[] } {
+  if (!isLogicGeneratorVersion(input.generatorVersion)) throw new AttemptContractError(`Unsupported logic generator version: ${String(input.generatorVersion)}`);
   if (input.questions.length !== LOGIC_QUESTION_COUNT) throw new AttemptContractError('Unexpected logic puzzle count.');
-  const expected = generateLogicSession(input.learner, numberSeed(input.seed));
-  return expected.map((puzzle, index) => {
+  const expected = generateLogicSession(input.learner, numberSeed(input.seed), LOGIC_QUESTION_COUNT, input.generatorVersion);
+  const correctness = expected.map((puzzle, index) => {
     const actual = row(input.questions[index]);
     if (actual.id !== puzzle.id || actual.question !== puzzle.prompt) throw new AttemptContractError(`Generated puzzle ${puzzle.id} does not match its immutable contract.`);
     return String(answerOf(actual)) === puzzle.options[puzzle.correctIndex];
   });
+  const canonicalQuestions = expected.map((puzzle) => ({
+    id: puzzle.id,
+    question: puzzle.prompt,
+    kind: 'choice',
+    type: 'logic',
+    choiceOptions: puzzle.options,
+    correctAnswer: puzzle.correctIndex,
+    explanation: puzzle.explanation,
+    logicVisual: puzzle.visual
+  }));
+  return { correctness, canonicalQuestions };
 }
 
 export function recomputeScore(input: VerifiableAttempt): VerifiedScore {
   uniqueQuestionIds(input);
   let correctness: boolean[];
+  let canonicalQuestions: Record<string, unknown>[] | undefined;
   if (input.runnerId.includes('math')) correctness = verifyMath(input);
   else if (input.runnerId === 'kiur-reading') correctness = verifyKiurReading(input);
   else if (input.runnerId === 'kirsi-first-sound') correctness = verifyFirstSound(input);
   else if (input.runnerId === 'kirsi-picture-word') correctness = verifyPictureWords(input);
-  else if (input.runnerId === 'kiur-logic' || input.runnerId === 'kirsi-logic') correctness = verifyLogic(input);
+  else if (input.runnerId === 'kiur-logic' || input.runnerId === 'kirsi-logic') ({ correctness, canonicalQuestions } = verifyLogic(input));
   else if (input.runnerId === 'kiur-science') correctness = verifyScience(input);
   else if (input.runnerId === 'kiur-english-sprint' || input.runnerId === 'kiur-english-practice') correctness = verifyEnglish(input);
   else throw new AttemptContractError(`Unsupported runner contract: ${input.runnerId}`);
   return {
     score: correctness.filter(Boolean).length,
     questionCount: correctness.length,
-    isCorrect: correctness
+    isCorrect: correctness,
+    ...(canonicalQuestions ? { canonicalQuestions } : {})
   };
 }

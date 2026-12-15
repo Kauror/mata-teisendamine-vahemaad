@@ -6,6 +6,7 @@ import { rebuildDailyLeaderboard, recordDailyLeaderboard } from '@/lib/leaderboa
 import { isoToAppDate, nowIso } from '@/lib/tasks';
 import { validateAgainstCatalogue } from '@/lib/offline/server/catalogVersions';
 import { recomputeScore, AttemptContractError } from '@/lib/server/attempts/scoreVerifier';
+import { LOGIC_GENERATOR_VERSIONS } from '@/lib/logic/puzzles';
 import { insertAttemptRow } from '@/lib/server/attempts/attemptRow';
 import { catalogueGrantForAttempt, rewardPolicyByVersion, runnerContractForGrant } from '@/lib/server/rewards/policy';
 import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewards/projection';
@@ -131,6 +132,7 @@ function prepareV2(input: InsertAttemptInput, serverNow: string): V2Preparation 
     });
     const questions = (input.questions as unknown[]).map((question, index) => ({
       ...(question as Record<string, unknown>),
+      ...(verified.canonicalQuestions?.[index] ?? {}),
       isCorrect: verified.isCorrect[index]
     }));
     return {
@@ -202,7 +204,11 @@ export function insertAttempt(input: InsertAttemptInput): InsertAttemptResult {
     catalogueVersion: grant.catalogueVersion,
     rewardPolicyVersion: grant.rewardPolicyVersion,
     generatorVersion: runnerContract.generatorVersion,
-    acceptedGeneratorVersions: runnerContract.runnerId === 'math' ? MATH_GENERATOR_VERSIONS : undefined,
+    // Runners that can replay older generator versions accept runs made with
+    // them (a phone may finish a run started before an update).
+    acceptedGeneratorVersions: runnerContract.runnerId === 'math'
+      ? MATH_GENERATOR_VERSIONS
+      : runnerContract.runnerId.endsWith('-logic') ? LOGIC_GENERATOR_VERSIONS : undefined,
     runnerVersion: runnerContract.runnerVersion,
     rotationVersion: runnerContract.rotationVersion
   } : null;

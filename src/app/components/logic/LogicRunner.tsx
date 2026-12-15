@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import LogicVisualView from '@/app/components/logic/LogicVisualView';
+import LogicVisualView, { ProgramText } from '@/app/components/logic/LogicVisualView';
 import {
   generateLogicSession,
   LOGIC_CATEGORY,
@@ -52,8 +52,8 @@ const KIND_LABELS: Record<LogicPuzzleType, string> = {
   muster: 'Muster',
   arvurida: 'Arvurida',
   sudoku: 'Sudoku',
-  'siil-kuhu': 'Siili teekond',
-  'siil-tee': 'Siili teekond',
+  'siil-kuhu': 'Siili käsud',
+  'siil-tee': 'Siili tee',
   'ei-sobi': 'Mis ei sobi?',
   rida: 'Metsarada',
   vordus: 'Peidetud arvud'
@@ -224,7 +224,7 @@ export default function LogicRunner({ learner, preview = false }: { learner: Lea
                   disabled={answered}
                   onClick={() => choose(option)}
                 >
-                  {option}
+                  {current.optionKind === 'program' ? <ProgramText text={option} /> : option}
                 </button>
               );
             })}

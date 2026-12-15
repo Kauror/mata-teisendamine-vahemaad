@@ -30,7 +30,8 @@ async function parentLogin(page: Page) {
 for (const learner of ['kirsi', 'kiur'] as const) {
   test(`${learner}: Nuputamine is hidden until the parent turns it on, then plays through`, async ({ page }) => {
     test.setTimeout(120_000);
-    await page.setViewportSize({ width: 375, height: 812 });
+    // The smallest phone in use (iPhone SE, 1st generation).
+    await page.setViewportSize({ width: 320, height: 568 });
     await authenticateFamilyWithCatalogue(page);
     const exerciseId = `${learner}.logic.nuputamine`;
 
@@ -94,9 +95,18 @@ for (const learner of ['kirsi', 'kiur'] as const) {
       expect(layout.overflow).toBeLessThanOrEqual(0);
       expect(layout.questionBottom).toBeLessThanOrEqual(layout.firstOptionTop);
       expect(layout.smallest).toBeGreaterThanOrEqual(44);
-      expect(layout.questionSize).toBeGreaterThanOrEqual(25);
+      expect(layout.questionSize).toBeGreaterThanOrEqual(22);
       // The whole puzzle, answers included, is on the first screen.
-      expect(layout.lastOptionBottom).toBeLessThanOrEqual(812);
+      expect(layout.lastOptionBottom).toBeLessThanOrEqual(568);
+      // The sync pill never covers an answer.
+      const pillCovers = await page.evaluate(() => {
+        const pill = document.querySelector('.offline-status')?.getBoundingClientRect();
+        return Boolean(pill) && [...document.querySelectorAll('.np-option')].some((node) => {
+          const box = node.getBoundingClientRect();
+          return pill!.top < box.bottom && pill!.bottom > box.top && pill!.left < box.right && pill!.right > box.left;
+        });
+      });
+      expect(pillCovers).toBe(false);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${learner}-${step}-q.png` });
 
       // A child takes at least 1.5 s a puzzle; faster runs are held as too_fast.

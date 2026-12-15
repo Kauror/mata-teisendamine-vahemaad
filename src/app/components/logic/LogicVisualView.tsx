@@ -1,5 +1,42 @@
 import type { LogicVisual } from '@/lib/logic/puzzles';
 
+const ARROW_DIRECTION: Record<string, string> = { '↑': 'up', '↓': 'down', '←': 'left', '→': 'right' };
+
+// A hedgehog program («2 × (→ ↓) ↑»). The four arrow glyphs come from
+// different fonts on some phones, so they differed in size and spacing. Each
+// arrow is drawn as the same «→» turned to its direction, in a box of its own;
+// the real arrow stays in the text for copying and screen readers.
+export function ProgramText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(' ').map((token, index) => {
+        const open = token.startsWith('(');
+        const close = token.endsWith(')');
+        const core = token.replace(/^\(|\)$/g, '');
+        return (
+          <span key={index} className='np-token'>
+            {index ? ' ' : null}
+            {open ? '(' : null}
+            {ARROW_DIRECTION[core.replace('\uFE0E', '')] ? <span className={`np-arrow np-arrow-${ARROW_DIRECTION[core.replace('\uFE0E', '')]}`}>{core}</span> : core}
+            {close ? ')' : null}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+const ORDINAL = ['1.', '2.', '3.', '4.', '5.'];
+
+// What a screen reader says for a grid: each row's cells in turn.
+function gridSpeech(size: number, cell: (index: number) => string) {
+  return Array.from({ length: size }, (_, row) => `${ORDINAL[row]} rida: ${Array.from({ length: size }, (__, column) => cell(row * size + column)).join(', ')}`).join('; ');
+}
+
+function place(size: number, cell: number) {
+  return `${ORDINAL[Math.floor(cell / size)]} rida, ${ORDINAL[cell % size]} veerg`;
+}
+
 // The drawing of one Nuputamine puzzle. No hooks and no 'use client': the
 // runner draws it while the child solves, and the result screens (AnswerReview)
 // draw it again from the saved question. `revealed` shows the solution: the
@@ -28,7 +65,7 @@ export default function LogicVisualView({ visual, revealed = false, answer = '' 
       return `${column === 1 ? ' np-box-right' : ''}${row === 1 ? ' np-box-bottom' : ''}`;
     };
     return (
-      <div className={`np-grid np-grid-${visual.size} np-sudoku`} role='img' aria-label={`Ruudustik ${visual.size} korda ${visual.size}, üks ruut on küsimärgiga`}>
+      <div className={`np-grid np-grid-${visual.size} np-sudoku`} role='img' aria-label={`Ruudustik ${visual.size} korda ${visual.size}. ${gridSpeech(visual.size, (cell) => (cell === visual.target ? (revealed ? answer : 'küsimärk') : visual.cells[cell] || 'tühi'))}`}>
         {visual.cells.map((value, cell) => (
           cell === visual.target
             ? <span key={cell} className={`np-cell np-cell-target${revealed ? ' np-solved' : ''}${boxEdge(cell)}`}>{revealed ? answer : '?'}</span>
@@ -43,8 +80,13 @@ export default function LogicVisualView({ visual, revealed = false, answer = '' 
     const end = visual.trace[visual.trace.length - 1];
     return (
       <div className='np-path'>
-        {visual.program ? <p className='np-program' aria-label={`Käsud: ${visual.program}`}>{visual.program}</p> : null}
-        <div className={`np-grid np-grid-${visual.size} np-map`} role='img' aria-label={`Kaart ${visual.size} korda ${visual.size}: siil, ${visual.goal === null ? 'tähtedega ruudud' : 'õun'}`}>
+        {visual.program ? <p className='np-program' aria-label={`Käsud: ${visual.program}`}><ProgramText text={visual.program} /></p> : null}
+        <div className={`np-grid np-grid-${visual.size} np-map`} role='img' aria-label={[
+          `Kaart ${visual.size} korda ${visual.size}`,
+          `siil: ${place(visual.size, visual.start)}`,
+          ...(visual.goal === null ? [] : [`õun: ${place(visual.size, visual.goal)}`]),
+          ...visual.marks.map((mark) => `${mark.label}: ${place(visual.size, mark.cell)}`)
+        ].join('. ')}>
           {Array.from({ length: visual.size * visual.size }, (_, cell) => {
             const onTrace = revealed && visual.trace.includes(cell);
             const className = `np-cell${onTrace ? ' np-trace' : ''}${revealed && cell === end ? ' np-solved' : ''}`;
