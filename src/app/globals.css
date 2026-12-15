@@ -1174,6 +1174,33 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .np-feedback.wrong{background:var(--np-gold-soft);color:var(--np-ink)}
 .np-next{width:100%;min-height:52px;border:0;border-radius:16px;background:linear-gradient(180deg,var(--np-gold),var(--np-gold-deep));color:var(--np-option);font-size:18px;font-weight:900;cursor:pointer}
 .np-footer{display:grid;justify-items:center}
+.np-token{white-space:nowrap}
+.np-arrow{position:relative;display:inline-block;width:1em;color:transparent;text-align:center}
+.np-arrow::before{content:'→\FE0E';position:absolute;inset:0;color:var(--np-ink);text-align:center}
+.np-program .np-arrow::before{color:var(--np-on-night)}
+.np-option .np-arrow::before{color:var(--np-ink)}
+.np-option.correct .np-arrow::before{color:var(--np-ok-ink)}
+.np-option.wrong .np-arrow::before{color:var(--np-bad-ink)}
+.np-arrow-down::before{transform:rotate(90deg)}
+.np-arrow-left::before{transform:rotate(180deg)}
+.np-arrow-up::before{transform:rotate(-90deg)}
+/* Short phones (iPhone SE and the like): the whole puzzle and its answers fit on the first screen. */
+@media (max-height:620px){
+  .np-page{padding-top:6px}
+  .np-shell{gap:6px}
+  .np-card{gap:8px;padding:12px}
+  .np-question{font-size:clamp(22px,6.6vw,30px)}
+  .np-rule{font-size:13px}
+  .np-grid-3{width:min(100%,170px)}
+  .np-grid-4{width:min(100%,176px)}
+  .np-grid-5{width:min(100%,180px)}
+  .np-option{min-height:48px}
+  .np-options-text .np-option,.np-options-program .np-option{min-height:44px}
+  .np-clues li{padding:6px 10px;font-size:16px}
+}
+/* The sync pill would float over the answer buttons: on a puzzle it sits at the end of the page instead. */
+body:has(.np-page) .offline-status{position:relative;left:auto;bottom:auto;transform:none;display:flex;width:fit-content;margin:-58px auto 14px}
+body:has(.np-page) .np-page{padding-bottom:66px}
 .result-review-card .np-sequence,.result-review-card .np-grid,.result-review-card .np-path,.result-review-card .np-clues,.result-review-card .np-equations{margin:8px 0}
 .result-review-card .np-sequence{max-width:360px}
 .result-review-card .np-path,.result-review-card .np-equations{justify-items:start}
