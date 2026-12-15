@@ -28,7 +28,8 @@
     "/kirsi/paarid",
     "/kiur/tunniplaan",
     "/kirsi/tunniplaan",
-    "/tunniplaan"
+    "/tunniplaan",
+    "/uuendused"
   ],
   "publicAssets": [
     "/manifest.webmanifest",
