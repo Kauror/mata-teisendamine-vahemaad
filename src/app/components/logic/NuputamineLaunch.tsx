@@ -55,7 +55,6 @@ export default function NuputamineLaunch({ href, doneToday, offlineNote }: { hre
       </span>
       <span className='ngl-launch-copy' aria-hidden='true'>
         <strong className='ngl-launch-title'>Nuputamine</strong>
-        <small className='ngl-launch-sub'>Mõistatuste võlukunst</small>
       </span>
       <span className='ngl-launch-go' aria-hidden='true'>▶</span>
       {doneToday ? <span className='ngl-launch-done' aria-hidden='true'>✓{doneToday > 1 ? ` ${doneToday}×` : ''}</span> : null}

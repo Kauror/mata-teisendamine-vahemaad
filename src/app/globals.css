@@ -241,8 +241,7 @@
   --ngl-core-fill:#ffcf7a; --ngl-eye:#3b1a7a;
   --ngl-glyph:rgba(196,181,253,.55); --ngl-spark:#ffe2a8;
   --ngl-title:#fff1cf; --ngl-title-glow:0 0 10px rgba(255,170,80,.7),0 2px 0 rgba(0,0,0,.5);
-  --ngl-sub:#c4b5fd;
-  --ngl-shine:linear-gradient(90deg,transparent,rgba(196,181,253,.35),transparent);
+   --ngl-shine:linear-gradient(90deg,transparent,rgba(196,181,253,.35),transparent);
   --ngl-go-bg:linear-gradient(180deg,#ffcf7a,#ff9a3c); --ngl-go-ink:#2a1259; --ngl-go-shadow:0 0 14px rgba(255,154,60,.7);
   --ngl-done-bg:#fff1cf; --ngl-done-ink:#2a1259;
 
@@ -3440,10 +3439,9 @@ button.kmg-banner{min-height:48px;font-size:16px;cursor:pointer;animation:kmg-gl
 .ngl-sigil-eye{fill:var(--ngl-eye);font-size:14px;font-weight:900;font-family:var(--font-display)}
 .ngl-launch-copy{display:grid;gap:2px;min-width:0}
 .ngl-launch-title{font-size:clamp(20px,6.4vw,28px);white-space:nowrap;font-weight:900;letter-spacing:.03em;color:var(--ngl-title);text-shadow:var(--ngl-title-glow)}
-.ngl-launch-sub{font-size:12px;font-weight:700;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ngl-sub);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .ngl-launch-go{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--ngl-go-bg);color:var(--ngl-go-ink);font-size:18px;box-shadow:var(--ngl-go-shadow);animation:ngl-launch-go 1.6s ease-in-out infinite}
 .ngl-launch-done{position:absolute;top:6px;right:8px;padding:2px 8px;border-radius:999px;background:var(--ngl-done-bg);color:var(--ngl-done-ink);font-size:12px;font-weight:900}
-.ngl-launch .child-exercise-offline{grid-column:1/-1;color:var(--ngl-sub)}
+.ngl-launch .child-exercise-offline{grid-column:1/-1;color:var(--ngl-title)}
 @keyframes ngl-launch-aura{0%,100%{box-shadow:var(--ngl-edge-glow)}50%{box-shadow:var(--ngl-edge-glow-strong)}}
 @keyframes ngl-launch-drift{0%{transform:translateY(0) rotate(0);opacity:0}15%{opacity:1}85%{opacity:.8}100%{transform:translateY(-130px) rotate(40deg);opacity:0}}
 @keyframes ngl-launch-twinkle{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1.4)}}

@@ -18,7 +18,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     version: '2026.12.15',
     changes: [
       'Uus leht „Uuendused": esilehe versiooninumbrile vajutades näed kõiki muudatusi kuupäevade kaupa.',
-      'Nuputamisel on lapse lehel oma võluv nupp: helendav matemaatika-sigil, mis keerleb ja sädeleb.'
+      'Nuputamisel on lapse lehel oma liikuv nupp: helendav matemaatikamärkide ring, mis keerleb ja sädeleb.'
     ]
   },
   {
