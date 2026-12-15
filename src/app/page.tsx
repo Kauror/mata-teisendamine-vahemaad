@@ -227,6 +227,7 @@ export default function Home() {
         <Link href='/vanem' className='dashboard-history-link'>Lapsevanema ala{parentPending > 0 ? <span className='dashboard-pending' aria-label={`${parentPending} ootab otsust`}>{parentPending}</span> : null}</Link>
       </div>
       <p className='dashboard-version'>v{APP_VERSION}</p>
+      <Link href='/uuendused' className='dashboard-updates-link'>Mis on uut?</Link>
     </main>
   );
 }

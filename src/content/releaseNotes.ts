@@ -1,0 +1,158 @@
+// What changed in each release, newest first. Shown on /uuendused, reached from
+// the version under the home page.
+//
+// The app version is the calendar date of the last commit (scripts/app-version.mjs),
+// so a release is a day. EVERY change that reaches main must add or extend the
+// entry for its day here, in plain Estonian for the family, one line per change.
+// src/lib/releaseNotes.test.ts fails when the newest commit is newer than the
+// newest entry.
+
+export type ReleaseNote = {
+  // The app version this entry describes: 'YYYY.MM.DD'.
+  version: string;
+  changes: string[];
+};
+
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '2026.12.15',
+    changes: [
+      'Uus leht „Uuendused": esilehe versiooninumbri all on link, mis näitab kõiki muudatusi kuupäevade kaupa.'
+    ]
+  },
+  {
+    version: '2026.12.14',
+    changes: [
+      'Kleepsualbum: kleepsu saab 1 tähe eest teisele lapsele kinkida.',
+      'Inglise sõnade testi järel ja ajaloos on näha sõnad, mis läksid valesti.'
+    ]
+  },
+  {
+    version: '2026.12.10',
+    changes: [
+      'Seeria (🔥) loeb nüüd ainult päevi, mil päeva ülesanded said tehtud.',
+      'Esileht, pood ja Kaardimängu võistlus laevad kiiremini.',
+      'Tähtede kulutamine ja kingitused käivad ühe korra kaudu, nii et midagi ei lähe topelt.',
+      'Koodiülevaatusest leitud neli väikest viga parandatud.'
+    ]
+  },
+  {
+    version: '2026.12.09',
+    changes: [
+      'Korrutusmäng: nädala väljakutse loeb ainult uusi teenitud kroone.'
+    ]
+  },
+  {
+    version: '2026.12.05',
+    changes: [
+      'Uus mäng Korrutusmäng: kaart maailmadega, tasemed, bossid, duellid, nädala pereväljakutse ja lapsevanema statistika. Lapsevanem lülitab selle sisse.',
+      'Korrutusmängu maailmad 1–8, sh Hiiglaste mäed, Muinasjutuküla ja Draakoni loss.',
+      'Korrutusmängus on Kirsi esimene sõber ükssarvik ja Kiurul rebane.',
+      'Uus kleepsualbum, mida lapsed täidavad tähtede eest; perelehel on Sipsu ja Linnu ning lisandus päikesesüsteemi leht.',
+      'Lapsevanem saab kleepsualbumi iga lapse jaoks eraldi sisse või välja lülitada.',
+      'Uus Nuputamine: loogikaülesanded mõlemale lapsele, lapsevanem lülitab need sisse.',
+      'Kordamine küsib õigesti vastatud asju uuesti 1, 3, 7 ja 21 päeva pärast, kuni need on selgeks saanud.',
+      'Alla 5 küsimusega Kordamise ring annab tähti proportsionaalselt.',
+      'Tunniplaani sünkroonimisel saab mõne aine vahele jätta ja kooli enda ainenimed on õiged.'
+    ]
+  },
+  {
+    version: '2026.12.04',
+    changes: [
+      'Laste tunnid ja kellad tulevad nüüd kooli EduPage tunniplaanist, ka koolivaheaja ümber.',
+      'Kui koduserver on maas või aeglane, avaneb rakenduse salvestatud versioon.',
+      'Ajalugu laeb kuu kaupa ja on kiirem.',
+      'Teadmata tähed, seeria ja trofeed näidatakse kriipsuna, mitte nullina.',
+      'Enne kui ülemised lingid katkestavad Kordamise, sprindi või Pilt ja sõna ringi, küsitakse üle.',
+      'Kontrolltöö viimased vastused jõuavad kindlalt kohale ja tähed makstakse päeva piirangust eraldi.',
+      'Kontrolltöös loetakse sidekriips ja tühik samaks ning sobib nii USA kui Briti kirjaviis.',
+      'Kordamine hindab vastuseid nagu harjutus ise ja eristab õ, ä, ö ja ü.',
+      'Lapsevanem näeb mõlema lapse Kaardimängu edenemist ja saab ootele jäänud harjutuse tagasi lükata.',
+      'Statistika avaneb ühe puudutusega ning lapsevanema nupud ja väljad on telefonis mugavamad.',
+      'Kõik aknad sulguvad Escape-klahviga ja lehekülg nende taga ei keri.',
+      'Uus matemaatikaülesannete versioon, kus õige vastus ei ole alati keskmine valik.'
+    ]
+  },
+  {
+    version: '2026.12.03',
+    changes: [
+      'Rakendus käivitub serveri taaskäivituse järel ise uuesti.',
+      'Turvaparandused serveri tarkvaras.'
+    ]
+  },
+  {
+    version: '2026.12.01',
+    changes: [
+      '„Koolis tulemas" jääb lapse lehel lahti.',
+      'Lapsevanem saab õpiku inglise keele testi kohe avada.'
+    ]
+  },
+  {
+    version: '2026.11.28',
+    changes: [
+      'Kaardimängu kaardid on satelliidipildi peal ja kuulsad tipud on märgitud ▲-ga.'
+    ]
+  },
+  {
+    version: '2026.11.21',
+    changes: [
+      'Sõnavara nimi on nüüd English ja peatükkide nimekiri on kompaktsem; avatud on peatükk, millega Kiur parasjagu tegeleb.',
+      'Iga telefon on seotud oma lapsega; teise lapse telefonis avaneb leht „see pole sinu seade".',
+      'Lapse lehel on näha tulevad kontrolltööd ja kodutööd kooli infovoost.'
+    ]
+  },
+  {
+    version: '2026.11.20',
+    changes: [
+      'Uued inglise keele lisatestid, mis avanevad pärast peatüki sõnade testi.',
+      'Kordamine küsib vigu uuesti uute numbritega ja loeb need selgeks kahe päeva jooksul.',
+      'Kiuru matemaatika raskus kohandub tema tulemustega.',
+      '42 uut lugemisteksti ja teemad vahelduvad igas ringis.',
+      '50–74% tulemuse eest saab pool tähte ja lühikesed ringid annavad tähti proportsionaalselt.',
+      'Liiga kiiresti tehtud harjutused jäävad lapsevanema otsust ootama.',
+      'Lastele lihtsamad tekstid ja lapsevanemale arusaadavad põhjused.',
+      'Loodusõpetuse õpiku ülesanded üle loetud ja vead parandatud.',
+      'Turvalisuse parandused: sisselogimise piirang, tühistatavad sessioonid ja iga seade oma lapse küljes.'
+    ]
+  },
+  {
+    version: '2026.11.15',
+    changes: [
+      'Valesti läinud inglise sõnu küsitakse uuesti alles ringi lõpus.',
+      'Turvaparandused serveri tarkvaras.'
+    ]
+  },
+  {
+    version: '2026.11.06',
+    changes: [
+      'Eluka tuba on telefonis mängimiseks ümber tehtud.'
+    ]
+  },
+  {
+    version: '2026.11.05',
+    changes: [
+      'Eluka demo lapsevanema seadetes: tuba täidab telefoni ekraani, päris kell, pesa ja lamp.'
+    ]
+  },
+  {
+    version: '2026.11.04',
+    changes: [
+      'Kaardimängu ringid on ajaloos näha.'
+    ]
+  },
+  {
+    version: '2026.10.31',
+    changes: [
+      'Lapsevanem saab Kaardimängu otse esilehelt mängida.',
+      'Kaardimängu võistluse tulemused näidatakse igale mängijale ja viimastest päevadest tuletatakse meelde.'
+    ]
+  },
+  {
+    version: '2026.10.23',
+    changes: [
+      'Kaardimängu maailmakaardile lisandusid Mered: 16 merd ja lahte.',
+      'Iga mängija jaoks Kaardimängu saavutuste riiul.',
+      'Kaardimängu võistlusel on valitud kaardid märgitud, teised lukus ning võistluse saab tühistada ja kustutada.'
+    ]
+  }
+];
