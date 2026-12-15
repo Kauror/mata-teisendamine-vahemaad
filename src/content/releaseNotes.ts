@@ -17,7 +17,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: '2026.12.15',
     changes: [
-      'Uus leht „Uuendused": esilehe versiooninumbri all on link, mis näitab kõiki muudatusi kuupäevade kaupa.'
+      'Uus leht „Uuendused": esilehe versiooninumbrile vajutades näed kõiki muudatusi kuupäevade kaupa.'
     ]
   },
   {
