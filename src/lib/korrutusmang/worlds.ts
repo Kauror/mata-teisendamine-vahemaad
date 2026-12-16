@@ -1,5 +1,6 @@
-// The map: eight worlds in a fixed order (plan section "Learning path"), all
-// built. Worlds 6–8 use the makers in bignumbers.ts.
+// The map: ten worlds in a fixed order (plan section "Learning path"), all
+// built. Worlds 6–8 use the makers in bignumbers.ts, worlds 9–10 (added
+// 16.12 for Kiur) those in masters.ts.
 // A level and a seed always produce the same round (seededRng), which is what
 // lets the server grade a finished round without trusting the device.
 
@@ -8,6 +9,7 @@ import type { KmFact, KmLevel, KmQuestion, KmWorld } from '@/lib/korrutusmang/ty
 import { divide, factFamily, missingDividend, missingFactor, multiply, pickPair, reviewFact, storyMultiply, trueOrFalse, turnAround } from '@/lib/korrutusmang/facts';
 import { additionToMultiplication, arrayCount, fairShare, groupsCount, groupsToAddition, pictureMultiplication, skipCount } from '@/lib/korrutusmang/world1';
 import { dividePower, missingPower, orderOfOperations, roundTimes, splitDivide, splitTimes, storyGroups, storyShare, storyTimes, storyTimesMore, storyTwoSteps, timesPower } from '@/lib/korrutusmang/bignumbers';
+import { columnTimes, compareExpressions, longDivide, priceStory, remainderDivide, remainderStory, speedStory, tensByTens, threeSteps, timesOrMore, workBackwards } from '@/lib/korrutusmang/masters';
 
 export const KM_GENERATOR_VERSION = 'km-2026-12-c';
 
@@ -307,6 +309,91 @@ const WORLD8_LEVELS: LevelSpec[] = [
   ])
 ];
 
+// World 9: written multiplication and division with bigger numbers, and
+// division with a remainder (Kaur 16.12: harder stages for Kiur).
+const WORLD9_LEVELS: LevelSpec[] = [
+  level(9, 1, 'avasta', 'Karbirand', 'Suurt arvu on kergem korrutada osade kaupa.', '🐚', 10, [
+    (rng, id) => columnTimes(rng, id, 'choice', 2)
+  ]),
+  level(9, 2, 'avasta', 'Laevalaadung', 'Sajad, kümned ja ühelised: korruta igaüht eraldi.', '🚢', 10, [
+    (rng, id) => columnTimes(rng, id, 'choice', 3)
+  ]),
+  level(9, 3, 'harjuta', 'Kalurite võrgud', 'Kümned korda kümned. Ära kaota ühtegi nulli!', '🎣', 10, [
+    (rng, id) => tensByTens(rng, id, 'number'),
+    (rng, id) => columnTimes(rng, id, 'number', 2)
+  ]),
+  level(9, 4, 'avasta', 'Merihobu aare', 'Jaga suur arv osadeks, mida on kerge jagada.', '🪸', 10, [
+    (rng, id) => longDivide(rng, id, 'choice')
+  ]),
+  level(9, 5, 'harjuta', 'Tormine meri', 'Korruta ja jaga suuri arve. Kirjuta vastus ise.', '🌊', 10, [
+    (rng, id) => longDivide(rng, id, 'number'),
+    (rng, id) => columnTimes(rng, id, 'number', 3)
+  ]),
+  level(9, 6, 'avasta', 'Üleliigsed pärlid', 'Kõik ei jagu alati võrdselt. Mis üle jääb, on jääk.', '🦪', 10, [
+    (rng, id) => remainderDivide(rng, id, 'choice'),
+    (rng, id) => remainderDivide(rng, id, 'number')
+  ]),
+  level(9, 7, 'harjuta', 'Paadisõit', 'Loe hoolega, mida küsitakse: täis karpe, sõite või jääki.', '⛵', 10, [
+    (rng, id) => remainderStory(rng, id, 'number'),
+    (rng, id) => remainderDivide(rng, id, 'number')
+  ]),
+  level(9, 8, 'boss', 'Merekuningas', 'Merekuningas laseb oma saarelt lahkuda ainult tõelistel meistritel.', '🔱', 15, [
+    (rng, id) => columnTimes(rng, id, 'number', 3),
+    (rng, id) => longDivide(rng, id, 'number'),
+    (rng, id) => tensByTens(rng, id, 'number'),
+    (rng, id) => remainderDivide(rng, id, 'number'),
+    (rng, id) => remainderStory(rng, id, 'number'),
+    (rng, id) => columnTimes(rng, id, 'number', 2)
+  ])
+];
+
+// World 10: word problems of every kind, comparing and "work backwards"
+// equations. The texts are short and plain (Kaur 16.12: Kiur finds word
+// problems hard, so they must be in easy, natural Estonian).
+const WORLD10_LEVELS: LevelSpec[] = [
+  level(10, 1, 'avasta', 'Tähelaat', 'Hind, hulk ja raha: kui tead kahte, leiad kolmanda.', '🛍️', 10, [
+    (rng, id) => priceStory(rng, id, 'choice')
+  ]),
+  level(10, 2, 'avasta', 'Kuldsed kaalud', 'Kumb on suurem? Ja kas „mitu korda” või „mitu rohkem”?', '⚖️', 10, [
+    (rng, id) => compareExpressions(rng, id),
+    (rng, id) => timesOrMore(rng, id, 'choice')
+  ]),
+  level(10, 3, 'harjuta', 'Lendav vaip', 'Kiirus, aeg ja teepikkus. Kirjuta vastus ise.', '🧞', 10, [
+    (rng, id) => speedStory(rng, id, 'number'),
+    (rng, id) => priceStory(rng, id, 'number')
+  ]),
+  level(10, 4, 'harjuta', 'Võlurite mõistatus', 'Leia peidetud arv, kui mõtled tagurpidi.', '🔮', 10, [
+    (rng, id) => workBackwards(rng, id)
+  ]),
+  level(10, 5, 'harjuta', 'Kolm võtit', 'Pikad ülesanded: tee üks samm korraga.', '🗝️', 10, [
+    (rng, id) => threeSteps(rng, id, 'number'),
+    (rng, id) => storyTwoSteps(rng, id, 'number')
+  ]),
+  level(10, 6, 'harjuta', 'Komeedi saba', 'Suured arvud läbisegi. Kirjuta vastus ise.', '☄️', 10, [
+    (rng, id) => columnTimes(rng, id, 'number', 3),
+    (rng, id) => longDivide(rng, id, 'number'),
+    (rng, id) => tensByTens(rng, id, 'number'),
+    (rng, id) => remainderDivide(rng, id, 'number')
+  ]),
+  level(10, 7, 'harjuta', 'Tähesaju öö', 'Igasugused tekstülesanded läbisegi. Loe iga lause läbi.', '🌠', 10, [
+    (rng, id) => priceStory(rng, id, 'number', true),
+    (rng, id) => timesOrMore(rng, id, 'number'),
+    (rng, id) => speedStory(rng, id, 'number'),
+    (rng, id) => remainderStory(rng, id, 'number'),
+    (rng, id) => threeSteps(rng, id, 'number')
+  ]),
+  level(10, 8, 'boss', 'Tähtede valvur', 'Kõige kõrgem torn ja kõige targem valvur. Näita, mida oskad!', '🌟', 15, [
+    (rng, id) => threeSteps(rng, id, 'number'),
+    (rng, id) => columnTimes(rng, id, 'number', 3),
+    (rng, id) => priceStory(rng, id, 'number', true),
+    (rng, id) => longDivide(rng, id, 'number'),
+    (rng, id) => timesOrMore(rng, id, 'number'),
+    (rng, id) => workBackwards(rng, id),
+    (rng, id) => remainderStory(rng, id, 'number'),
+    (rng, id) => speedStory(rng, id, 'number')
+  ])
+];
+
 function publicLevel(spec: LevelSpec): KmLevel {
   const { id, world, index, kind, title, goal, emoji, questionCount } = spec;
   return { id, world, index, kind, title, goal, emoji, questionCount };
@@ -320,10 +407,12 @@ export const KM_WORLDS: KmWorld[] = [
   { id: 5, name: 'Öökulli torn', emoji: '🦉', description: 'Jagamine ja puuduv arv.', ready: true, levels: WORLD5_LEVELS.map(publicLevel) },
   { id: 6, name: 'Hiiglaste mäed', emoji: '⛰️', description: 'Suured arvud: ×10, ×100, ×1000 ja tagasi.', ready: true, levels: WORLD6_LEVELS.map(publicLevel) },
   { id: 7, name: 'Muinasjutuküla', emoji: '🏘️', description: 'Tekstülesanded: korruta, jaga ja mõtle kahe sammuga.', ready: true, levels: WORLD7_LEVELS.map(publicLevel) },
-  { id: 8, name: 'Draakoni loss', emoji: '🐉', description: 'Kõik koos: tehete järjekord ja meistri ülesanded.', ready: true, levels: WORLD8_LEVELS.map(publicLevel) }
+  { id: 8, name: 'Draakoni loss', emoji: '🐉', description: 'Kõik koos: tehete järjekord ja meistri ülesanded.', ready: true, levels: WORLD8_LEVELS.map(publicLevel) },
+  { id: 9, name: 'Merekuninga saar', emoji: '🔱', description: 'Suurte arvude korrutamine ja jagamine, jäägiga jagamine.', ready: true, levels: WORLD9_LEVELS.map(publicLevel) },
+  { id: 10, name: 'Tähtede kuningriik', emoji: '🌟', description: 'Tekstülesanded, võrdlemine ja tagurpidi mõtlemine.', ready: true, levels: WORLD10_LEVELS.map(publicLevel) }
 ];
 
-const LEVEL_SPECS = new Map<string, LevelSpec>([...WORLD1_LEVELS, ...WORLD2_LEVELS, ...WORLD3_LEVELS, ...WORLD4_LEVELS, ...WORLD5_LEVELS, ...WORLD6_LEVELS, ...WORLD7_LEVELS, ...WORLD8_LEVELS].map((spec) => [spec.id, spec]));
+const LEVEL_SPECS = new Map<string, LevelSpec>([...WORLD1_LEVELS, ...WORLD2_LEVELS, ...WORLD3_LEVELS, ...WORLD4_LEVELS, ...WORLD5_LEVELS, ...WORLD6_LEVELS, ...WORLD7_LEVELS, ...WORLD8_LEVELS, ...WORLD9_LEVELS, ...WORLD10_LEVELS].map((spec) => [spec.id, spec]));
 
 export function findLevel(levelId: string): KmLevel | null {
   const spec = LEVEL_SPECS.get(levelId);

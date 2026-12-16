@@ -300,7 +300,7 @@ describe('parent statistics', () => {
     finish('kiur', 'w2-l1', { seed, answers, minutes: 3 });
 
     const stats = korrutusmangStats('kiur', '2026-12-03');
-    expect(stats.totals).toMatchObject({ rounds: 9, levelsDone: 9, levelsTotal: 64, bossesBeaten: 1, crownsPossible: 192 });
+    expect(stats.totals).toMatchObject({ rounds: 9, levelsDone: 9, levelsTotal: 80, bossesBeaten: 1, crownsPossible: 240 });
     expect(stats.totals.questions).toBe(8 * 7 + 10 + 8);
     expect(stats.today.rounds).toBe(9);
     expect(stats.today.firstTryPercent).toBe(Math.round(((stats.totals.questions - 1) / stats.totals.questions) * 100));

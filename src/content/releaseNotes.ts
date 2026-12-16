@@ -15,6 +15,12 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '2026.12.16',
+    changes: [
+      'Korrutusmängus on kaks uut maailma pärast Draakoni lossi: Merekuninga saar (suurte arvude korrutamine ja jagamine, jäägiga jagamine) ja Tähtede kuningriik (tekstülesanded, võrdlemine ja tagurpidi mõtlemine).'
+    ]
+  },
+  {
     version: '2026.12.15',
     changes: [
       'Uus leht „Uuendused": esilehe versiooninumbrile vajutades näed kõiki muudatusi kuupäevade kaupa.',
