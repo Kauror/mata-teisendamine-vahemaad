@@ -121,7 +121,12 @@ cd /mnt/user/appdata/mata-teisendamine-vahemaad
 1. **Before:** take a read-only database snapshot (publication rows, star sums
    per child, attempts, migration count) by feeding a snapshot script through
    `docker exec -i pikkuste-harjutaja node - < snapshot.js`, and note the numbers.
-2. **Check out and build** (about 5 minutes; the running app is untouched):
+2. **Check out and build** (about 5 minutes; the running app is untouched).
+   `APP_VERSION` is the release day the app shows, and the newest entry in
+   `src/content/releaseNotes.ts` must carry that same version, or the
+   Uuendused page shows nothing for this release. If they differ, add the
+   entry first (a release on a later day than its last commit moves its lines
+   to the release day).
    ```sh
    git fetch -q origin && git checkout -q <sha>
    APP_VERSION=$(date +%Y.%m.%d) APP_IMAGE_TAG=<sha> docker compose build app

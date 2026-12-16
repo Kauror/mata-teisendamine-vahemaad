@@ -15,13 +15,18 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: '2026.12.15',
+    version: '2026.12.16',
     changes: [
-      'Uus leht „Uuendused": esilehe versiooninumbrile vajutades näed kõiki muudatusi kuupäevade kaupa.',
       'Nuputamisel on lapse lehel oma liikuv nupp: helendav matemaatikamärkide ring, mis keerleb ja sädeleb.',
       'Nuputamine: siili tee valikutes pole enam valet teed, mis läheb üle õuna, ja õige vastus pole enam tihti teine nupp.',
       'Nuputamine: mustrid, arvuread, sudoku ja „Mis ei sobi?“ lähevad mängu lõpu poole päriselt raskemaks; metsaraja vihjetes on loomade pildid.',
       'Nuputamine mahub ka väikese telefoni ekraanile ja sünkroonimise teade ei kata enam vastuseid.'
+    ]
+  },
+  {
+    version: '2026.12.15',
+    changes: [
+      'Uus leht „Uuendused": esilehe versiooninumbrile vajutades näed kõiki muudatusi kuupäevade kaupa.'
     ]
   },
   {
