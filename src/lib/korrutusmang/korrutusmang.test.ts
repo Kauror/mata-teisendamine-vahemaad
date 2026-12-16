@@ -117,7 +117,7 @@ function equationHolds(prompt: string, answer: string): boolean | null {
 }
 
 describe('Korrutusmäng worlds 6–8', () => {
-  const worlds = KM_WORLDS.filter((world) => world.id >= 6);
+  const worlds = KM_WORLDS.filter((world) => world.id >= 6 && world.id <= 8);
 
   it('are built, with eight levels each and a boss at the end', () => {
     expect(worlds.map((world) => world.id)).toEqual([6, 7, 8]);

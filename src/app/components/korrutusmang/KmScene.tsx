@@ -4,8 +4,8 @@
 // world has its own animated creatures. Purely decorative, so hidden from screen readers.
 
 // Each world's own tree line and landmark (drawn as dark silhouettes).
-const TREE: Record<number, string> = { 1: '🌲', 2: '🌾', 3: '🌲', 4: '🪨', 5: '🌲', 6: '🌲', 7: '🏠', 8: '🪨' };
-const LANDMARK: Record<number, string> = { 3: '🌉', 4: '💎', 5: '🏰', 6: '🏔️', 7: '⛪', 8: '🏯' };
+const TREE: Record<number, string> = { 1: '🌲', 2: '🌾', 3: '🌲', 4: '🪨', 5: '🌲', 6: '🌲', 7: '🏠', 8: '🪨', 9: '🌴', 10: '🌲' };
+const LANDMARK: Record<number, string> = { 3: '🌉', 4: '💎', 5: '🏰', 6: '🏔️', 7: '⛪', 8: '🏯', 9: '🏝️', 10: '🔭' };
 
 // Each world's own living things (Kaur 5.12, art pass): small animated
 // creatures and effects that make the place feel alive. CSS moves them.
@@ -17,7 +17,9 @@ const CRITTERS: Record<number, Array<{ emoji: string; kind: string }>> = {
   5: [{ emoji: '🦉', kind: 'flyer' }, { emoji: '📜', kind: 'page' }, { emoji: '✨', kind: 'spark' }, { emoji: '✨', kind: 'spark-2' }],
   6: [{ emoji: '🦅', kind: 'eagle' }, { emoji: '❄️', kind: 'snow' }, { emoji: '❄️', kind: 'snow-2' }, { emoji: '❄️', kind: 'snow-3' }],
   7: [{ emoji: '🏮', kind: 'lantern' }, { emoji: '🏮', kind: 'lantern-2' }, { emoji: '🐈‍⬛', kind: 'cat' }],
-  8: [{ emoji: '🐉', kind: 'dragon' }, { emoji: '🔥', kind: 'ember' }, { emoji: '🔥', kind: 'ember-2' }, { emoji: '🔥', kind: 'ember-3' }]
+  8: [{ emoji: '🐉', kind: 'dragon' }, { emoji: '🔥', kind: 'ember' }, { emoji: '🔥', kind: 'ember-2' }, { emoji: '🔥', kind: 'ember-3' }],
+  9: [{ emoji: '🐬', kind: 'fish' }, { emoji: '🕊️', kind: 'flyer' }, { emoji: '✨', kind: 'spark' }],
+  10: [{ emoji: '🌟', kind: 'spark' }, { emoji: '✨', kind: 'spark-2' }, { emoji: '🦉', kind: 'flyer' }]
 };
 
 const STARS = 9;
@@ -34,7 +36,7 @@ export default function KmScene({ world, variant }: { world: number; variant: 'm
       <span className='kmg-mist' />
       {LANDMARK[world] ? <span className='kmg-landmark'>{LANDMARK[world]}</span> : null}
       {Array.from({ length: TREES }, (_, index) => <span key={`t${index}`} className={`kmg-tree kmg-tree-${index + 1}`}>{TREE[world] ?? TREE[1]}</span>)}
-      {world === 3 ? <span className='kmg-river' /> : null}
+      {world === 3 || world === 9 ? <span className='kmg-river' /> : null}
       {world !== 4 && world !== 8 ? <span className='kmg-shooting-star' /> : null}
       {(CRITTERS[world] ?? []).map((critter) => <span key={critter.kind} className={`kmg-critter kmg-critter-${critter.kind}`}>{critter.emoji}</span>)}
       {Array.from({ length: FIREFLIES }, (_, index) => <span key={`f${index}`} className={`kmg-fly kmg-fly-${index + 1}`} />)}
