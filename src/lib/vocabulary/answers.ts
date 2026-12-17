@@ -12,7 +12,9 @@
 //   - `/` swaps the word before it for the word after it: "eat / have
 //     breakfast" accepts "eat breakfast" and "have breakfast", "there is / are"
 //     accepts "there is" and "there are";
-//   - a bracketed part is optional: "look (at)" accepts "look" and "look at".
+//   - a bracketed part is optional: "look (at)" accepts "look" and "look at";
+//   - ` = ` joins a short and a long form: "I’m = I am" accepts "I'm" and
+//     "I am".
 // Two spelling variants count as the same word: a hyphen and a space
 // ("ice-cream" = "ice cream"), and the US and UK spelling of the common words
 // in US_TO_UK ("color" = "colour").
@@ -72,7 +74,8 @@ function expandOptional(value: string): string[] {
 // Every form one stored English entry accepts, the entry itself first.
 export function answerForms(stored: string): string[] {
   const forms = new Set<string>([stored]);
-  for (const alternative of stored.split(';')) {
+  // «I’m = I am»: a short form and its long form, either one is right.
+  for (const alternative of stored.split(/;|\s=\s/u)) {
     for (const swapped of expandSlash(tidy(alternative))) {
       for (const listed of expandCommaList(swapped)) {
         for (const form of expandOptional(listed)) {

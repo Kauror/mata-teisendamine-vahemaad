@@ -100,3 +100,14 @@ describe('sprint board words', () => {
     }
   });
 });
+
+describe('sprint boards skip same-word pairs', () => {
+  it('never shows a word whose English and Estonian read the same', () => {
+    const pool = ENGLISH_PACKS.flatMap((pack) => pack.words);
+    for (let seed = 1; seed <= 300; seed += 1) {
+      for (const word of pickSprintBoardWords(shuffle(pool, seed), 5)) {
+        expect(word.english.toLowerCase()).not.toBe(word.estonian.toLowerCase());
+      }
+    }
+  });
+});

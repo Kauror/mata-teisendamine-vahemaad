@@ -66,6 +66,9 @@ export default function SprintPage() {
   const [boardState, setBoardState] = useState<EnglishMatchingBoardState>(INITIAL_BOARD_STATE);
   const [reviewItems, setReviewItems] = useState<SprintReviewItem[]>([]);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
+  // The clock waits for "Alusta": the board is hidden until then, so the
+  // child is not losing seconds while the page draws.
+  const [started, setStarted] = useState(false);
   const endedRef = useRef(false);
   const failedPairRef = useRef<FailedSprintPair | null>(null);
   const scoreRef = useRef(0);
@@ -100,6 +103,8 @@ export default function SprintPage() {
       setMistakes(state.mistakes);
       setBoardState(state.boardState);
       setReviewItems(state.reviewItems ?? existing.answers ?? []);
+      // A sprint already under way (resumed after a reload) keeps going.
+      if (state.pairs > 0 || state.mistakes > 0 || state.timeLeft < 12) setStarted(true);
     },
     onCreated: () => setBoardState(INITIAL_BOARD_STATE),
     questionId: (word) => word.id,
@@ -162,7 +167,7 @@ export default function SprintPage() {
   }, []);
 
   useEffect(() => {
-    if (ended || sprintActive !== true || !sessionReady || storageError) return;
+    if (!started || ended || sprintActive !== true || !sessionReady || storageError) return;
     const t = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       setElapsedSeconds((value) => value + 1);
@@ -176,7 +181,7 @@ export default function SprintPage() {
       });
     }, 1000);
     return () => window.clearInterval(t);
-  }, [ended, sessionReady, setElapsedSeconds, sprintActive, storageError]);
+  }, [ended, sessionReady, setElapsedSeconds, sprintActive, started, storageError]);
 
   if (storageError) {
     return <RunnerPausedScreen variant='practice' mainClassName='container english-page' shellClassName='practice-shell english-shell' title='Sprint on peatatud' message={storageError} backHref='/kiur' />;
@@ -251,7 +256,12 @@ export default function SprintPage() {
     {/* Leaving drops the sprint, so it asks first (audit 4.12 #18). */}
     <button type='button' className='practice-back-button' onClick={() => setShowStopConfirm(true)}>← Katkesta sprint</button>
     <div className='matching-hud'><strong>Sprint</strong><span>Skoor: {score}</span><span>Jada: {streak}</span><span>Aeg: {timeLeft}s</span><span>Parim: {best}</span></div>
-    <EnglishMatchingBoard words={boardWords} layoutSeed={boardLayoutSeed} state={boardState} onStateChange={setBoardState} onPair={(ok, word, chosenOption) => {
+    {!started ? (
+      <div className='sprint-start'>
+        <p>Ühenda inglise sõna ja selle tähendus. Iga õige paar annab aega juurde. Kell hakkab käima, kui vajutad „Alusta“.</p>
+        <button type='button' className='sprint-primary-button' onClick={() => setStarted(true)}>▶ Alusta</button>
+      </div>
+    ) : <EnglishMatchingBoard words={boardWords} layoutSeed={boardLayoutSeed} state={boardState} onStateChange={setBoardState} onPair={(ok, word, chosenOption) => {
       if (endedRef.current || storageError) return;
       const item: SprintReviewItem = {
         id: `${runId ?? 'run'}:${boardSeed}:${reviewItems.length}:${word.id}`,
@@ -286,7 +296,7 @@ export default function SprintPage() {
       if (endedRef.current) return;
       setTimeLeft((v) => Math.min(16, 12 + Math.min(v, 4)));
       setBoardSeed((v) => v + 1);
-    }} showFeedback={false} />
+    }} showFeedback={false} />}
     {showStopConfirm ? (
       <footer className='test-actions-panel'>
         <StopConfirmPanel titleId='sprint-stop-title' question='Kas katkestad sprindi? Selle sprindi tulemust ei salvestata.' continueLabel='Jätka sprinti' confirmLabel='Jah, katkesta' href='/kiur' onContinue={() => setShowStopConfirm(false)} reveal />

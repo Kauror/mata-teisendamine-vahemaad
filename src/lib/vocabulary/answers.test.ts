@@ -38,6 +38,13 @@ describe('typed answers with several stored forms', () => {
     expect(isAnswerCorrect(word('It’s one (o’clock).'), "it's one o'clock")).toBe(true);
   });
 
+  it('accepts both sides of a short = long entry', () => {
+    expect(isAnswerCorrect(word('I’m = I am'), "I'm")).toBe(true);
+    expect(isAnswerCorrect(word('I’m = I am'), 'I am')).toBe(true);
+    expect(isAnswerCorrect(word('he’s got = he has got'), 'he has got')).toBe(true);
+    expect(isAnswerCorrect(word('I’m = I am'), 'I')).toBe(false);
+  });
+
   it('accepts hyphen/space and US/UK spelling variants of the same word', () => {
     expect(isAnswerCorrect(word('ice-cream'), 'ice cream')).toBe(true);
     expect(isAnswerCorrect(word('ice cream'), 'ice-cream')).toBe(true);
