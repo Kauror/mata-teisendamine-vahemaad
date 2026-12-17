@@ -71,6 +71,10 @@ export function useVocabSession(start: { unitId: string | null; mode: VocabMode 
         setError({ message: (body as ErrorBody).message ?? 'Harjutust ei saanud avada.', retryable: response.status >= 500 });
         return;
       }
+      if (body && typeof body === 'object' && (body as { empty?: unknown }).empty === true) {
+        setError({ message: (body as ErrorBody).message ?? 'Praegu ei ole ühtegi sõna, mida korrata.', retryable: false });
+        return;
+      }
       const session = body as SessionView;
       if (session.mode !== mode || (unitId && session.unit?.id !== unitId)) {
         setError({ message: 'See link kuulub teisele harjutusele.', retryable: false });

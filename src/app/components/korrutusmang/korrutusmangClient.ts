@@ -52,3 +52,53 @@ export const parentKorrutusmangClient = {
     body: JSON.stringify(body)
   }, 0, 'parent_csrf')
 };
+
+/* ------------------------------------------------- rounds waiting offline */
+
+// A round finished without internet is kept on the phone and sent again when
+// the game opens or the connection comes back. The server counts each
+// clientRoundId once, so sending twice is harmless.
+export type KmPendingRound = { kind: 'finish'; body: KmFinishRequest } | { kind: 'duel'; body: KmDuelRequest };
+
+const MAX_PENDING = 30;
+const pendingKey = (learner: KmLearner) => `harjutaja-km-pending-${learner}`;
+
+export function readPendingRounds(learner: KmLearner): KmPendingRound[] {
+  try {
+    const raw = window.localStorage.getItem(pendingKey(learner));
+    const parsed = raw ? JSON.parse(raw) as unknown : [];
+    return Array.isArray(parsed) ? parsed as KmPendingRound[] : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingRounds(learner: KmLearner, rounds: KmPendingRound[]) {
+  try {
+    if (rounds.length === 0) window.localStorage.removeItem(pendingKey(learner));
+    else window.localStorage.setItem(pendingKey(learner), JSON.stringify(rounds.slice(-MAX_PENDING)));
+  } catch { /* storage full or blocked: the round stays unsaved, as before */ }
+}
+
+export function keepPendingRound(learner: KmLearner, round: KmPendingRound) {
+  const others = readPendingRounds(learner).filter((item) => item.body.clientRoundId !== round.body.clientRoundId);
+  writePendingRounds(learner, [...others, round]);
+}
+
+export function dropPendingRound(learner: KmLearner, clientRoundId: string) {
+  writePendingRounds(learner, readPendingRounds(learner).filter((item) => item.body.clientRoundId !== clientRoundId));
+}
+
+// Sends every waiting round in order. A round the server refuses for good
+// (not an offline failure) is dropped so it cannot block the queue. Returns
+// the newest overview, or null when nothing was sent.
+export async function flushPendingRounds(learner: KmLearner, client: ReturnType<typeof createKorrutusmangClient>): Promise<KmOverview | null> {
+  let overview: KmOverview | null = null;
+  for (const round of readPendingRounds(learner)) {
+    const response = round.kind === 'finish' ? await client.finish(round.body) : await client.duel(round.body);
+    if (!response.ok && response.message === KM_OFFLINE_MESSAGE) break;
+    dropPendingRound(learner, round.body.clientRoundId);
+    if (response.ok) overview = response.data.overview;
+  }
+  return overview;
+}

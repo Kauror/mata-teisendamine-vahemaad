@@ -19,7 +19,14 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     changes: [
       'Telefoni teavitused: lapse telefon saab kell 17 lõbusa meeldetuletuse, kui ta pole täna veel midagi harjutanud (10 erinevat sõnumit vaheldumisi).',
       'Vanema seade saab teate, kui laps märgib tehtuks kodutöö, mis vajab kinnitust, või annab ära kontrolltöö.',
-      'Teavitused lülitatakse sisse igas seadmes eraldi: Vanem → Seaded → „See seade“ → „Lülita teavitused sisse“.'
+      'Teavitused lülitatakse sisse igas seadmes eraldi: Vanem → Seaded → „See seade“ → „Lülita teavitused sisse“.',
+      'Korrutusmäng: selgeks saanud tehe, mis hiljem valesti läheb, tuleb jälle kordamisse, ja nädala eest selgeks saanud tehteid küsitakse aeg-ajalt üle.',
+      'Korrutusmäng: ilma internetita lõpetatud voor jääb telefoni hoiule ja salvestub ise, kui ühendus tagasi tuleb.',
+      'Korrutusmäng: Peeglisaalis ei korrata enam sama küsimust ühes voorus, kaardi rada ei jookse enam üle tasemete nimede ja duell loetakse alati ainult üks kord.',
+      'Inglise sprint: kell hakkab käima alles „Alusta“ vajutamisel ja sprindis pole enam paare, kus mõlemad pooled on sama sõna.',
+      'Inglise sõnade test võtab vastu mõlemad kujud, kui sõna on kirjas nagu „I’m = I am“.',
+      'Matemaatika: mustriülesannete vastusevariandid on segatud järjekorras, ilma alati vale „ei ole muster“ nuputa, ja ± nuppu näidatakse ainult siis, kui vastus võib olla miinusega.',
+      'Kordamise ja „Korda eksitud sõnu“ leht näeb tühjana viisakam välja; Kaardimängu ja vanema harjutuste nimekirja nimed ei murdu telefonis enam veidralt.'
     ]
   },
   {

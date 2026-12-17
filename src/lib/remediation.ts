@@ -658,10 +658,13 @@ function planRemediationRound(openRows: MistakeRow[]) {
   return planned;
 }
 
+// Not an error on the page: Kordamine simply has too little to review yet.
+export class RemediationClosedError extends Error {}
+
 export function startRemediationSession(learner: Learner): { sessionId: number; questions: RemediationQuestion[] } {
   const openRows = dueRenderableMistakes(learner);
   if (!remediationOpens(openRows)) {
-    throw new Error(`Kordamine avaneb siis, kui kogunenud on ${REMEDIATION_MIN_OPEN_MISTAKES} asja.`);
+    throw new RemediationClosedError(`Kordamine avaneb siis, kui kogunenud on ${REMEDIATION_MIN_OPEN_MISTAKES} asja.`);
   }
 
   const planned = planRemediationRound(openRows);

@@ -68,6 +68,10 @@ test('Kirsi picture and word: a start screen, then a sprint to the first wrong p
 test('Kiur English sprint: plays to the first wrong pair', async ({ page }) => {
   await navigateStable(page, '/kiur/inglise-keel/sprint');
   await expect(page.locator('.matching-hud')).toBeVisible();
+  // The clock waits for "Alusta".
+  await page.waitForTimeout(2000);
+  await expect(page.locator('.matching-hud')).toContainText('Aeg: 12s');
+  await page.getByRole('button', { name: /Alusta/ }).click();
   await playUntilWrongPair(page, 'Sprint lõppes');
   await expectRunFinalized(page);
 });
@@ -77,5 +81,6 @@ test('Kiur English sprint: a run that times out untouched is not saved', async (
   test.setTimeout(90_000);
   await navigateStable(page, '/kiur/inglise-keel/sprint');
   await expect(page.locator('.matching-hud')).toBeVisible();
+  await page.getByRole('button', { name: /Alusta/ }).click();
   await expect.poll(() => new URL(page.url()).pathname, { timeout: 60_000 }).toBe('/kiur/inglise-keel');
 });

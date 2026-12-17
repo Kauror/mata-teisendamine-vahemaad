@@ -3,7 +3,7 @@ import { assertDeviceMayActAs } from '@/lib/server/deviceAccess';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { publicErrorResponse } from '@/lib/server/http/responses';
 import { isLearner } from '@/lib/learningExercises';
-import { getOpenRenderableMistakeCount, startRemediationSession } from '@/lib/remediation';
+import { getOpenRenderableMistakeCount, RemediationClosedError, startRemediationSession } from '@/lib/remediation';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -26,6 +26,8 @@ export async function POST(req: NextRequest) {
   try {
     return NextResponse.json(startRemediationSession(learner), { status: 201 });
   } catch (error) {
+    // Too little to review yet is a normal state of the page, not a failed request.
+    if (error instanceof RemediationClosedError) return NextResponse.json({ available: false, message: error.message });
     return publicErrorResponse(error, 'Kordamine ei ole praegu saadaval.', 400);
   }
 }

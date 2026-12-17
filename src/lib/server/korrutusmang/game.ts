@@ -124,6 +124,13 @@ export function recordFacts(learner: KmLearner, questions: KmQuestion[], answers
       lastFastDay: quick ? playDate : row.lastFastDay,
       learntAt: row.learntAt
     };
+    // A miss on a learnt fact makes it weak again: it has to be right on two
+    // new days (and quick once, for Kiur) to count as learnt once more.
+    if (row.learntAt && !right) {
+      next.days = 0;
+      next.fastDays = 0;
+      next.learntAt = null;
+    }
     if (!next.learntAt && factLevel(next, speedOn) === 'learnt') {
       next.learntAt = now;
       learnt += 1;
@@ -139,7 +146,7 @@ export function factLevels(learner: KmLearner): Record<string, KmFactLevelName> 
 }
 
 export function reviewFor(learner: KmLearner) {
-  return weakFacts(factRows(learner), speedSecondsFor(learner) > 0);
+  return weakFacts(factRows(learner), speedSecondsFor(learner) > 0, 4, nowIso());
 }
 
 export function parentFacts(learner: KmLearner) {

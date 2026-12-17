@@ -230,7 +230,9 @@ test('preview learning: reading gate, section pager and refresh', async ({ page 
   await expect(plant.locator('.tb-unit-lock')).toContainText('Vesi ja selle olekud');
 
   await water.getByRole('link', { name: 'Alusta õppimist' }).click();
-  await expect(page.locator('.tb-step[data-state="current"]')).toContainText('Õpi');
+  // The first visit compiles the unit page on a cold dev server, which took
+  // longer than the default 10 s once (QA 17.12).
+  await expect(page.locator('.tb-step[data-state="current"]')).toContainText('Õpi', { timeout: 30_000 });
   await expect(page.getByText('Avaneb, kui kõik kohustuslikud õppetükid on loetud.')).toBeVisible();
 
   await page.getByRole('link', { name: 'Alusta lugemist' }).click();

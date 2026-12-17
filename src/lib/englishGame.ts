@@ -47,6 +47,9 @@ export function pickSprintBoardWords(words: readonly EnglishVocabularyWord[], si
     const labelKeys = sprintKeys(word.estonian, 'et');
     const promptKeys = sprintKeys(word.english, 'en');
     if (labelKeys.some((key) => labels.has(key)) || promptKeys.some((key) => prompts.has(key))) continue;
+    // «president» = «president»: a pair whose two sides read the same is a
+    // free point, not practice.
+    if (promptKeys.some((key) => labelKeys.includes(key))) continue;
     labelKeys.forEach((key) => labels.add(key));
     promptKeys.forEach((key) => prompts.add(key));
     board.push(word);

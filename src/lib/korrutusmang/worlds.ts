@@ -11,9 +11,20 @@ import { additionToMultiplication, arrayCount, fairShare, groupsCount, groupsToA
 import { dividePower, missingPower, orderOfOperations, roundTimes, splitDivide, splitTimes, storyGroups, storyShare, storyTimes, storyTimesMore, storyTwoSteps, timesPower } from '@/lib/korrutusmang/bignumbers';
 import { columnTimes, compareExpressions, longDivide, priceStory, remainderDivide, remainderStory, speedStory, tensByTens, threeSteps, timesOrMore, workBackwards } from '@/lib/korrutusmang/masters';
 
-export const KM_GENERATOR_VERSION = 'km-2026-12-c';
+// km-2026-12-d: Peeglisaal draws squares from 2 to 10 (nine, for eight
+// questions) and every level redraws a repeated question up to 30 times, so a
+// round practically never asks the same thing twice. Rounds made with
+// km-2026-12-c (a phone that started one before the update, or one still
+// waiting offline) are graded with that version's questions.
+export const KM_GENERATOR_VERSION_C = 'km-2026-12-c';
+export const KM_GENERATOR_VERSION = 'km-2026-12-d';
+export const KM_GENERATOR_VERSIONS = [KM_GENERATOR_VERSION_C, KM_GENERATOR_VERSION] as const;
+export type KmGeneratorVersion = (typeof KM_GENERATOR_VERSIONS)[number];
+export function isKmGeneratorVersion(value: unknown): value is KmGeneratorVersion {
+  return typeof value === 'string' && (KM_GENERATOR_VERSIONS as readonly string[]).includes(value);
+}
 
-type QuestionMaker = (rng: RNG, id: string) => KmQuestion;
+type QuestionMaker = (rng: RNG, id: string, version?: string) => KmQuestion;
 
 type LevelSpec = KmLevel & { makers: QuestionMaker[] };
 
@@ -140,8 +151,9 @@ const WORLD4_LEVELS: LevelSpec[] = [
     (rng, id) => multiply(rng, id, pickPair(rng, [7]), 'choice')
   ]),
   level(4, 5, 'avasta', 'Peeglisaal', 'Arv korrutatud iseendaga: 6 × 6, 7 × 7, 8 × 8.', '🪞', 8, [
-    (rng, id) => {
-      const n = [3, 4, 5, 6, 7, 8, 9][Math.floor(rng() * 7)];
+    (rng, id, version) => {
+      const squares = version === KM_GENERATOR_VERSION_C ? [3, 4, 5, 6, 7, 8, 9] : [2, 3, 4, 5, 6, 7, 8, 9, 10];
+      const n = squares[Math.floor(rng() * squares.length)];
       return multiply(rng, id, { table: n, other: n }, 'choice');
     }
   ]),
@@ -430,7 +442,7 @@ export function reviewSlots(level: KmLevel): number {
 // exact repeat of a prompt is redrawn a few times so a round rarely asks the
 // same thing twice. `review` (the child's weak facts, at most reviewSlots)
 // replaces the last questions of the round.
-export function generateRound(levelId: string, seed: number, review: KmFact[] = []): KmQuestion[] {
+export function generateRound(levelId: string, seed: number, review: KmFact[] = [], version: KmGeneratorVersion = KM_GENERATOR_VERSION): KmQuestion[] {
   const spec = LEVEL_SPECS.get(levelId);
   if (!spec) throw new Error(`Unknown Korrutusmäng level ${levelId}`);
   const rng = seededRng(seed);
@@ -442,8 +454,9 @@ export function generateRound(levelId: string, seed: number, review: KmFact[] = 
   for (let index = 0; index < fresh; index += 1) {
     const maker = spec.makers[(index + offset) % spec.makers.length];
     const id = `${levelId}-q${index}`;
-    let question = maker(rng, id);
-    for (let retry = 0; retry < 5 && seen.has(question.prompt + question.answer); retry += 1) question = maker(rng, id);
+    const retries = version === KM_GENERATOR_VERSION_C ? 5 : 30;
+    let question = maker(rng, id, version);
+    for (let retry = 0; retry < retries && seen.has(question.prompt + question.answer); retry += 1) question = maker(rng, id, version);
     seen.add(question.prompt + question.answer);
     questions.push(question);
   }

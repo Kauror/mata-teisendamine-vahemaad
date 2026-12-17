@@ -3,7 +3,7 @@ import { assertDeviceMayActAs } from '@/lib/server/deviceAccess';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
 import { VOCAB_LEARNER } from '@/lib/vocabulary/constants';
 import { vocabErrorResponse } from '@/lib/server/vocabulary/http';
-import { startOrResumeSession } from '@/lib/server/vocabulary/sessions';
+import { startOrResumeSession, VocabNothingToPracticeError } from '@/lib/server/vocabulary/sessions';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -24,6 +24,8 @@ export async function POST(req: NextRequest) {
   try {
     return NextResponse.json(startOrResumeSession(VOCAB_LEARNER, { unitId, mode }));
   } catch (error) {
+    // Nothing to repeat is a normal state of the page, not a failed request.
+    if (error instanceof VocabNothingToPracticeError) return NextResponse.json({ empty: true, message: error.message });
     return vocabErrorResponse(error);
   }
 }

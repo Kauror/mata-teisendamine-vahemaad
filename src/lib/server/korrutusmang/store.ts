@@ -8,7 +8,7 @@ import { isoToAppDate, nowIso } from '@/lib/tasks';
 import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
 import { crystalsForRound, KM_DUEL_CRYSTALS, rankFor, xpForRound } from '@/lib/korrutusmang/game';
 import { gradeRound, KM_START_WORLD } from '@/lib/korrutusmang/rules';
-import { duelWorldFor, findLevel, generateDuel, generateRound, KM_DUEL_GENERATOR_VERSION, KM_DUEL_QUESTIONS, KM_GENERATOR_VERSION, reviewSlots } from '@/lib/korrutusmang/worlds';
+import { duelWorldFor, findLevel, generateDuel, generateRound, isKmGeneratorVersion, KM_DUEL_GENERATOR_VERSION, KM_DUEL_QUESTIONS, KM_GENERATOR_VERSION_C, reviewSlots, type KmGeneratorVersion } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmDuelResponse, KmDuelView, KmFact, KmFinishResponse, KmGain, KmLearner, KmLevelProgress, KmOverview, KmQuestion, KmRoundResult } from '@/lib/korrutusmang/types';
 import {
   badges, companionOf, crystalsOf, factLevels, getSettings, givePrize, highestOpenWorld, levelOpenFor, otherLearner, ownedCompanions,
@@ -102,6 +102,14 @@ function seedOf(body: Record<string, unknown>): number {
   return seed;
 }
 
+// A round from an app older than km-2026-12-d carries no version: it was made
+// with km-2026-12-c.
+function generatorVersionOf(body: Record<string, unknown>): KmGeneratorVersion {
+  if (body.generatorVersion === undefined) return KM_GENERATOR_VERSION_C;
+  if (!isKmGeneratorVersion(body.generatorVersion)) throw new KorrutusmangError('Mängu versioon on vigane. Laadi leht uuesti.');
+  return body.generatorVersion;
+}
+
 const startedAtOf = (body: Record<string, unknown>) => (typeof body.startedAt === 'string' && body.startedAt.length <= 40 ? body.startedAt : null);
 
 /* ------------------------------------------------------------ the attempt */
@@ -175,7 +183,8 @@ export function finishKorrutusmangRound(learner: KmLearner, body: Record<string,
   if (!levelOpenFor(learner, levelId)) throw new KorrutusmangError('See tase on veel lukus.');
 
   const review = parseReview(body.review, reviewSlots(level));
-  const questions = generateRound(levelId, seed, review);
+  const generatorVersion = generatorVersionOf(body);
+  const questions = generateRound(levelId, seed, review, generatorVersion);
   const answers = parseAnswers(body.answers, questions.length);
   const result = gradeRound(questions, answers);
   const playDate = isoToAppDate(now) ?? now.slice(0, 10);
@@ -192,13 +201,13 @@ export function finishKorrutusmangRound(learner: KmLearner, body: Record<string,
 
   db.transaction(() => {
     const attemptId = answers.length
-      ? recordAttempt(learner, clientRoundId, level.title, questions, answers, result.firstTryCorrect, seconds, startedAt, now, playDate, seed, KM_GENERATOR_VERSION)
+      ? recordAttempt(learner, clientRoundId, level.title, questions, answers, result.firstTryCorrect, seconds, startedAt, now, playDate, seed, generatorVersion)
       : null;
     db.prepare(`
       INSERT INTO korrutusmang_rounds (clientRoundId, learner, levelId, seed, generatorVersion, startedAt, completedAt, playDate,
         total, firstTryCorrect, wrong, finished, crowns, newCrowns, answersJson, elapsedSeconds, xp, crystals, attemptId)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(clientRoundId, learner, levelId, seed, KM_GENERATOR_VERSION, startedAt, now, playDate,
+    `).run(clientRoundId, learner, levelId, seed, generatorVersion, startedAt, now, playDate,
       result.total, result.firstTryCorrect, result.wrong, result.finished ? 1 : 0, result.crowns, newCrowns, JSON.stringify({ answers, review }),
       seconds, xp, crystals, attemptId);
     db.prepare(`
@@ -324,6 +333,9 @@ export function playKorrutusmangDuel(learner: KmLearner, body: Record<string, un
     }
     duelId = randomUUID();
     db.transaction(() => {
+      if (db.prepare("SELECT 1 FROM korrutusmang_duels WHERE status = 'open' AND challenger = ?").get(learner)) {
+        throw new KorrutusmangError(`Sinu eelmine kutse ootab veel ${CHILD_PROFILES[opponent].genitive} vastust.`);
+      }
       db.prepare(`
         INSERT INTO korrutusmang_duels (id, challenger, opponent, seed, status, createdAt, challengerWorld, challengerScore, challengerSeconds, challengerTimelineJson)
         VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)
@@ -342,10 +354,13 @@ export function playKorrutusmangDuel(learner: KmLearner, body: Record<string, un
     const mine = winner === 'draw' ? KM_DUEL_CRYSTALS.draw : winner === learner ? KM_DUEL_CRYSTALS.win : KM_DUEL_CRYSTALS.loss;
     const theirs = winner === 'draw' ? KM_DUEL_CRYSTALS.draw : winner === row.challenger ? KM_DUEL_CRYSTALS.win : KM_DUEL_CRYSTALS.loss;
     db.transaction(() => {
-      db.prepare(`
+      // Checked again inside the transaction: two answers sent at once (a
+      // double tap, or a retry racing the first send) must finish it once.
+      const finished = db.prepare(`
         UPDATE korrutusmang_duels SET status = 'done', finishedAt = ?, opponentWorld = ?, opponentScore = ?, opponentSeconds = ?, opponentTimelineJson = ?, winner = ?
         WHERE id = ? AND status = 'open'
       `).run(now, world, graded.score, graded.seconds, JSON.stringify(graded.timeline), winner, duelId);
+      if (finished.changes !== 1) throw new KorrutusmangError('See duell on juba läbi.');
       const xp = insertDuelRound(learner, clientRoundId, duelId, seed, startedAt, now, playDate, questions, answers, graded.score, mine);
       // The challenger's crystals land on their own duel round.
       db.prepare("UPDATE korrutusmang_rounds SET crystals = ? WHERE duelId = ? AND learner = ? AND levelId = 'duel'").run(theirs, duelId, row.challenger);

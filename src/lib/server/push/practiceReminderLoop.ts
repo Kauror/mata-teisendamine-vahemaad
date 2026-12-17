@@ -7,7 +7,7 @@ import type { ChildLearner } from '@/lib/auth/deviceBinding';
 
 // Once a day, at PRACTICE_REMINDER_TIME (default 17:00 Tallinn), each child
 // who has done nothing in Harjutaja today gets a nudge on their own phones.
-// Started by scripts/verified-start.ts next to the timetable sync. The day a
+// Started from src/instrumentation.ts when the production server boots. The day a
 // child was last handled is kept in parent_settings, so a restart in the
 // window does not send twice.
 

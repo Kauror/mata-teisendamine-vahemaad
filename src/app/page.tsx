@@ -208,6 +208,7 @@ export default function Home() {
 
   return (
     <main className='container dashboard'>
+      <h1 className='sr-only'>Harjutaja</h1>
       <TodayLeaderboard kiurCount={today.kiur} kirsiCount={today.kirsi} known={summaryState === 'ok'} />
       <div className='children-list'>
         <ChildDashboardCard name='Kiur' href='/kiur' avatar='👦' accent='blue' attempts={kiur} activity={activity.kiur} streak={streaks.kiur} balance={balances.kiur} trophies={trophies.kiur} clock={clock} state={summaryState} />

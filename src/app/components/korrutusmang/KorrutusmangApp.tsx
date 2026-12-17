@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { crownsByLevel, levelStates, worldCrowns, worldOpen, type KmLevelState } from '@/lib/korrutusmang/rules';
 import { formatStars } from '@/lib/formatStars';
 import { findCompanion } from '@/lib/korrutusmang/game';
-import { generateDuel, generateRound, KM_WORLDS, reviewSlots } from '@/lib/korrutusmang/worlds';
+import { generateDuel, generateRound, KM_GENERATOR_VERSION, KM_WORLDS, reviewSlots } from '@/lib/korrutusmang/worlds';
 import type { KmAnswer, KmDuelView, KmFact, KmGain, KmLearner, KmLevel, KmOverview, KmQuestion, KmRoundResult } from '@/lib/korrutusmang/types';
 import KmDuelScreen from './KmDuelScreen';
 import KmHud from './KmHud';
@@ -13,7 +13,7 @@ import KmMeScreen from './KmMeScreen';
 import KmPlay from './KmPlay';
 import KmScene from './KmScene';
 import KmWeekScreen from './KmWeekScreen';
-import { createKorrutusmangClient, newActionId } from './korrutusmangClient';
+import { createKorrutusmangClient, dropPendingRound, flushPendingRounds, keepPendingRound, KM_OFFLINE_MESSAGE, newActionId, type KmPendingRound } from './korrutusmangClient';
 
 type Tab = 'map' | 'duel' | 'week' | 'me';
 
@@ -22,7 +22,7 @@ type Round =
   | { kind: 'level'; level: KmLevel; review: KmFact[] }
   | { kind: 'duel'; world: number; duel: KmDuelView | null };
 
-type Saved = 'saving' | 'saved' | 'failed';
+type Saved = 'saving' | 'saved' | 'failed' | 'queued';
 
 type Screen =
   | { name: 'map' }
@@ -75,13 +75,18 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
 
   useEffect(() => {
     let live = true;
-    void client.overview().then((result) => {
+    // Rounds finished offline go first, so the map shows their crowns.
+    void flushPendingRounds(learner, client).then(() => client.overview()).then((result) => {
       if (!live) return;
       if (result.ok) setOverview(result.data);
       else setError(result.message);
     });
-    return () => { live = false; };
-  }, [client]);
+    const onOnline = () => {
+      void flushPendingRounds(learner, client).then((latest) => { if (live && latest) setOverview(latest); });
+    };
+    window.addEventListener('online', onOnline);
+    return () => { live = false; window.removeEventListener('online', onOnline); };
+  }, [client, learner]);
 
   const crowns = useMemo(() => crownsByLevel(overview?.progress ?? []), [overview]);
   // On opening the map, bring the child's next level into view: a child in
@@ -109,24 +114,36 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
   const save = (round: Round, seed: number, roundId: string, startedAt: string, answers: KmAnswer[], result: KmRoundResult) => {
     const retry = () => save(round, seed, roundId, startedAt, answers, result);
     setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'saving' });
-    if (round.kind === 'level') {
-      void client.finish({ clientRoundId: roundId, levelId: round.level.id, seed, startedAt, answers, review: round.review }).then((response) => {
+    // Kept on the phone until the server has it, so closing the app while
+    // offline does not lose the round.
+    const pending: KmPendingRound = round.kind === 'level'
+      ? { kind: 'finish', body: { clientRoundId: roundId, levelId: round.level.id, seed, startedAt, answers, review: round.review, generatorVersion: KM_GENERATOR_VERSION } }
+      : { kind: 'duel', body: { action: round.duel ? 'answer' : 'start', duelId: round.duel?.id, clientRoundId: roundId, seed, world: round.world, startedAt, answers } };
+    keepPendingRound(learner, pending);
+    const failed = (message: string) => {
+      if (message === KM_OFFLINE_MESSAGE) {
+        setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'queued', retry });
+        return;
+      }
+      dropPendingRound(learner, roundId);
+      setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'failed', message, retry });
+    };
+    if (pending.kind === 'finish') {
+      void client.finish(pending.body).then((response) => {
         if (response.ok) {
+          dropPendingRound(learner, roundId);
           setOverview(response.data.overview);
           setScreen({ name: 'result', round, result: response.data.result, gain: response.data.gain, duel: null, saved: 'saved' });
-        } else {
-          setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'failed', message: response.message, retry });
-        }
+        } else failed(response.message);
       });
       return;
     }
-    void client.duel({ action: round.duel ? 'answer' : 'start', duelId: round.duel?.id, clientRoundId: roundId, seed, world: round.world, startedAt, answers }).then((response) => {
+    void client.duel(pending.body).then((response) => {
       if (response.ok) {
+        dropPendingRound(learner, roundId);
         setOverview(response.data.overview);
         setScreen({ name: 'result', round, result, gain: response.data.gain, duel: response.data.duel, saved: 'saved' });
-      } else {
-        setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'failed', message: response.message, retry });
-      }
+      } else failed(response.message);
     });
   };
 
@@ -332,6 +349,12 @@ function KmResult({ screen, rankTitle, me, rivalName, companion, onAgain, onMap 
           </ul>
         ) : null}
         {screen.saved === 'saving' ? <p className='kmg-result-note'>Salvestan…</p> : null}
+        {screen.saved === 'queued' ? (
+          <div className='kmg-result-note' role='status'>
+            <p>Internetti praegu ei ole. Voor on telefonis hoiul ja salvestub ise, kui ühendus tagasi tuleb.</p>
+            {screen.retry ? <button type='button' className='kmg-secondary' onClick={screen.retry}>Proovi kohe uuesti</button> : null}
+          </div>
+        ) : null}
         {screen.saved === 'failed' ? (
           <div className='kmg-result-note' role='alert'>
             <p>{screen.message}</p>
