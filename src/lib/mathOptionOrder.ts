@@ -22,9 +22,13 @@ const FIXED_ORDER_SETS: ReadonlyArray<readonly string[]> = [
   ['Õige', 'Vale'],
   ['Jah', 'Ei'],
   ['Ring', 'Ringjoon'],
-  ['ringi sees', 'ringjoone peal', 'ringist väljas'],
-  ['suureneb', 'väheneb', 'kordub kujunditena', 'ei ole muster']
+  ['ringi sees', 'ringjoone peal', 'ringist väljas']
 ];
+
+// «ei ole muster» is never the right answer in any generator version, so a
+// child only learns to skip the last button. It is not shown; the answer
+// key (an index into choiceOptions) is untouched.
+const NEVER_RIGHT_OPTIONS = new Set(['ei ole muster']);
 const LABEL_OPTION = /^(?:[A-ZÕÄÖÜ]|võrdsed|sama suured)$/u;
 
 export function shouldShuffleMathOptions(question: GeneratedQuestion): boolean {
@@ -71,5 +75,7 @@ function isPermutation(value: unknown, length: number): value is number[] {
 export function displayedMathOptions(question: GeneratedQuestion, order: unknown): string[] {
   const options = question.choiceOptions ?? [];
   const stored = order && typeof order === 'object' ? (order as Record<string, unknown>)[question.id] : undefined;
-  return isPermutation(stored, options.length) ? stored.map((index) => options[index]) : [...options];
+  const shown = isPermutation(stored, options.length) ? stored.map((index) => options[index]) : [...options];
+  const key = options[question.correctAnswer];
+  return shown.filter((option) => option === key || !NEVER_RIGHT_OPTIONS.has(option));
 }

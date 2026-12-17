@@ -189,6 +189,10 @@ function TestPageContent() {
   useEffect(() => setError(''), [index]);
 
   const current = questions[index];
+  // The ± key only where this session has a negative answer somewhere (none
+  // of today's generators make one), so a first-grader's sum shows no minus.
+  // Decided for the whole session, so the key never hints at one answer.
+  const sessionHasNegative = questions.some((question) => question.correctAnswer < 0 || (question.correctAnswers ?? []).some((value) => value < 0));
   const cards = current?.orderingCards ?? [];
   const selected = orderingAnswers[index] ?? [];
   const selectedSet = new Set(selected);
@@ -363,7 +367,7 @@ function TestPageContent() {
             ) : (
               <div className='answer-input-row'>
                 <div className='answer-entry'>
-                  {!isTextQuestion && (
+                  {!isTextQuestion && sessionHasNegative && (
                     <button type='button' className='answer-sign-toggle' aria-label='Muuda märki (miinus/pluss)' aria-pressed={(answers[index] ?? '').startsWith('-')} disabled={isTextQuestion && Boolean(textFeedback)} onClick={toggleSign}>±</button>
                   )}
                   <input onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleSubmit(); } }} ref={inputRef} aria-label='Vastus' aria-describedby={error ? 'vastuse-viga' : undefined} className={error ? 'answer-input input-error' : 'answer-input'} inputMode={isTextQuestion ? 'text' : 'decimal'} value={answers[index] ?? ''} disabled={isTextQuestion && Boolean(textFeedback)} onChange={(e) => { const next = e.target.value; if (isTextQuestion || /^-?\d*([,.]\d*)?$/.test(next)) { const copy = [...answers]; copy[index] = next; setAnswers(copy); } }} placeholder={isTextQuestion ? 'Sisesta vastus' : 'Sisesta number'} />
