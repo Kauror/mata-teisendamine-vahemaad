@@ -62,3 +62,19 @@ test('a phone bound to Kiur stops at Kirsi, a parent can switch it, and the pare
   await expect(list.locator('li', { hasText: '(see seade)' })).toHaveCount(0);
   await expect(page.locator('.device-binding-card')).toContainText('See seade praegu: Sidumata');
 });
+
+// Kaur 17.12: notifications are switched on per device under "See seade". What
+// the device will get follows its binding.
+test('the notifications switch says what this device will get', async ({ page }) => {
+  await authenticateFamily(page);
+  await openDevicePanel(page);
+  const panel = page.locator('.push-panel');
+  await page.getByRole('button', { name: 'Kirsi telefon' }).click();
+  await expect(panel).toContainText('Teavitused selles seadmes');
+  await expect(panel).toContainText('Kirsi saab kell 17 meeldetuletuse');
+  await page.getByRole('button', { name: 'Vanema seade' }).click();
+  await expect(panel).toContainText('vajab sinu kinnitust');
+  if (process.env.PUSH_SCREENSHOT) await page.locator('.device-binding-card').screenshot({ path: process.env.PUSH_SCREENSHOT });
+  await page.getByRole('button', { name: 'Eemalda sidumine' }).click();
+  await expect(panel).toContainText('Seo see seade enne');
+});

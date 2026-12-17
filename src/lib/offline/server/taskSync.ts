@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import db from '@/lib/db';
+import { notifyParentsChoreReview } from '@/lib/server/push/parentNotices';
 import { addAppDays } from '@/lib/appDate';
 import { maxOfflineAttemptAgeDays } from '@/lib/offline/server/attemptTiming';
 import {
@@ -228,5 +229,7 @@ export function applyOfflineTaskAction(action: OfflineTaskActionPayload): TaskAc
 
   const outcome = process(action, action.learner);
   persist(action, outcome.status, outcome.reasonCode, outcome.serverState, outcome.snapshot);
+  // A chore that now waits in the parent's review list: tell the parent's devices.
+  if (outcome.status === 'needs_review') notifyParentsChoreReview(action.learner, outcome.snapshot?.title ?? action.snapshot?.title ?? 'tegevus');
   return { clientActionId: action.clientActionId, status: outcome.status, reasonCode: outcome.reasonCode, message: outcome.message, serverState: outcome.serverState };
 }

@@ -9,6 +9,7 @@ import { withParent } from '@/lib/server/http/parentGuard';
 import { isDeviceBindingRequired, readDeviceBinding, readDeviceToken, setDeviceBindingRequired } from '@/lib/server/deviceAccess';
 import { deviceLabel, listDevices, registerDevice, removeDevice, type DeviceApp } from '@/lib/server/deviceRegistry';
 import { readJsonObjectRequest } from '@/lib/server/http/jsonRequest';
+import { removeDeviceSubscriptions } from '@/lib/server/push/store';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -54,7 +55,10 @@ export const POST = withParent(async (req: NextRequest) => {
   }
 
   if (hasRequired) setDeviceBindingRequired(jsonBody.required as boolean);
-  if (hasRemove) removeDevice(jsonBody.remove as string);
+  if (hasRemove) {
+    removeDevice(jsonBody.remove as string);
+    removeDeviceSubscriptions(jsonBody.remove as string);
+  }
 
   if (!hasBinding) return NextResponse.json(await state(req));
 
@@ -66,6 +70,7 @@ export const POST = withParent(async (req: NextRequest) => {
     deviceId = registerDevice({ id: token?.deviceId ?? null, binding, device: deviceLabel(req.headers.get('user-agent')), app });
   } else if (token?.deviceId) {
     removeDevice(token.deviceId);
+    removeDeviceSubscriptions(token.deviceId);
   }
   const response = NextResponse.json(await state(req, binding, deviceId));
   if (binding) response.cookies.set(DEVICE_BINDING_COOKIE, await signDeviceBinding(binding, Date.now(), deviceId ?? undefined), deviceBindingCookieOptions());

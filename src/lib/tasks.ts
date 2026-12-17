@@ -1,6 +1,7 @@
 import db, { stmt } from '@/lib/db';
 import { learnersForMode as sharedLearnersForMode, taskAppliesOnDate as sharedTaskAppliesOnDate } from '@/lib/shared/taskProjection';
 import { emitTaskChangeForAssignment } from '@/lib/offline/server/taskChanges';
+import { notifyParentsChoreApproval } from '@/lib/server/push/parentNotices';
 
 import { isLearner, type Learner } from '@/lib/shared/types';
 
@@ -446,13 +447,19 @@ export function completeTaskAssignmentAt(assignmentId: number, learner: Learner,
 
     if (row.requiresApprovalSnapshot) {
       db.prepare("UPDATE task_instance_assignments SET status = 'pending_approval', completedAt = ? WHERE id = ? AND status = 'active'").run(completedAt, assignmentId);
+      approvalTitle = row.titleSnapshot;
       return { pending: true, awarded: 0, balance: getBalance(learner), dailyBonus: { awarded: false, amount: 0 } };
     }
 
     return { pending: false, ...settleAssignment(row, completedAt, date) };
   });
 
-  return complete();
+  let approvalTitle: string | null = null;
+  const result = complete();
+  // The parent's devices hear about a chore that waits for their yes. Queued
+  // to run after this request, so it fires only once the change is stored.
+  if (result.pending && approvalTitle) notifyParentsChoreApproval(learner, approvalTitle);
+  return result;
 }
 
 export function completeTaskAssignment(assignmentId: number, learner: Learner) {

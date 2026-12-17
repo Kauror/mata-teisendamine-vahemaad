@@ -15,6 +15,14 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '2026.12.17',
+    changes: [
+      'Telefoni teavitused: lapse telefon saab kell 17 lõbusa meeldetuletuse, kui ta pole täna veel midagi harjutanud (10 erinevat sõnumit vaheldumisi).',
+      'Vanema seade saab teate, kui laps märgib tehtuks kodutöö, mis vajab kinnitust, või annab ära kontrolltöö.',
+      'Teavitused lülitatakse sisse igas seadmes eraldi: Vanem → Seaded → „See seade“ → „Lülita teavitused sisse“.'
+    ]
+  },
+  {
     version: '2026.12.16',
     changes: [
       'Korrutusmängus on kaks uut maailma pärast Draakoni lossi: Merekuninga saar (suurte arvude korrutamine ja jagamine, jäägiga jagamine) ja Tähtede kuningriik (tekstülesanded, võrdlemine ja tagurpidi mõtlemine).'

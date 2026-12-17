@@ -14,6 +14,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   generateBuildId: async () => process.env.OFFLINE_BUILD_ID || null,
+  // Phone notifications (src/lib/server/push): load web-push from node_modules
+  // at run time instead of bundling it.
+  serverExternalPackages: ['web-push'],
   // Browser e2e only (playwright.config.ts sets the switch; `next dev` only).
   // The e2e pages never reach the dev server's HMR socket (e2e/test.ts), so
   // they never ping it that a route is still open; by default a route nobody
