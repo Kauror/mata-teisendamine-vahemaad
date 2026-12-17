@@ -21,7 +21,6 @@
 
 import type { Learner } from '@/lib/shared/types';
 import type { PracticeMode, PracticeProgress } from '@/lib/textbook/practiceScheduler';
-import type { FrozenQuestion } from '@/lib/textbook/presentation';
 import type { UnitStatusCode } from '@/lib/textbook/progression';
 import type {
   AnswerItem,

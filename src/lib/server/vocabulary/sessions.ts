@@ -71,6 +71,8 @@ import {
 // (another tab moved on) is refused with the current state.
 
 export class VocabForbiddenError extends Error {}
+// "Korda eksitud sõnu" with no weak words: a normal state of the page.
+export class VocabNothingToPracticeError extends VocabRuleError {}
 export class VocabStaleError extends Error {
   constructor(message: string, readonly view: SessionView) {
     super(message);
@@ -412,7 +414,7 @@ export function startOrResumeSession(learner: Learner, input: { unitId: string |
       const words = weakWordRows(learner, unitId);
       if (words.length === 0) {
         if (unitId && unitsWithActiveTest(learner).has(unitId)) throw new VocabRuleError('Selle õppetüki eksitud sõnu saab korrata pärast testi.');
-        throw new VocabRuleError('Praegu ei ole ühtegi sõna, mida korrata.');
+        throw new VocabNothingToPracticeError('Praegu ei ole ühtegi sõna, mida korrata.');
       }
       state = createPracticeState(words.map(toSnapshot), seed);
     }

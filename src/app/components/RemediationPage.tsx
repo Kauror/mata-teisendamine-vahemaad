@@ -177,7 +177,11 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
       body: JSON.stringify({ learner })
     })
       .then((response) => response.ok ? response.json() : response.json().then((body) => Promise.reject(body)))
-      .then((body: { sessionId: number; questions: RemediationQuestion[] }) => {
+      .then((body: { sessionId: number; questions: RemediationQuestion[] } | { available: false; message: string }) => {
+        if ('available' in body) {
+          setError(body.message);
+          return;
+        }
         setSessionId(body.sessionId);
         setQuestions(body.questions);
       })
@@ -259,9 +263,15 @@ export default function RemediationPage({ learner }: { learner: Learner }) {
     return (
       <main className='container subject-flow-page'>
         <section className='practice-shell remediation-shell'>
-          <Link className='practice-back-button' href={backHref}>Tagasi</Link>
-          <h1>Kordamine</h1>
-          <p>{error}</p>
+          <Link className='practice-back-button' href={backHref}>&larr; {CHILD_PROFILES[learner].name}</Link>
+          <header className='subject-header'>
+            <div className='subject-emoji' aria-hidden='true'>🔁</div>
+            <h1>Kordamine</h1>
+          </header>
+          <div className='remediation-closed' role='status'>
+            <p>{error}</p>
+            <Link className='start-button' href={backHref}>Tagasi harjutuste juurde</Link>
+          </div>
         </section>
       </main>
     );

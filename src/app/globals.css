@@ -762,7 +762,7 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .pv-page .learning-learner-head strong{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--c-gray-400)}
 .pv-page .learning-learner-head span{font-size:12px;font-weight:600;color:var(--c-gray-400)}
 .pv-page .learning-compact-list{gap:0}
-.pv-page .learning-compact-row,.pv-page .learning-compact-row[data-status]{flex-wrap:nowrap;padding:6px 0;border-radius:0;background:none;opacity:1;border-bottom:1px solid var(--c-f0f1f3)}
+.pv-page .learning-compact-row,.pv-page .learning-compact-row[data-status]{flex-wrap:wrap;padding:6px 0;border-radius:0;background:none;opacity:1;border-bottom:1px solid var(--c-f0f1f3)}
 .pv-page .learning-compact-row:last-child{border-bottom:0}
 .pv-page .learning-compact-info strong{font-size:14.5px;font-weight:500;color:var(--c-gray-900)}
 .pv-page .learning-compact-info span{display:none}
@@ -821,8 +821,9 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .learning-compact-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;border:0;background:var(--inner-bg)}
 .learning-compact-row[data-status="hidden"]{background:var(--c-slate-100);border-color:var(--c-slate-200);opacity:.72}
 .learning-compact-row[data-status="permanent"]{background:var(--c-green-50);border-color:var(--c-green-200)}
-.learning-compact-info{display:grid;gap:2px;min-width:0}
-.learning-compact-info strong{font-size:15px;color:var(--c-0b1b45);overflow-wrap:anywhere;line-height:1.2}
+.learning-compact-info{display:grid;gap:2px;flex:1 1 0;min-width:min-content}
+.learning-compact-actions:only-child,.learning-compact-info + .learning-compact-actions{margin-left:auto}
+.learning-compact-info strong{font-size:15px;color:var(--c-0b1b45);overflow-wrap:break-word;line-height:1.2}
 .learning-compact-info span{font-size:12px;color:var(--c-slate-500);font-weight:700}
 .learning-compact-actions{display:flex;align-items:center;gap:10px;flex-shrink:0;flex-wrap:wrap}
 .learning-compact-actions button{min-height:44px;white-space:nowrap}
@@ -1072,6 +1073,9 @@ body:has(.eluka-demo) .offline-status{bottom:calc(var(--eluka-hud, 90px) + 62px)
 .english-mode-icon{grid-row:span 2;width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:var(--c-blue-100);font-size:30px}
 .english-mode-card strong{font-size:24px}.english-mode-card span:last-child{color:var(--c-slate-500);font-size:15px}
 .matching-hud{display:flex;flex-wrap:wrap;gap:10px;font-weight:800}
+.remediation-closed{display:grid;gap:14px;justify-items:start;padding:16px;border-radius:var(--card-radius);background:var(--inner-bg)}
+.remediation-closed p{margin:0;line-height:1.45}
+.remediation-closed .start-button{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .sprint-start{display:grid;gap:14px;justify-items:center;text-align:center;margin-top:16px}
 .sprint-start p{margin:0;max-width:34ch;line-height:1.45}
 .matching-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -2822,6 +2826,9 @@ a.pv-btn{display:inline-flex;align-items:center;justify-content:center;text-deco
 .km-place strong{display:block;font-size:17px}
 .km-place small{display:block;color:var(--tb-muted);font-size:13px;font-weight:700}
 .km-place-icon{font-size:30px;line-height:1}
+/* Two tiles to a row: the icon sits above the name, so a phone has room for
+   «Austraalia ja Okeaania» and «Harjutatud 0 / 44» without a word per line. */
+.km-places .km-place{flex-direction:column;align-items:flex-start;gap:6px}
 .km-place-world{background:var(--tb-accent-soft);border-color:var(--tb-line)}
 .km-choice{margin:0;padding:0;border:0;display:grid;gap:8px;min-width:0}
 .km-choice legend{padding:0;margin-bottom:8px;font-weight:850;color:var(--tb-ink)}
