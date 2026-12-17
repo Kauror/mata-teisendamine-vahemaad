@@ -179,6 +179,38 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// Phone notifications (src/lib/server/push): the server sends
+// { title, body, url, tag }; a tap opens (or focuses) that page of the app.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data ? event.data.text() : '' }; }
+  const title = typeof data.title === 'string' && data.title ? data.title : 'Harjutaja';
+  const url = typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: typeof data.body === 'string' ? data.body : '',
+    icon: '/web-app-manifest-192x192.png',
+    badge: '/web-app-manifest-192x192.png',
+    tag: typeof data.tag === 'string' ? data.tag : undefined,
+    data: { url }
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data && typeof event.notification.data.url === 'string' ? event.notification.data.url : '/';
+  event.waitUntil((async () => {
+    const target = new URL(url, self.location.origin).href;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if (new URL(client.url).origin !== self.location.origin) continue;
+      await client.focus();
+      if (client.url !== target && 'navigate' in client) await client.navigate(target).catch(() => {});
+      return;
+    }
+    await self.clients.openWindow(target);
+  })());
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;

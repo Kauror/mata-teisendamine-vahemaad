@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParentApi } from './useParentApi';
 import { CHILD_PROFILES } from '@/lib/profiles';
+import { PushNotificationsPanel } from './PushNotificationsPanel';
 
 // "See seade": whose device is this? (src/lib/auth/deviceBinding.ts)
 // A phone bound to one child can act only for that child; a parent device
@@ -91,6 +92,7 @@ export function DeviceBindingNotice() {
 export function DeviceBindingPanel() {
   const { api, state, setState } = useDeviceBinding();
   const [iosTab, setIosTab] = useState(false);
+  const [notified, setNotified] = useState<string[]>([]);
   useEffect(() => { setIosTab(iosBrowserTab()); }, []);
 
   const save = useCallback((body: Record<string, unknown>, done: string) => api.guarded(async () => {
@@ -137,6 +139,8 @@ export function DeviceBindingPanel() {
         <button type='button' className='pv-btn' data-k='no' onClick={() => void save({ binding: null }, 'Seade on sidumata.')}>Eemalda sidumine</button>
       )}
 
+      <PushNotificationsPanel binding={state.binding} onDevicesChange={setNotified} />
+
       <div className='device-binding-list'>
         <h3>Seotud seadmed</h3>
         <p className='pv-hint'>{childStatus(state.devices, 'kiur')} · {childStatus(state.devices, 'kirsi')}</p>
@@ -147,6 +151,7 @@ export function DeviceBindingPanel() {
                 <div>
                   <strong>{bindingLabel(device.binding)}</strong>
                   {device.id === state.thisDevice && <span className='device-binding-this'> (see seade)</span>}
+                  {notified.includes(device.id) && <span className='device-binding-push' title='Teavitused on sees' aria-label='teavitused sees'> 🔔</span>}
                   <small>{[device.device, APP_LABEL[device.app]].filter(Boolean).join(', ')} · seotud {when(device.boundAt)} · viimati {when(device.lastSeenAt)}</small>
                 </div>
                 <button type='button' className='pv-btn' data-k='no' aria-label={`Eemalda ${bindingLabel(device.binding)} (${device.device})`}

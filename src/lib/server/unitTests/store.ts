@@ -3,6 +3,7 @@ import db from '@/lib/db';
 import { isoToAppDate } from '@/lib/appDate';
 import { hasActiveLearningExercise } from '@/lib/learningExercises';
 import { nowIso, type Learner } from '@/lib/tasks';
+import { notifyParentsUnitTest } from '@/lib/server/push/parentNotices';
 import { insertServerSettledAttempt } from '@/lib/server/attempts/attemptRow';
 import { getProjectedRewardV2 } from '@/lib/server/rewards/projection';
 import { getUnit, listUnits, progressRows, unitAccessFor, type UnitRow } from '@/lib/server/vocabulary/units';
@@ -453,7 +454,11 @@ export function saveUnitTestAnswers(learner: Learner, attemptId: string, input: 
       SET answersJson = ?, marksJson = ?, status = 'submitted', submissions = submissions + 1, submittedAt = ?, revision = revision + 1, updatedAt = ?
       WHERE id = ?
     `).run(JSON.stringify(answers), JSON.stringify(marks), now, now, row.id);
-    return childView(attemptFor(learner, attemptId));
+    const view = childView(attemptFor(learner, attemptId));
+    // Handed in: it now waits for the parent's marking. Queued, so it is sent
+    // only after this transaction has stored it.
+    notifyParentsUnitTest(learner, `Kontrolltöö (${view.unitLabel})`);
+    return view;
   })();
 }
 

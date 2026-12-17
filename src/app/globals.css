@@ -3032,6 +3032,9 @@ a.pv-btn{display:inline-flex;align-items:center;justify-content:center;text-deco
 .device-binding-list li>div{display:grid;gap:2px;min-width:0}
 .device-binding-list small{color:var(--c-slate-500);font-size:12.5px;overflow-wrap:anywhere}
 .device-binding-this{color:var(--c-blue-600);font-weight:700;font-size:13px}
+.push-panel{display:grid;gap:6px}
+.push-panel h3{margin:4px 0 0;font-size:15px}
+.push-panel p{margin:0}
 
 /* Koolis tulemas: the child's coming tests and homework (Minu's school feed). */
 .school-agenda{background:var(--c-white);border-radius:18px;border:var(--card-border);box-shadow:var(--card-shadow);min-width:0}
