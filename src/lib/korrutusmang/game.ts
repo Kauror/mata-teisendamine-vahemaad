@@ -86,12 +86,22 @@ export function factLevel(row: Pick<KmFactRow, 'seen' | 'firstTry' | 'wrong' | '
   return 'growing';
 }
 
-// The facts worth repeating: wrong more often than right, or right only once,
-// most troubled first.
-export function weakFacts(rows: KmFactRow[], speedOn: boolean, limit = 4): KmFact[] {
-  return rows
+// A learnt fact not asked for this many days comes back once as a check. A
+// miss on it makes it weak again (server recordFacts), so a fact the child
+// has slipped on returns to the review questions.
+export const KM_RECHECK_DAYS = 7;
+
+// The facts worth repeating: first the weak ones (missed, not learnt), most
+// troubled first; then learnt facts not seen for KM_RECHECK_DAYS, oldest first.
+export function weakFacts(rows: KmFactRow[], speedOn: boolean, limit = 4, now: string | null = null): KmFact[] {
+  const weak = rows
     .filter((row) => factLevel(row, speedOn) !== 'learnt' && row.wrong > 0)
-    .sort((left, right) => (right.wrong - right.firstTry) - (left.wrong - left.firstTry) || right.lastSeenAt.localeCompare(left.lastSeenAt))
+    .sort((left, right) => (right.wrong - right.firstTry) - (left.wrong - left.firstTry) || right.lastSeenAt.localeCompare(left.lastSeenAt));
+  const cutoff = now ? new Date(Date.parse(now) - KM_RECHECK_DAYS * 86_400_000).toISOString() : null;
+  const recheck = cutoff
+    ? rows.filter((row) => factLevel(row, speedOn) === 'learnt' && row.lastSeenAt < cutoff).sort((left, right) => left.lastSeenAt.localeCompare(right.lastSeenAt))
+    : [];
+  return [...weak, ...recheck]
     .slice(0, limit)
     .map((row) => ({ a: row.a, b: row.b, op: row.op }));
 }

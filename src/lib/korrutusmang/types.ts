@@ -152,6 +152,9 @@ export type KmFinishRequest = {
   startedAt: string;
   answers: KmAnswer[];
   review?: KmFact[];
+  // The question generator the round was played with. Missing on rounds from
+  // an app version before km-2026-12-d, which the server reads as that one.
+  generatorVersion?: string;
 };
 
 export type KmGain = { xp: number; crystals: number; learnt: number; fast: number; prizeStars: number; rankUp: boolean };

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import db from '@/lib/db';
 import { syncLearningExerciseCatalog, updateChildLearningExerciseStatus } from '@/lib/learningExercises';
 import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
-import { generateDuel, generateRound, KM_WORLDS } from '@/lib/korrutusmang/worlds';
+import { generateDuel, generateRound, KM_GENERATOR_VERSION, KM_GENERATOR_VERSION_C, KM_WORLDS } from '@/lib/korrutusmang/worlds';
+import { factKey } from '@/lib/korrutusmang/facts';
 import type { KmAnswer, KmLearner } from '@/lib/korrutusmang/types';
 import { chooseCompanion, KmShopError, saveSettings, settlePastWeeks, weekView } from '@/lib/server/korrutusmang/game';
 import { korrutusmangStats, parentKorrutusmangOverview } from '@/lib/server/korrutusmang/parent';
@@ -27,7 +28,7 @@ function finish(learner: KmLearner, levelId: string, options: { seed?: number; m
   const seed = options.seed ?? 42;
   const now = new Date().toISOString();
   const startedAt = new Date(Date.now() - (options.minutes ?? 2) * 60000).toISOString();
-  return finishKorrutusmangRound(learner, { clientRoundId: roundId(), levelId, seed, startedAt, answers: options.answers ?? rightAnswers(levelId, seed) }, now);
+  return finishKorrutusmangRound(learner, { clientRoundId: roundId(), levelId, seed, startedAt, answers: options.answers ?? rightAnswers(levelId, seed), generatorVersion: KM_GENERATOR_VERSION }, now);
 }
 
 // Every level of world 1 with three crowns: the boss included.
@@ -156,6 +157,67 @@ describe('fact mastery', () => {
     const answers: KmAnswer[] = [{ questionIndex: 0, answer: '999' }, ...questions.map((question, questionIndex) => ({ questionIndex, answer: question.answer }))];
     finish('kirsi', 'w2-l5', { seed: 3, answers });
     expect(getKorrutusmangOverview('kirsi').review).toEqual([questions[0].fact]);
+  });
+});
+
+describe('fact relapse and re-check', () => {
+  // Kirsi learns the facts of a ×10 round over two days.
+  function learnW2L1() {
+    clearWorld1('kirsi');
+    finish('kirsi', 'w2-l1', { seed: 5 });
+    at('2026-12-04T09:00:00.000Z');
+    finish('kirsi', 'w2-l1', { seed: 5 });
+  }
+
+  it('makes a learnt fact weak again after a miss, so it comes back for review', () => {
+    learnW2L1();
+    const question = generateRound('w2-l1', 5)[0];
+    expect(Object.values(getKorrutusmangOverview('kirsi').facts)).toContain('learnt');
+    at('2026-12-05T09:00:00.000Z');
+    const answers: KmAnswer[] = generateRound('w2-l1', 5).map((item, questionIndex) => ({ questionIndex, answer: questionIndex === 0 ? '999' : item.answer }));
+    finish('kirsi', 'w2-l1', { seed: 5, answers });
+    const overview = getKorrutusmangOverview('kirsi');
+    expect(overview.review).toContainEqual(question.fact);
+    expect(overview.facts[factKey(question.fact!)]).not.toBe('learnt');
+  });
+
+  it('brings a learnt fact back as a check after a week without it', () => {
+    learnW2L1();
+    expect(getKorrutusmangOverview('kirsi').review).toEqual([]);
+    at('2026-12-12T09:00:00.000Z');
+    expect(getKorrutusmangOverview('kirsi').review.length).toBeGreaterThan(0);
+  });
+});
+
+describe('generator versions', () => {
+  // A Peeglisaal seed whose questions differ between the two versions.
+  function differingSeed() {
+    for (let seed = 1; seed < 500; seed += 1) {
+      const old = generateRound('w4-l5', seed, [], KM_GENERATOR_VERSION_C);
+      const now = generateRound('w4-l5', seed, [], KM_GENERATOR_VERSION);
+      if (old[0].answer !== now[0].answer) return seed;
+    }
+    throw new Error('no differing seed');
+  }
+
+  it('grades a round with no version (an older app) with km-2026-12-c, and a new one with its own', () => {
+    db.prepare("INSERT INTO korrutusmang_progress (learner, levelId, bestCrowns, plays, updatedAt) SELECT 'kiur', levelId, 3, 1, '2026-12-01' FROM (SELECT 'w1-l1' AS levelId)").run();
+    const seed = differingSeed();
+    for (const world of KM_WORLDS.slice(0, 3)) for (const level of world.levels) finish('kiur', level.id, { minutes: 1 });
+    for (const level of KM_WORLDS[3].levels.slice(0, 4)) finish('kiur', level.id, { minutes: 1 });
+    const oldAnswers = generateRound('w4-l5', seed, [], KM_GENERATOR_VERSION_C).map((question, questionIndex) => ({ questionIndex, answer: question.answer }));
+    const old = finishKorrutusmangRound('kiur', { clientRoundId: roundId(), levelId: 'w4-l5', seed, answers: oldAnswers });
+    expect(old.result.crowns).toBe(3);
+    const fresh = finish('kiur', 'w4-l5', { seed });
+    expect(fresh.result.crowns).toBe(3);
+    expect(() => finishKorrutusmangRound('kiur', { clientRoundId: roundId(), levelId: 'w4-l5', seed, answers: oldAnswers, generatorVersion: 'km-1999' })).toThrow(KorrutusmangError);
+  });
+
+  it('never repeats a Peeglisaal question within a round', () => {
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const prompts = generateRound('w4-l5', seed).map((question) => question.prompt);
+      expect(new Set(prompts).size).toBe(prompts.length);
+    }
   });
 });
 

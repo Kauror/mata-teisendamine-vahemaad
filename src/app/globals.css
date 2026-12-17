@@ -216,7 +216,7 @@
   --kmg-stats-bar:linear-gradient(180deg,#fbbf24,#d97706); --kmg-stats-track:#eef2ff; --kmg-stats-muted:#64748b;
   --kmg-gold:#f6c453; --kmg-gold-deep:#b7791f; --kmg-gold-light:#fff1c2; --kmg-gold-glow:0 0 16px rgba(246,196,83,.55);
   --kmg-light:#f6f1e3; --kmg-light-muted:#b9cbbf;
-  --kmg-panel:rgba(8,26,22,.78); --kmg-panel-border:rgba(246,196,83,.38); --kmg-panel-shadow:0 10px 30px rgba(0,0,0,.35);
+  --kmg-panel:rgba(8,26,22,.78); --kmg-node-label:#0b1f1b; --kmg-panel-border:rgba(246,196,83,.38); --kmg-panel-shadow:0 10px 30px rgba(0,0,0,.35);
   --kmg-parchment:#fffaf0; --kmg-parchment-edge:#e8d5a6; --kmg-ink:#1b2a22; --kmg-muted:#5b6b5f;
   --kmg-node:64px;
   --kmg-node-open:radial-gradient(circle at 35% 30%,#4fd18d,#167347 62%,#0d4a2e);
@@ -3108,10 +3108,10 @@ ul.parent-school-news{list-style:none;padding-left:0}
 .kmg-node:focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
 .kmg-node-emoji{font-size:30px;line-height:1;filter:var(--kmg-emoji-shadow)}
 .kmg-node[data-state='locked'] .kmg-node-emoji{font-size:24px;opacity:.75}
-.kmg-node-text{display:grid;gap:1px;min-width:0;padding:7px 11px;border-radius:14px;background:var(--kmg-panel);border:1px solid var(--kmg-panel-border)}
+.kmg-node-text{display:grid;gap:1px;min-width:0;padding:7px 11px;border-radius:14px;background:var(--kmg-node-label);border:1px solid var(--kmg-panel-border)}
 .kmg-node-kind{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--kmg-gold)}
 .kmg-node-title{font-size:15.5px;font-weight:850;color:var(--kmg-light)}
-.kmg-node-row:has(.kmg-node[data-state='locked']) .kmg-node-text{opacity:.7}
+.kmg-node-row:has(.kmg-node[data-state='locked']) .kmg-node-text > *{opacity:.7}
 .kmg-crowns{display:inline-flex;gap:2px;font-size:15px;line-height:1}
 .kmg-crowns [data-on='false']{opacity:.25;filter:grayscale(1)}
 .kmg-node-bubble{position:absolute;top:-24px;left:50%;padding:4px 11px;border-radius:999px;background:var(--kmg-primary-bg);color:var(--kmg-primary-ink);font-size:12.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;box-shadow:var(--kmg-bubble-shadow);transform:translateX(-50%);animation:kmg-bob 1.4s ease-in-out infinite}
