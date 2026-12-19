@@ -9,7 +9,12 @@ import PeekModeBanner from '@/app/components/PeekModeBanner';
 // the service worker's precache, so headings keep their face offline. A
 // fonts.googleapis.com <link> would break exactly that.
 const nunito = Nunito({
-  subsets: ['latin', 'latin-ext'],
+  // `subsets` only says which files are preloaded; the stylesheet still
+  // carries every subset's @font-face, so š and ž fetch the latin-ext file
+  // when a page shows them (and the offline precache keeps it, see
+  // scripts/precache-selection.mjs). Preloading it cost every first visit
+  // 36 KB before the first paint (speed audit 19.12).
+  subsets: ['latin'],
   weight: ['600', '700', '800', '900'],
   variable: '--font-nunito',
   display: 'swap'

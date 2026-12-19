@@ -17,6 +17,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: '2026.12.19',
     changes: [
+      'Nõrga leviga avaneb lapse leht kohe telefoni salvestatud koopiast; tähed, seeria ja tänased tegevused paistavad kohe hallilt ning värskenevad, kui ühendus vastab. Hallide tegevuste nuppe ei saa enne vajutada.',
       'Uus ühine eesmärk: Kiur ja Kirsi teevad nädalas koos 20 harjutust (kumbki vähemalt 5) ja mõlemad saavad 2 tähte. Eesmärk ja edenemine on esilehel ja lapse lehel, lapsevanem muudab numbreid Auhindade all.',
       'Koolivaheaja režiim: vaheaja nädalal kannab ühine eesmärk vaheaja nime (🎄 Jõuluvaheaeg 21.12–3.1) ja auhind on topelt.',
       'Kurb „Eile jäi harjutamata“ aken ei tule enam pärast nädalavahetust, püha, koolivaheaja päeva või seeriakaitsega kaetud päeva.',
