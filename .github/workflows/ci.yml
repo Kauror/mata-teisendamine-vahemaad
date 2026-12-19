@@ -198,7 +198,6 @@ jobs:
             echo "PARENT_PASSWORD_HASH='$PARENT_HASH'"
             echo "APP_SESSION_SECRET_CURRENT='$SECRET'"
             echo "APP_ORIGIN=https://ci.example.com"
-            echo "OFFLINE_PROTOCOL_V2_ENABLED=1"
             echo "CLOUDFLARE_TUNNEL_TOKEN=ci-config-only-token"
             echo "APP_DATA_DIR=./data"
           } > .env

@@ -162,12 +162,20 @@ function unitHasHistory(unitId: string) {
   return Boolean(db.prepare('SELECT 1 FROM english_vocab_sessions WHERE unitId = ? LIMIT 1').get(unitId));
 }
 
+// A word has history once a child has answered it. Each answer writes both an
+// english_vocab_events row and the word's english_vocab_word_stats row; the
+// stats row is the one that stays when practice-history retention prunes old
+// events (lib/server/practiceHistoryRetention.ts).
 function wordsWithHistory(unitId: string): Set<string> {
   const rows = db.prepare(`
-    SELECT DISTINCT e.wordId FROM english_vocab_events e
+    SELECT e.wordId FROM english_vocab_events e
     JOIN english_vocab_words w ON w.id = e.wordId
     WHERE w.unitId = ?
-  `).all(unitId) as Array<{ wordId: string }>;
+    UNION
+    SELECT s.wordId FROM english_vocab_word_stats s
+    JOIN english_vocab_words w ON w.id = s.wordId
+    WHERE w.unitId = ?
+  `).all(unitId, unitId) as Array<{ wordId: string }>;
   return new Set(rows.map((row) => row.wordId));
 }
 

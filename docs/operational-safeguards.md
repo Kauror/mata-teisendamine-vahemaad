@@ -2,9 +2,11 @@
 
 ## Health and recovery
 
-`/api/healthz` is deliberately a cheap public liveness probe and does not touch SQLite. Authenticated parents can use `/api/parent/readiness` for a minimal database read, required-table check, migration-count check, and verified-startup-state check. The response exposes only `ready: true` or `ready: false`.
+`/api/healthz` is a cheap public liveness probe that the Docker Compose healthcheck calls every 30 seconds. It touches SQLite lightly: a one-row read, a write-lock probe that takes and releases `BEGIN IMMEDIATE` without writing, and a free-space check on the data volume (under 64 MB is unhealthy). It returns `{ ok: true }` with 200, or `{ ok: false }` with 503 when the database is unreadable, locked or the volume is nearly full, and reveals nothing else. Authenticated parents can use `/api/parent/readiness` for a minimal database read, required-table check, migration-count check, and verified-startup-state check. The response exposes only `ready: true` or `ready: false`.
 
 Before migrations, startup creates and fsyncs a SQLite online backup. Retention runs only after the live database passes integrity, foreign-key, semantic, and migration verification. `BACKUP_RETENTION_DAYS` defaults to 30 and `BACKUP_RETENTION_MAX_COUNT` defaults to 10. The current deployment backup and newest successful backup are never deleted; logs contain backup basenames only.
+
+Practice-history retention runs once a night after 03:00 Tallinn time inside the verified production server (`src/lib/server/practiceHistoryRetention.ts`). It removes only the per-answer rows (`english_vocab_events`) of English word sessions that were completed more than two years ago; the word statistics, rounds, sessions, progress, attempts, stars, the star ledger and achievements stay. It logs counts only. `PRACTICE_HISTORY_RETENTION=dry-run` only counts, `off` stops it.
 
 ## Browser and edge policy
 

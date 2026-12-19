@@ -13,7 +13,6 @@ import { approveHeldRewardAttempt, declineHeldRewardAttempt, listHeldRewardAttem
 // caller is the v2 sync push), so every case here is a real v2 submission.
 
 beforeAll(() => {
-  process.env.OFFLINE_PROTOCOL_V2_ENABLED = '1';
   vi.useFakeTimers({ toFake: ['Date'] });
 });
 afterAll(() => {

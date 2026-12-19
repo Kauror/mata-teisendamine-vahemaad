@@ -10,7 +10,7 @@ import type { GeneratedQuestion } from '@/lib/types';
 // Test-only. Real protocol-v2 submissions for insertAttempt: a served catalogue
 // grant, a seeded maths runner and answers the server re-scores. Callers fake
 // Date (vi.useFakeTimers({ toFake: ['Date'] })) so the grant can be served
-// before the attempts it covers, and set OFFLINE_PROTOCOL_V2_ENABLED=1.
+// before the attempts it covers.
 
 export const FIXTURE_DEVICE_ID = '018f47f6-9f2c-7b9a-8a2e-0000000000b1';
 export const FIXTURE_EXERCISE = 'kiur.math.mootuhikud-pikkused';
