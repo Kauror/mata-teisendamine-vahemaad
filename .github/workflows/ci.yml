@@ -31,6 +31,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The repository is public: no tracked file may name the family's school,
+      # classes and the like. The deny-list is hashed in
+      # scripts/privacy-denylist.sha256; the optional PRIVACY_DENYLIST secret
+      # (comma separated plain values) adds to it without a code change.
+      - name: Fail on deny-listed private identifiers in tracked files
+        run: npm run privacy:scan
+        env:
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
       - name: Fail on moderate or worse production dependency vulnerabilities
         run: npm audit --omit=dev --audit-level=moderate
       - name: Fail on detected secrets or high/critical deployment misconfiguration

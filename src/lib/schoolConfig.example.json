@@ -1,0 +1,7 @@
+{
+  "school": "example-school",
+  "children": {
+    "kiur": { "grade": 5, "letter": "a", "schoolYear": "2026/27" },
+    "kirsi": { "grade": 2, "letter": "a", "schoolYear": "2026/27" }
+  }
+}

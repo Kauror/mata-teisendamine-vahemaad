@@ -21,7 +21,7 @@ const answer = {
           { id: '3', period: '3', starttime: '09:50', endtime: '10:35' },
           { id: '4', period: '4', starttime: '10:50', endtime: '11:35' }
         ] },
-        { id: 'classes', data_rows: [{ id: 'c1', name: '1b', short: '1b' }, { id: 'c4', name: '4c', short: '4c' }] },
+        { id: 'classes', data_rows: [{ id: 'c1', name: '2a', short: '2a' }, { id: 'c4', name: '5d', short: '5d' }] },
         { id: 'groups', data_rows: [
           { id: 'g4all', classid: 'c4', name: 'Terve klass', entireclass: true },
           { id: 'g4p', classid: 'c4', name: 'Poisid', entireclass: false },
@@ -56,8 +56,8 @@ const tables = edupageTables(answer);
 describe('the EduPage timetable', () => {
   it('reads bells in order with zero-padded times', () => {
     expect(edupageBells(tables)).toEqual([['08:00', '08:45'], ['08:55', '09:40'], ['09:50', '10:35'], ['10:50', '11:35']]);
-    expect(classNames(tables)).toEqual(['1b', '4c']);
-    expect(groupNames(tables, '4C')).toEqual(['Poisid', 'Tüdrukud']);
+    expect(classNames(tables)).toEqual(['2a', '5d']);
+    expect(groupNames(tables, '5D')).toEqual(['Poisid', 'Tüdrukud']);
   });
 
   it('maps EduPage subject names onto the app subjects', () => {
@@ -72,26 +72,26 @@ describe('the EduPage timetable', () => {
   });
 
   it('builds a class week: double lessons fill both bells, second-week cards are skipped', () => {
-    expect(classWeek(tables, '1b').days).toEqual([[null, 'Matemaatika', 'Eesti keel', 'Eesti keel'], [], [], [], []]);
+    expect(classWeek(tables, '2a').days).toEqual([[null, 'Matemaatika', 'Eesti keel', 'Eesti keel'], [], [], [], []]);
   });
 
   it('takes every group by default, and follows a chosen group', () => {
-    const week = classWeek(tables, '4c');
+    const week = classWeek(tables, '5d');
     expect(week.days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
     expect(week.splits).toEqual(['T 1. tund: Kunst / tööõpetus (rühmades ka Kehaline kasvatus)']);
-    expect(classWeek(tables, '4c', ['Poisid']).days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
-    expect(classWeek(tables, '4c', ['tüdrukud']).days[1]).toEqual(['Kehaline kasvatus', 'Inimeseõpetus']);
-    expect(() => classWeek(tables, '4c', ['Rühm 3'])).toThrow(/no group/);
-    expect(() => classWeek(tables, '9z')).toThrow(/Classes: 1b, 4c/);
+    expect(classWeek(tables, '5d', ['Poisid']).days[1]).toEqual(['Kunst / tööõpetus', 'Inimeseõpetus']);
+    expect(classWeek(tables, '5d', ['tüdrukud']).days[1]).toEqual(['Kehaline kasvatus', 'Inimeseõpetus']);
+    expect(() => classWeek(tables, '5d', ['Rühm 3'])).toThrow(/no group/);
+    expect(() => classWeek(tables, '9z')).toThrow(/Classes: 2a, 5d/);
   });
 
   it('leaves out subjects the child does not take, keeping a subject that shares the slot', () => {
-    expect(classWeek(tables, '1b', [], ['matemaatika']).days[0]).toEqual([null, null, 'Eesti keel', 'Eesti keel']);
-    expect(classWeek(tables, '1b', [], ['Eesti keel']).days[0]).toEqual([null, 'Matemaatika']);
-    const week = classWeek(tables, '4c', [], ['Kunst/Tööõpetus']);
+    expect(classWeek(tables, '2a', [], ['matemaatika']).days[0]).toEqual([null, null, 'Eesti keel', 'Eesti keel']);
+    expect(classWeek(tables, '2a', [], ['Eesti keel']).days[0]).toEqual([null, 'Matemaatika']);
+    const week = classWeek(tables, '5d', [], ['Kunst/Tööõpetus']);
     expect(week.days[1]).toEqual(['Kehaline kasvatus', 'Inimeseõpetus']);
     expect(week.splits).toEqual([]);
-    const json = mergeIntoTimetableFile({}, tables, { kirsi: { className: '1b', skip: ['Matemaatika'] } }) as {
+    const json = mergeIntoTimetableFile({}, tables, { kirsi: { className: '2a', skip: ['Matemaatika'] } }) as {
       children: Record<string, { days: Array<{ lessons: unknown }> }>
     };
     expect(json.children.kirsi.days[0].lessons).toEqual([null, null, 'Eesti keel', 'Eesti keel']);
@@ -103,13 +103,13 @@ describe('the EduPage timetable', () => {
       bells: [['08:00', '08:45']],
       children: {
         kiur: { className: 'OLD', days: [{ lessons: ['Matemaatika'], clubs: [], bring: [] }] },
-        kirsi: { className: '1B', days: [{ lessons: [], clubs: [{ name: 'Laulukoor', start: '13:00', end: '13:45' }], bring: ['Spordiriided'] }] }
+        kirsi: { className: '2A', days: [{ lessons: [], clubs: [{ name: 'Laulukoor', start: '13:00', end: '13:45' }], bring: ['Spordiriided'] }] }
       }
     };
-    const json = mergeIntoTimetableFile(existing, tables, { kirsi: { className: '1b' } });
+    const json = mergeIntoTimetableFile(existing, tables, { kirsi: { className: '2a' } });
     const data = parseSchoolTimetable(json);
     expect(data.bells).toHaveLength(4);
-    expect(data.children.kirsi.className).toBe('1B');
+    expect(data.children.kirsi.className).toBe('2A');
     expect(data.children.kirsi.days).toHaveLength(5);
     expect(data.children.kirsi.days[0]).toEqual({
       lessons: [null, 'Matemaatika', 'Eesti keel', 'Eesti keel'],
@@ -126,7 +126,7 @@ describe('the EduPage timetable', () => {
     odd.r.dbiAccessorRes.tables[3].data_rows.push({ id: 's9', name: 'Alkeemia' });
     odd.r.dbiAccessorRes.tables[4].data_rows.push({ id: 'l9', subjectid: 's9', classids: ['c1'], groupids: [], durationperiods: 1 });
     odd.r.dbiAccessorRes.tables[5].data_rows.push({ id: 'k9', lessonid: 'l9', period: '1', days: '00010', weeks: '1' });
-    expect(() => mergeIntoTimetableFile({}, edupageTables(odd), { kirsi: { className: '1b' } })).toThrow(/Alkeemia/);
+    expect(() => mergeIntoTimetableFile({}, edupageTables(odd), { kirsi: { className: '2a' } })).toThrow(/Alkeemia/);
   });
 
   it('rejects an answer without tables', () => {
