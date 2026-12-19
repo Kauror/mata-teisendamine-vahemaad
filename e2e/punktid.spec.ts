@@ -96,7 +96,7 @@ test('a parent challenges, the board fills the phone, and a double tap places a 
   const barBox = (await page.locator('.pk-bar').boundingBox())!;
   expect(boardBox.width).toBeGreaterThanOrEqual(388);
   expect(boardBox.height).toBeGreaterThanOrEqual(844 - barBox.height - 4);
-  expect(barBox.height).toBeLessThanOrEqual(56);
+  expect(barBox.height).toBeLessThanOrEqual(42);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
 
   // No Pass and no Pane buttons; Viimane käik and Anna alla are in the bar.
@@ -104,10 +104,12 @@ test('a parent challenges, the board fills the phone, and a double tap places a 
   await expect(page.getByRole('button', { name: 'Pane' })).toHaveCount(0);
   await expect(page.locator('.pk-bar').getByRole('button', { name: 'Viimane käik' })).toBeVisible();
   await expect(page.locator('.pk-bar').getByRole('button', { name: 'Anna alla' })).toBeVisible();
+  // Small icons, each with a 44 px target through its transparent bleed.
   for (const button of await page.locator('.pk-bar .pk-icon').all()) {
     const box = (await button.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.width).toBeGreaterThanOrEqual(44);
+    const bleed = await button.evaluate((node) => -parseFloat(getComputedStyle(node, '::after').top));
+    expect(box.height + 2 * bleed).toBeGreaterThanOrEqual(44);
+    expect(box.width + 2 * bleed).toBeGreaterThanOrEqual(44);
   }
   await shot(page, 'phone-1-board');
 
@@ -115,7 +117,8 @@ test('a parent challenges, the board fills the phone, and a double tap places a 
   const target = await pointOnScreen(page, 23, 24);
   await page.mouse.click(target.x, target.y);
   await expect(page.locator('.pk-preview')).toHaveCount(1);
-  await expect(page.locator('.pk-status')).toHaveText('Puuduta uuesti, et panna');
+  // No turn or tap hints over the board (KO 19.12).
+  await expect(page.locator('.pk-status')).toHaveCount(0);
   await shot(page, 'phone-2-preview');
   const before = ((await (await page.request.get(`/api/parent/punktid/games/${gameId}?seat=kaur`)).json()) as { game: GameView }).game;
   expect(before.moveCount).toBe(game.moveCount);
@@ -123,7 +126,8 @@ test('a parent challenges, the board fills the phone, and a double tap places a 
   // Second tap on the same point places it.
   await page.mouse.click(target.x, target.y);
   await expect(page.locator('.pk-preview')).toHaveCount(0);
-  await expect(page.locator('.pk-status')).toHaveText('Kiuri kord');
+  await expect(page.locator('.pk-status')).toHaveCount(0);
+  await expect(page.locator('.pk-chip-score[data-turn=true]')).toHaveAttribute('aria-label', /^Kiur: 1, käik$/);
   const after = ((await (await page.request.get(`/api/parent/punktid/games/${gameId}?seat=kaur`)).json()) as { game: GameView }).game;
   expect(after.moveCount).toBe(game.moveCount + 1);
   expect(after.cells[24 * 45 + 23]).toBe('b');

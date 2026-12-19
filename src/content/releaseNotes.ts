@@ -31,7 +31,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Harjutuste paneelid on nüüd kõik ühesuurused: Korrutusmängu ja Nuputamise nupud on sama kõrged ja laiad kui teised kaardid ning pikk kirjeldus mahub kahele reale.',
       'Vanem saab ette teada, kui lapsel hakkavad valmis tehtud ülesanded otsa saama: Korrutusmängu viimane maailm, inglise keele ja õpiku viimane õppetükk, Kiuri lugemisküsimused ja tekstülesanded. Vanema seade saab teate (näiteks „jäänud 5 taset, ~2 päeva praeguses tempos“) ja sama on Täna vaates kaardil „Sisu hakkab otsa saama“.',
       'Uus mäng Punktid (täpimäng ruudulisel paberil), praegu ainult vanemale testimiseks: Vanem → Täna → Punktid. Kaks pereliiget mängivad 45 × 45 laual oma telefonist, käik korraga, ja kes rohkem vastase täppe sisse piirab, võidab. Lapsed seda veel ei näe.',
-      'Punktid: mängulaud täidab nüüd kogu ekraani ja seda saab suumida. Üleval on üks kitsas riba nimede, punktide ning nuppudega „Viimane käik“ ja „Anna alla“. Täpi paned nii: puuduta punkti ja siis puuduta sama punkti uuesti. „Pass“ ja „Pane“ nuppe enam pole.'
+      'Punktid: mängulaud täidab nüüd kogu ekraani ja seda saab suumida. Üleval on üks kitsas riba nimede, punktide ning nuppudega „Viimane käik“ ja „Anna alla“. Täpi paned nii: puuduta punkti ja siis puuduta sama punkti uuesti. „Pass“ ja „Pane“ nuppe ega vihjemulle enam pole, suumimisel on mõistlikud piirid ja püütud ala on läbipaistvam.'
     ]
   },
   {

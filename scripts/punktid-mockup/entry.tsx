@@ -9,8 +9,8 @@ import { END_REASON_LABELS, type GameView } from '@/lib/punktid/api';
 // sides in turn (hot seat). Built into one HTML file by
 // scripts/build-punktid-mockup.mjs.
 
-const NAMES = ['Sinine', 'Roosa'] as const;
-const STORE = 'punktid-mockup-v1';
+const NAMES = ['Kiur', 'Kirsi'] as const;
+const STORE = 'punktid-mockup-v2';
 
 type Saved = { target: number | null; moves: RecordedMove[] };
 
@@ -31,17 +31,11 @@ function App() {
   const [sheet, setSheet] = useState<'none' | 'new' | 'surrender'>(saved.moves.length === 0 ? 'new' : 'none');
   const [mode, setMode] = useState<'endless' | 'target'>(saved.target ? 'target' : 'endless');
   const [goal, setGoal] = useState(String(saved.target ?? 10));
-  const [note, setNote] = useState('');
   const [round, setRound] = useState(0);
 
   const rules = { size: PUNKTID_SIZE, target: saved.target };
   const position = useMemo(() => replay(saved.moves, rules), [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => localStorage.setItem(STORE, JSON.stringify(saved)), [saved]);
-  useEffect(() => {
-    if (!note) return;
-    const timer = setTimeout(() => setNote(''), 3000);
-    return () => clearTimeout(timer);
-  }, [note]);
 
   const running = position.result === null;
   const game: GameView = {
@@ -53,10 +47,9 @@ function App() {
   };
 
   const play = (seat: Seat, move: PunktidMove) => {
-    const outcome = applyMove(position, seat, move, rules);
+    applyMove(position, seat, move, rules);
     setSaved({ ...saved, moves: [...saved.moves, { seat, move }] });
     setPreview(null);
-    if (outcome.captured > 0) setNote(`${NAMES[outcome.captures[0].by]} püüdis ${outcome.captured === 1 ? 'ühe täpi' : `${outcome.captured} täppi`}!`);
   };
 
   const tap = (x: number, y: number) => {
@@ -73,18 +66,18 @@ function App() {
     setRound((value) => value + 1);
   };
 
-  let status: { text: string; tone: string } | null;
+  // Only the end of the game gets a line over the board (KO 19.12).
+  let status: string | null = null;
   if (!running) {
     const result = position.result!;
     const who = result.winner === null ? 'Viik' : `${NAMES[result.winner]} võitis`;
-    status = { text: `Mäng läbi: ${who} ${position.scores[0]} : ${position.scores[1]} (${END_REASON_LABELS[result.reason]})`, tone: 'info' };
-  } else if (note) status = { text: note, tone: 'turn' };
-  else status = { text: preview ? 'Puuduta uuesti, et panna' : `${NAMES[position.turn]} kord: puuduta vaba punkti`, tone: 'turn' };
+    status = `Mäng läbi: ${who} ${position.scores[0]} : ${position.scores[1]} (${END_REASON_LABELS[result.reason]})`;
+  }
 
   return (
     <main className='pk-play pk-s0-blue pk-s1-pink'>
       <header className='pk-bar'>
-        <button type='button' className='pk-icon' aria-label='Uus mäng' title='Uus mäng' onClick={() => setSheet('new')}>↺</button>
+        <button type='button' className='pk-icon' aria-label='Tagasi' title='Tagasi' onClick={() => setSheet('new')}>←</button>
         <div className='pk-chips' aria-label='Seis'>
           {([0, 1] as const).map((side) => (
             <div key={side} className={`pk-chip-score pk-score-${side}`} data-turn={running && position.turn === side ? 'true' : 'false'} data-me='false'>
@@ -100,7 +93,7 @@ function App() {
       </header>
       <div className='pk-stage'>
         <PunktidBoard key={round} game={game} preview={preview} canPlace={running && sheet === 'none'} onTap={tap} jumpSignal={jump} />
-        {status && <p className='pk-status' data-tone={status.tone} role='status'>{status.text}</p>}
+        {status && <p className='pk-status' data-tone='info' role='status'>{status}</p>}
         {sheet === 'surrender' && (
           <div className='pk-sheet' role='alertdialog' aria-label='Kinnita alla andmine'>
             <p>{NAMES[position.turn]}, kas annad alla? Mäng lõpeb ja see loetakse kaotuseks, ükskõik mis on seis.</p>
@@ -112,15 +105,15 @@ function App() {
         )}
         {sheet === 'new' && (
           <form className='pk-sheet pk-sheet-plain' onSubmit={(event) => { event.preventDefault(); startNew(); }}>
-            <p><strong>Uus mäng</strong>: üks seade, mõlemad pooled kordamööda. Sinine alustab.</p>
+            <p>Päris rakenduses viib „←“ tagasi mängude nimekirja, kus võib olla mitu pooleli mängu. Selles kavandis saad siit mängu jätkata või otsast alustada (üks seade, mõlemad pooled kordamööda, {NAMES[0]} alustab).</p>
             <label className='pk-radio'><input type='radio' name='mode' checked={mode === 'endless'} onChange={() => setMode('endless')} /> Lõputu</label>
             <label className='pk-radio'><input type='radio' name='mode' checked={mode === 'target'} onChange={() => setMode('target')} /> Kes enne kogub</label>
             {mode === 'target' && (
               <label className='pk-target'><span>Mitu punkti</span><input type='number' inputMode='numeric' min={1} max={999} value={goal} onChange={(event) => setGoal(event.target.value)} /></label>
             )}
             <div className='pk-controls'>
-              <button type='submit' className='pk-button pk-primary'>Alusta</button>
-              {saved.moves.length > 0 && <button type='button' className='pk-button' onClick={() => setSheet('none')}>Tagasi mängu</button>}
+              {saved.moves.length > 0 && <button type='button' className='pk-button pk-primary' onClick={() => setSheet('none')}>Jätka mängu</button>}
+              <button type='submit' className={`pk-button${saved.moves.length > 0 ? '' : ' pk-primary'}`}>Alusta otsast</button>
             </div>
           </form>
         )}

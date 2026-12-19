@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOffline } from '@/app/components/offline/OfflineProvider';
 import PunktidBoard from '@/app/components/punktid/PunktidBoard';
 import { initialSeat, punktidClient } from '@/app/components/punktid/punktidClient';
-import { modeLabel, OF_NAME, resultLabel } from '@/app/components/punktid/punktidText';
+import { modeLabel, resultLabel } from '@/app/components/punktid/punktidText';
 import { POLL_MS, PUNKTID_NAMES, PUNKTID_PAGES, type GameView, type PunktidPlayer } from '@/lib/punktid/api';
 import type { PunktidMove } from '@/lib/punktid/engine';
 
@@ -21,7 +21,6 @@ export default function PunktidGame({ gameId }: { gameId: string }) {
   const [seat, setSeat] = useState<PunktidPlayer | null>(null);
   const [game, setGame] = useState<GameView | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState<{ x: number; y: number } | null>(null);
   const [sending, setSending] = useState(false);
   const [confirmSurrender, setConfirmSurrender] = useState(false);
@@ -72,30 +71,18 @@ export default function PunktidGame({ gameId }: { gameId: string }) {
     };
   }, [seat, refresh]);
 
-  // A capture note shows for a moment, then the status line goes back to
-  // whose turn it is.
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(''), 3500);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
   const send = async (move: PunktidMove) => {
     if (!seat || !game) return;
     setSending(true);
-    setNotice('');
     const result = await punktidClient.move(seat, game.id, move, game.moveCount);
     setSending(false);
     setConfirmSurrender(false);
     if (result.ok) {
       const next = result.data.game;
-      const before = game.scores[game.mySeat ?? 0];
       moveCount.current = next.moveCount;
       setGame(next);
       setPreview(null);
       setError('');
-      const gained = next.scores[game.mySeat ?? 0] - before;
-      if (gained > 0) setNotice(`Püüdsid ${gained === 1 ? 'ühe täpi' : `${gained} täppi`}!`);
       return;
     }
     if (result.error.game) {
@@ -130,15 +117,12 @@ export default function PunktidGame({ gameId }: { gameId: string }) {
     else setPreview({ x, y });
   };
 
-  // One line over the board: what is going on, or what to do next.
-  let status: { text: string; tone: 'info' | 'error' | 'turn' } | null = null;
+  // One line over the board only when something is wrong or over (KO 19.12:
+  // no turn or tap hints; the glowing chip shows whose turn it is).
+  let status: { text: string; tone: 'info' | 'error' } | null = null;
   if (error) status = { text: error, tone: 'error' };
   else if (!running) status = { text: `Mäng läbi: ${resultLabel(game)}`, tone: 'info' };
   else if (!online) status = { text: 'Võrguühendus puudub. Laud on ainult vaatamiseks.', tone: 'info' };
-  else if (notice) status = { text: notice, tone: 'turn' };
-  else if (sending) status = { text: 'Panen…', tone: 'info' };
-  else if (playing && game.myTurn) status = { text: preview ? 'Puuduta uuesti, et panna' : 'Sinu kord: puuduta vaba punkti', tone: 'turn' };
-  else if (running) status = { text: game.mySeat === null ? `${OF_NAME[game.players[game.turn]]} kord · vaatad kõrvalt` : `${OF_NAME[game.players[game.turn]]} kord`, tone: 'info' };
 
   return (
     <main className={`pk-play pk-s0-${game.colors[0]} pk-s1-${game.colors[1]}`}>
