@@ -702,6 +702,22 @@ a.child-status:focus-visible{outline:3px solid var(--focus-ring);outline-offset:
 .pv-km-play strong{font-size:15px;font-weight:700}
 .pv-km-play small{font-size:12px;font-weight:500;color:var(--c-gray-300)}
 .pv-km-play:focus-visible{outline:2px solid var(--c-blue-600);outline-offset:2px}
+/* Punktid entry points (KO 19.12): the Kaur and Kairi buttons on the parent's
+   Täna view and the child's floating corner button. .pk-badge is the red
+   "games wait for your move" number on both. */
+.pk-card-title{display:inline-flex;align-items:center;gap:8px}
+.pk-title{display:flex;align-items:center;gap:10px}
+.pk-title svg{flex:0 0 auto}
+.pk-card-title svg{flex:0 0 auto}
+.pk-parent-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pk-parent-button{position:relative;min-height:60px}
+.pk-badge{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--c-red-500);color:var(--c-white);font-size:12px;font-weight:800;line-height:22px;text-align:center;box-shadow:0 0 0 2px var(--c-white)}
+.pk-fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));z-index:30;width:56px;height:56px;border-radius:18px;display:block;box-shadow:0 8px 20px rgba(29,42,82,.28);-webkit-tap-highlight-color:transparent}
+.pk-fab svg{display:block;border-radius:18px}
+.pk-fab:focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
+.pk-fab:active{transform:scale(.96)}
+/* Room under the last card, so the floating button never hides it. */
+.child-home-page:has(.pk-fab){padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .pv-np-links{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pv-done{margin:0;font-size:13.5px;color:var(--c-green-700);font-weight:600}
 .pv-kid{--c:var(--c-blue-600);border-top:3px solid var(--c)}

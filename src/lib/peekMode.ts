@@ -85,6 +85,9 @@ export function isChildWritePath(pathname: string) {
     || pathname.startsWith('/api/kaardimang/')
     // Korrutusmäng finished rounds.
     || pathname.startsWith('/api/korrutusmang/')
+    // Punktid: starting a game, a move, the dot colour (the parent's own
+    // seats live under /api/parent/punktid).
+    || pathname.startsWith('/api/punktid/')
     || pathname === '/api/tasks/complete'
     || pathname === '/api/remediation'
     || pathname.startsWith('/api/remediation/')

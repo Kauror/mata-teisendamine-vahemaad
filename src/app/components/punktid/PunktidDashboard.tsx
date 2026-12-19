@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useOffline } from '@/app/components/offline/OfflineProvider';
 import { initialSeat, punktidClient, rememberSeat } from '@/app/components/punktid/punktidClient';
 import { dayLabel, modeLabel, OF_NAME, resultLabel, whenLabel, WITH_NAME } from '@/app/components/punktid/punktidText';
+import PunktidIcon from '@/app/components/punktid/PunktidIcon';
 import {
+  childSeatOfPath,
   PUNKTID_COLOR_NAMES,
   PUNKTID_COLORS,
   PUNKTID_NAMES,
@@ -20,11 +22,13 @@ import {
   type PunktidPlayer
 } from '@/lib/punktid/api';
 
-// The Punktid front page in the parent area: the seat switch, running games
-// (waiting for your move first), challenges, the colour picker, the
-// scoreboard and the finished games.
+// The Punktid front page: running games (waiting for your move first),
+// challenges, the colour picker, the scoreboard and the finished games. In the
+// parent area it also has the seat switch; on a child's own page
+// (/kiur/punktid) the seat is that child and there is no switch.
 export default function PunktidDashboard() {
   const params = useSearchParams();
+  const childSeat = childSeatOfPath(usePathname());
   const router = useRouter();
   const { online } = useOffline();
   const [seat, setSeat] = useState<PunktidPlayer | null>(null);
@@ -102,20 +106,22 @@ export default function PunktidDashboard() {
   return (
     <main className='pk-page'>
       <div className='pk-shell'>
-        <Link className='pk-back' href='/vanem'>← Vanema ala</Link>
+        <Link className='pk-back' href={childSeat ? `/${childSeat}` : '/vanem'}>{childSeat ? '← Avalehele' : '← Vanema ala'}</Link>
         <header className='pk-head'>
-          <h1>Punktid</h1>
-          <p className='pk-muted'>Testimiseks ainult vanemale. Lapsed seda veel ei näe.</p>
+          <h1 className='pk-title'><PunktidIcon size={36} /><span>Punktid</span></h1>
+          {seat && <p className='pk-muted'>{childSeat ? `Tere, ${PUNKTID_NAMES[seat]}!` : `Mängid ${OF_NAME[seat]} kohal.`}</p>}
         </header>
 
-        <section className='pk-panel' aria-labelledby='pk-seat-title'>
-          <h2 id='pk-seat-title'>Kelle kohal mängid?</h2>
-          <div className='pk-seats' role='group' aria-label='Kelle kohal mängid'>
-            {PUNKTID_PLAYERS.map((player) => (
-              <button key={player} type='button' className='pk-chip' aria-pressed={seat === player} onClick={() => pickSeat(player)}>{PUNKTID_NAMES[player]}</button>
-            ))}
-          </div>
-        </section>
+        {!childSeat && (
+          <section className='pk-panel' aria-labelledby='pk-seat-title'>
+            <h2 id='pk-seat-title'>Kelle kohal mängid?</h2>
+            <div className='pk-seats' role='group' aria-label='Kelle kohal mängid'>
+              {PUNKTID_PLAYERS.map((player) => (
+                <button key={player} type='button' className='pk-chip' aria-pressed={seat === player} onClick={() => pickSeat(player)}>{PUNKTID_NAMES[player]}</button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {!online && <p className='pk-note' role='status'>Võrguühendus puudub. Mänge saab vaadata, aga mitte käia ega alustada.</p>}
         {error && <p className='pk-error' role='alert'>{error}</p>}

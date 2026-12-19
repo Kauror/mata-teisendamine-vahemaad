@@ -30,7 +30,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Automaatsed testid on töökindlamad.',
       'Harjutuste paneelid on nüüd kõik ühesuurused: Korrutusmängu ja Nuputamise nupud on sama kõrged ja laiad kui teised kaardid ning pikk kirjeldus mahub kahele reale.',
       'Vanem saab ette teada, kui lapsel hakkavad valmis tehtud ülesanded otsa saama: Korrutusmängu viimane maailm, inglise keele ja õpiku viimane õppetükk, Kiuri lugemisküsimused ja tekstülesanded. Vanema seade saab teate (näiteks „jäänud 5 taset, ~2 päeva praeguses tempos“) ja sama on Täna vaates kaardil „Sisu hakkab otsa saama“.',
-      'Uus mäng Punktid (täpimäng ruudulisel paberil), praegu ainult vanemale testimiseks: Vanem → Täna → Punktid. Kaks pereliiget mängivad 45 × 45 laual oma telefonist, käik korraga, ja kes rohkem vastase täppe sisse piirab, võidab. Lapsed seda veel ei näe.'
+      'Uus mäng Punktid (täpimäng ruudulisel paberil), praegu ainult vanemale testimiseks: Vanem → Täna → Punktid. Kaks pereliiget mängivad 45 × 45 laual oma telefonist, käik korraga, ja kes rohkem vastase täppe sisse piirab, võidab. Lapsed seda veel ei näe.',
+      'Punktid on nüüd ka lastele: Kiuri ja Kirsi avalehe nurgas on väike Punktide nupp ja punane number näitab, mitu mängu ootab nende käiku. Vanema Täna vaates on Punktide all eraldi nupud Kaurile ja Kairile, kumbki avab mängud kohe õige inimese kohalt ja näitab samuti punast numbrit.'
     ]
   },
   {

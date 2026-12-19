@@ -3,12 +3,20 @@ import { NextRequest } from 'next/server';
 import db from '@/lib/db';
 import { replay, type RecordedMove } from '@/lib/punktid/engine';
 import type { GameView } from '@/lib/punktid/api';
-import { dashboard, makeMove, positionOf, PunktidApiError, readGame, setColor, startGame } from '@/lib/server/punktid/games';
-import { punktidHandlers } from '@/lib/server/punktid/http';
+import { dashboard, makeMove, positionOf, PunktidApiError, readGame, setColor, startGame, waitingCounts } from '@/lib/server/punktid/games';
+import { childPunktidHandlers, punktidHandlers, punktidWaitingHandlers } from '@/lib/server/punktid/http';
 
 vi.mock('@/lib/parentAuth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/parentAuth')>()),
   hasParentSession: async () => true
+}));
+
+// Which child the device is bound to in the child-route tests (null: any).
+let boundTo: 'kiur' | 'kirsi' | null = null;
+vi.mock('@/lib/server/deviceAccess', () => ({
+  deviceDecision: async (_req: unknown, learner: string) => (
+    boundTo === null || boundTo === learner ? { ok: true } : { ok: false, code: 'device_bound', message: 'See seade on teise lapse oma.' }
+  )
 }));
 
 let counter = 0;
@@ -29,6 +37,7 @@ function dotAt(game: GameView, player: 'kiur' | 'kirsi' | 'kaur' | 'kairi', x: n
 }
 
 beforeEach(() => {
+  boundTo = null;
   db.exec('DELETE FROM punktid_moves; DELETE FROM punktid_games; DELETE FROM punktid_players;');
 });
 
@@ -200,5 +209,54 @@ describe('Punktid routes', () => {
     expect(await read.json()).toEqual({ unchanged: true, moveCount: 1 });
     const missing = await punktidHandlers.game.GET(new NextRequest(url('/games/nope?seat=kaur')), { params: Promise.resolve({ gameId: 'nope' }) });
     expect(missing.status).toBe(404);
+  });
+});
+
+describe('Punktid waiting counts', () => {
+  it('counts the running games that wait for each player, a new challenge included', () => {
+    expect(waitingCounts()).toEqual({ kiur: 0, kirsi: 0, kaur: 0, kairi: 0 });
+    const first = startGame('kaur', { opponent: 'kiur', mode: 'endless', target: null, actionId: aid() });
+    startGame('kairi', { opponent: 'kiur', mode: 'endless', target: null, actionId: aid() });
+    expect(waitingCounts()).toEqual({ kiur: 2, kirsi: 0, kaur: 0, kairi: 0 });
+    dotAt(first, 'kiur', 0, 0);
+    expect(waitingCounts()).toEqual({ kiur: 1, kirsi: 0, kaur: 1, kairi: 0 });
+    const after = readGame('kaur', first.id);
+    makeMove('kaur', first.id, { move: { kind: 'surrender' }, moveCount: 'game' in after ? after.game.moveCount : 0, actionId: aid() });
+    expect(waitingCounts()).toEqual({ kiur: 1, kirsi: 0, kaur: 0, kairi: 0 });
+  });
+});
+
+describe('Punktid child routes', () => {
+  const url = (path: string) => `https://example.test/api/punktid${path}`;
+  const post = (path: string, body: unknown) => new NextRequest(url(path), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  it('lets a child play only in their own seat, and a bound device only as its child', async () => {
+    const asParent = await childPunktidHandlers.dashboard.GET(new NextRequest(url('?seat=kaur')));
+    expect(asParent.status).toBe(400);
+
+    const started = await childPunktidHandlers.start.POST(post('/games?seat=kiur', { opponent: 'kirsi', mode: 'endless', actionId: aid() }));
+    expect(started.status).toBe(200);
+    const { game } = await started.json() as { game: GameView };
+    expect(game.players).toEqual(['kirsi', 'kiur']);
+
+    boundTo = 'kiur';
+    const params = { params: Promise.resolve({ gameId: game.id }) };
+    const asOther = await childPunktidHandlers.move.POST(post(`/games/${game.id}/moves?seat=kirsi`, { move: { kind: 'dot', x: 0, y: 0 }, moveCount: 0, actionId: aid() }), params);
+    expect(asOther.status).toBe(403);
+    // Reading stays open: the family looks at each other's games.
+    const read = await childPunktidHandlers.game.GET(new NextRequest(url(`/games/${game.id}?seat=kirsi`)), params);
+    expect(read.status).toBe(200);
+
+    boundTo = 'kirsi';
+    const moved = await childPunktidHandlers.move.POST(post(`/games/${game.id}/moves?seat=kirsi`, { move: { kind: 'dot', x: 0, y: 0 }, moveCount: 0, actionId: aid() }), params);
+    expect(moved.status).toBe(200);
+  });
+
+  it('gives a child their own red-dot count and the parent area all four', async () => {
+    startGame('kaur', { opponent: 'kirsi', mode: 'endless', target: null, actionId: aid() });
+    const child = await punktidWaitingHandlers.child.GET(new NextRequest(url('/waiting?seat=kirsi')));
+    expect(await child.json()).toEqual({ count: 1 });
+    const parent = await punktidWaitingHandlers.parent.GET();
+    expect(await parent.json()).toEqual({ counts: { kiur: 0, kirsi: 1, kaur: 0, kairi: 0 } });
   });
 });
