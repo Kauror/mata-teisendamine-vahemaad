@@ -6,7 +6,8 @@ description: Working on the Harjutaja learning app (Kauror/mata-teisendamine-vah
 # Harjutaja
 
 Estonian learning app for two children, Kiur and Kirsi. Next.js 15 App Router,
-React 19, better-sqlite3, **one** stylesheet (`src/app/globals.css`), Estonian UI
+React 19, better-sqlite3, one main stylesheet (`src/app/globals.css`) plus two
+that load only on their own pages (see "Where styles live"), Estonian UI
 text throughout. Offline/PWA matters — it is installed on real phones.
 
 ## Read this first, in this order
@@ -84,10 +85,26 @@ The surprising ones — these are not where the page suggests:
 `ChildHomeDashboard` passes the avatar/name into `DailyTasksPanel` as an
 `identity` slot, because the identity card holds all four blocks.
 
+## Where styles live
+
+- `src/app/globals.css`: tokens (`:root`) and everything a child page uses,
+  including what the parent area shares with child pages.
+- `src/app/vanem/vanem.css`: rules used only under `/vanem/**`, imported by
+  `src/app/vanem/layout.tsx`.
+- `src/app/components/korrutusmang/korrutusmang.css`: the Korrutusmäng game
+  screens, imported by the `/kiur/korrutusmang` and `/kirsi/korrutusmang` pages.
+  Its tokens (`--kmg-*`), the door card on the child page and the fact grid
+  the parent panel shares stay in `globals.css`.
+
+A new rule for a parent-only or game-only class goes in that file; anything a
+child page also renders goes in `globals.css`. These files load after
+`globals.css`, so a rule moved there wins ties it used to lose: check the
+cascade before moving a rule. `src/app/globalsCss.test.ts` reads all three.
+
 ## Conventions that are enforced
 
-**Tokens.** Every value goes in `:root` in `globals.css`. No new one-off hex
-outside `:root`, no inline styles in components. Existing families:
+**Tokens.** Every value goes in `:root` in `globals.css`, also for the two
+page-only stylesheets. No new one-off hex outside `:root`, no inline styles in components. Existing families:
 `--learner-*` (per-child colour via `data-accent="blue|pink"`), `--card-*`,
 `--page-bg`, `--identity-*`, `--pill-*`, `--achievement-*`, `--accent-icon-*`.
 
