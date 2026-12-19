@@ -19,6 +19,8 @@ import { starsTooltip, streakTooltip, trophiesTooltip } from '@/lib/metricToolti
 import { lastActivityFallback, metricLabel, metricText, METRIC_PLACEHOLDER } from '@/lib/metricDisplay';
 import { getDashboardSnapshot } from '@/lib/offline/api';
 import { MEDALS, PLAYER_NAMES, type StandingRow } from '@/lib/kaardimang/competition';
+import { TeamGoalCard } from '@/app/components/TeamGoalCard';
+import type { TeamGoalView } from '@/lib/teamGoal';
 
 type H = {
   id: number;
@@ -36,7 +38,7 @@ type H = {
 type Activity = { createdAt: string; subject: string; title: string };
 type HomeChild = { streak?: number; balance?: number; trophies?: number; recent?: H[]; latestActivity?: Activity | null };
 type KaardimangHome = { title: string; status: 'active' | 'ended'; endDate: string; daysLeftEt: string | null; standings: StandingRow[] };
-type HomeSummary = { today?: { kiur?: number; kirsi?: number }; children?: { kiur?: HomeChild; kirsi?: HomeChild }; kaardimang?: KaardimangHome | null; parentPending?: number };
+type HomeSummary = { today?: { kiur?: number; kirsi?: number }; children?: { kiur?: HomeChild; kirsi?: HomeChild }; kaardimang?: KaardimangHome | null; teamGoal?: TeamGoalView | null; parentPending?: number };
 
 // The family's map-game competition: places 1–4 and points, nothing more.
 function KaardimangStandings({ competition }: { competition: KaardimangHome }) {
@@ -159,6 +161,7 @@ export default function Home() {
   const [fromSnapshot, setFromSnapshot] = useState(false);
   const [today, setToday] = useState({ kiur: 0, kirsi: 0 });
   const [kaardimang, setKaardimang] = useState<KaardimangHome | null>(null);
+  const [teamGoal, setTeamGoal] = useState<TeamGoalView | null>(null);
   const [summaryState, setSummaryState] = useState<'loading' | 'ok' | 'failed'>('loading');
   const [parentPending, setParentPending] = useState(0);
 
@@ -197,6 +200,7 @@ export default function Home() {
         setActivity({ kiur: child('kiur')?.latestActivity ?? null, kirsi: child('kirsi')?.latestActivity ?? null });
         setToday({ kiur: summary?.today?.kiur ?? 0, kirsi: summary?.today?.kirsi ?? 0 });
         setKaardimang(summary?.kaardimang ?? null);
+        setTeamGoal(summary?.teamGoal ?? null);
         setStreaks({ kiur: child('kiur')?.streak ?? 0, kirsi: child('kirsi')?.streak ?? 0 });
         setBalances({ kiur: child('kiur')?.balance ?? 0, kirsi: child('kirsi')?.balance ?? 0 });
         setTrophies({ kiur: child('kiur')?.trophies ?? 0, kirsi: child('kirsi')?.trophies ?? 0 });
@@ -221,6 +225,7 @@ export default function Home() {
             : 'Tähti ja viimaseid harjutusi ei saanud laadida. Kontrolli internetiühendust.'}
         </p>
       ) : null}
+      {teamGoal ? <TeamGoalCard goal={teamGoal} /> : null}
       {kaardimang ? <KaardimangStandings competition={kaardimang} /> : null}
       <NoticeBoard />
       <div className='dashboard-footer-links'>

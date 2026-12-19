@@ -1,4 +1,6 @@
+import Database from 'better-sqlite3';
 import { expect, test, type Page } from './test';
+import { E2E_DB_FILE } from './config';
 import { authenticateFamily } from './auth';
 import { navigateStable } from './navigation';
 
@@ -50,7 +52,33 @@ async function dismissRecap(page: Page) {
   await expect(recapDialog(page)).toBeHidden();
 }
 
-test.beforeEach(async ({ page }) => authenticateFamily(page));
+// The recap only opens when there is something to say. Since holiday mode
+// (19.12) a missed weekend, holiday or first-ever day stays quiet, so on an
+// empty database the recap would depend on the calendar. A star each child
+// "earned" yesterday makes it open on every day the suite runs.
+function seedYesterdayStar() {
+  // Yesterday in the family's Tallinn calendar, mid-morning UTC.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Tallinn' }).format(new Date());
+  const yesterdayNoon = new Date(`${today}T10:00:00Z`);
+  yesterdayNoon.setUTCDate(yesterdayNoon.getUTCDate() - 1);
+  const sqlite = new Database(E2E_DB_FILE);
+  try {
+    for (const learner of ['kiur', 'kirsi']) {
+      const seeded = sqlite.prepare("SELECT 1 FROM point_ledger WHERE learner = ? AND description = 'e2e-recap' AND createdAt = ?").get(learner, yesterdayNoon.toISOString());
+      if (!seeded) {
+        sqlite.prepare("INSERT INTO point_ledger (learner, amount, source, description, createdAt) VALUES (?, 1, 'manual_adjustment', 'e2e-recap', ?)").run(learner, yesterdayNoon.toISOString());
+      }
+    }
+  } finally {
+    sqlite.close();
+  }
+}
+
+test.beforeEach(async ({ page }) => {
+  // After signing in: the server creates the database on its first request.
+  await authenticateFamily(page);
+  seedYesterdayStar();
+});
 
 test('a child dismissing the recap spends it, and sees no parent banner', async ({ page }) => {
   await navigateStable(page, '/kiur');

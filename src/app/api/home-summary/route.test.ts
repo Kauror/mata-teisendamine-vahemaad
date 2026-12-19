@@ -9,6 +9,7 @@ import { GET as childDashboard } from '@/app/api/child-dashboard/route';
 import { todayStandings, type DailyStandingsRow } from '@/lib/history';
 import { issueSession } from '@/lib/auth/session';
 import { getStreakFreezeState, grantStreakFreeze } from '@/lib/streakFreeze';
+import { setTeamGoalSettings } from '@/lib/teamGoal';
 
 const summaryRequest = (cookie = '') => new NextRequest('https://example.test/api/home-summary', { headers: cookie ? { cookie } : {} });
 
@@ -89,8 +90,12 @@ beforeEach(() => {
     DELETE FROM daily_leaderboard;
     DELETE FROM trophy_adjustments;
     DELETE FROM monthly_competition_awards;
+    DELETE FROM team_goal_awards;
   `);
   db.pragma('foreign_keys = ON');
+  // The seeded week reaches the sibling team goal, whose stars would move the
+  // balances these tests pin; the goal has its own tests (teamGoal.test.ts).
+  setTeamGoalSettings({ enabled: false });
   seed();
 });
 
@@ -169,8 +174,9 @@ describe('GET /api/home-summary', () => {
       .map((sql) => sql.replace(/\s+/g, ' ').trim())
       .filter((sql) => /^SELECT\b.*\bFROM daily_leaderboard\b/i.test(sql));
     expect(boardReads.some((sql) => /WHERE date = \?/.test(sql))).toBe(true);
-    // Every read is scoped: today's row, or a month for the trophies.
-    for (const sql of boardReads) expect(sql, sql).toMatch(/WHERE (date = \?|substr\(date, 1, 7\) = \?)/);
+    // Every read is scoped: today's row, a month for the trophies, or a week
+    // for the team goal.
+    for (const sql of boardReads) expect(sql, sql).toMatch(/WHERE (date = \?|substr\(date, 1, 7\) = \?|date >= \? AND date <= \?)/);
     expect(boardReads.some((sql) => /ORDER BY date DESC/.test(sql))).toBe(false);
   });
 });

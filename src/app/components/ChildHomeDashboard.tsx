@@ -8,6 +8,7 @@ import TodayExerciseGrid from '@/app/components/TodayExerciseGrid';
 import ReservedHeight from '@/app/components/ReservedHeight';
 import ChildTimetableSection from '@/app/components/ChildTimetableSection';
 import SchoolAgenda from '@/app/components/SchoolAgenda';
+import { TeamGoalLoader } from '@/app/components/TeamGoalCard';
 import KaardimangTile from '@/app/components/kaardimang/KaardimangTile';
 import { KAARDIMANG_CHILD_ENABLED, KAARDIMANG_PAGES } from '@/lib/kaardimang/api';
 import { ChildExerciseCard } from '@/lib/childExerciseCards';
@@ -84,6 +85,9 @@ export default function ChildHomeDashboard({
           loodusopetusHref={loodusopetusHref}
           completedExerciseCounts={completedExerciseCounts ?? {}}
         />
+
+        {/* Below the grid, so arriving late it never moves a tile under a finger. */}
+        <TeamGoalLoader />
 
         {KAARDIMANG_CHILD_ENABLED ? <KaardimangTile learner={child.learner} href={child.learner === 'kiur' ? KAARDIMANG_PAGES.child : KAARDIMANG_PAGES.kirsi} /> : null}
 
