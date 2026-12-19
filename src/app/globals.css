@@ -266,6 +266,16 @@
   --album-gift-bg:#fce7f3; --album-gift-line:#f9a8d4; --album-gift-ink:#831843;
   --album-diecut:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 3px 4px rgba(91,66,16,.25));
   --album-family-paper:linear-gradient(180deg,#fff7f9,#ffeef3); --album-family-line:#fbcfe8;
+
+  /* Punktid (Dots): mockup C, AMOLED black, clean and minimal (KO 19.12). Rules only in vanem/vanem.css while the game is parent-only.
+     --pk-dot-<colour> is a player's picked colour (lib/punktid/api.ts). */
+  --pk-page:#000; --pk-panel:#0a0a0a; --pk-panel-line:#2a2a2a; --pk-ink:#e8eaf0; --pk-muted:#8b90a0;
+  --pk-board:#000; --pk-grid:#2b2b2b; --pk-grid-strong:#3a3a3a;
+  --pk-button:#111; --pk-button-line:#2a2a2a; --pk-button-ink:#ddd; --pk-primary:#3d8bff; --pk-primary-ink:#000;
+  --pk-danger:#ff4d5e; --pk-danger-ink:#000; --pk-turn:#facc15; --pk-ring:#fff; --pk-error:#ff8a95;
+  --pk-radius:12px;
+  --pk-dot-blue:#3d8bff; --pk-dot-pink:#ff2f92; --pk-dot-green:#34d399; --pk-dot-orange:#ff9a3c;
+  --pk-dot-purple:#a78bfa; --pk-dot-red:#ff4d5e; --pk-dot-teal:#22d3ee; --pk-dot-yellow:#facc15;
 }
 /* Colour palette (review 10.12): every colour a rule below uses, one token
    per value. Named after the Tailwind palette where the value is one of
