@@ -4,11 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import type { GameView } from '@/lib/punktid/api';
 
 // The Punktid board: graph paper with dots on the intersections, drawn as one
-// SVG whose viewBox is the camera. At full view 45 points across a phone are
-// ~8 px apart, so it opens zoomed in round the last dot: one finger pans, two
-// fingers pinch, a wheel zooms. A tap (no drag) on a free point reports it as
-// the preview; nothing is sent from here.
+// SVG that fills the screen and whose viewBox is the camera. At full view 45
+// points across a phone are ~8 px apart, so it opens zoomed in round the last
+// dot: one finger pans, two fingers pinch, a wheel zooms. A tap (no drag) on
+// a free point is reported to the page; nothing is sent from here.
 
+// The camera: the top-left board point shown and how many board units fit
+// across. The height follows the board element's shape (`aspect` = its
+// height / width), so the board fills the whole screen, portrait or not.
 type View = { x: number; y: number; w: number };
 
 // The only "hand-drawn" touch (KO 19.12: clean, at most a very slight
@@ -16,20 +19,24 @@ type View = { x: number; y: number; w: number };
 // between two points). 0 draws straight lines.
 export const PUNKTID_JIGGLE = 0.04;
 
-const MIN_W = 7;
+const MIN_W = 6;
+// Points across a phone when a board opens (zoomed round the last move).
 const START_W = 13;
 const TAP_SLOP_PX = 10;
 
-export function clampView(view: View, size: number): View {
-  const maxW = size + 1;
+// Keeps the camera on the board. Zoomed out as far as it goes, the whole
+// board shows along the element's shorter side and is centred along the other.
+export function clampView(view: View, size: number, aspect = 1): View {
+  const full = size + 1;
+  const maxW = Math.max(full, full / aspect);
   const w = Math.min(maxW, Math.max(MIN_W, view.w));
-  const lo = -1;
-  const hi = size - w;
-  return { w, x: Math.min(hi, Math.max(lo, view.x)), y: Math.min(hi, Math.max(lo, view.y)) };
+  const h = w * aspect;
+  const axis = (start: number, span: number) => (span >= full ? (size - 1) / 2 - span / 2 : Math.min(size - span, Math.max(-1, start)));
+  return { w, x: axis(view.x, w), y: axis(view.y, h) };
 }
 
-function centredOn(x: number, y: number, w: number, size: number): View {
-  return clampView({ x: x - w / 2, y: y - w / 2, w }, size);
+function centredOn(x: number, y: number, w: number, size: number, aspect: number): View {
+  return clampView({ x: x - w / 2, y: y - (w * aspect) / 2, w }, size, aspect);
 }
 
 type Props = {
@@ -44,18 +51,46 @@ type Props = {
 export default function PunktidBoard({ game, preview, canPlace, onTap, jumpSignal }: Props) {
   const { size } = game;
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [aspect, setAspect] = useState(1);
+  const aspectRef = useRef(1);
+  const measured = useRef(false);
   const [view, setView] = useState<View>(() => {
     const focus = game.lastDot ?? { x: (size - 1) / 2, y: (size - 1) / 2 };
-    return centredOn(focus.x, focus.y, START_W, size);
+    return centredOn(focus.x, focus.y, START_W, size, 1);
   });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const [moving, setMoving] = useState(false);
   const gesture = useRef<{ startX: number; startY: number; moved: boolean; pinch: number | null }>({ startX: 0, startY: 0, moved: false, pinch: null });
 
+  // Follow the element's shape (rotation, browser bars coming and going),
+  // keeping the centre of the view where it was.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const measure = () => {
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const next = rect.height / rect.width;
+      const previous = aspectRef.current;
+      if (Math.abs(previous - next) < 0.001) return;
+      aspectRef.current = next;
+      setAspect(next);
+      // The first measure opens START_W points along the shorter side, so a
+      // tablet or a landscape screen is not zoomed in as far as a phone.
+      const first = !measured.current;
+      measured.current = true;
+      setView((view) => centredOn(view.x + view.w / 2, view.y + (view.w * previous) / 2, first ? START_W / Math.min(1, next) : view.w, size, next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [size]);
+
   useEffect(() => {
     if (jumpSignal === 0) return;
     const focus = game.lastDot;
-    if (focus) setView((current) => centredOn(focus.x, focus.y, current.w, size));
+    if (focus) setView((current) => centredOn(focus.x, focus.y, current.w, size, aspect));
     // Only the button moves the camera; a new dot from polling does not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpSignal]);
@@ -67,7 +102,7 @@ export default function PunktidBoard({ game, preview, canPlace, onTap, jumpSigna
 
   const toBoard = (clientX: number, clientY: number) => {
     const rect = svgRef.current!.getBoundingClientRect();
-    return { x: view.x + ((clientX - rect.left) / rect.width) * view.w, y: view.y + ((clientY - rect.top) / rect.height) * view.w };
+    return { x: view.x + ((clientX - rect.left) / rect.width) * view.w, y: view.y + ((clientY - rect.top) / rect.height) * view.w * aspect };
   };
 
   const zoomAround = (clientX: number, clientY: number, factor: number) => {
@@ -76,9 +111,9 @@ export default function PunktidBoard({ game, preview, canPlace, onTap, jumpSigna
       const fx = (clientX - rect.left) / rect.width;
       const fy = (clientY - rect.top) / rect.height;
       const px = current.x + fx * current.w;
-      const py = current.y + fy * current.w;
+      const py = current.y + fy * current.w * aspect;
       const w = current.w * factor;
-      return clampView({ x: px - fx * w, y: py - fy * w, w }, size);
+      return clampView({ x: px - fx * w, y: py - fy * w * aspect, w }, size, aspect);
     });
   };
 
@@ -114,7 +149,7 @@ export default function PunktidBoard({ game, preview, canPlace, onTap, jumpSigna
       const scale = unitsPerPixel();
       const dx = (event.clientX - last.x) * scale;
       const dy = (event.clientY - last.y) * scale;
-      setView((current) => clampView({ ...current, x: current.x - dx, y: current.y - dy }, size));
+      setView((current) => clampView({ ...current, x: current.x - dx, y: current.y - dy }, size, aspect));
     }
   };
 
@@ -192,7 +227,7 @@ export default function PunktidBoard({ game, preview, canPlace, onTap, jumpSigna
     <svg
       ref={svgRef}
       className={`pk-board pk-s0-${game.colors[0]} pk-s1-${game.colors[1]}`}
-      viewBox={`${view.x} ${view.y} ${view.w} ${view.w}`}
+      viewBox={`${view.x} ${view.y} ${view.w} ${view.w * aspect}`}
       role='img'
       aria-label={`Mängulaud ${size} × ${size}`}
       data-zoom={view.w.toFixed(1)}
