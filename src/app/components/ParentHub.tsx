@@ -133,6 +133,12 @@ function ParentHubView({ view, tab }: { view: ParentView; tab?: ParentHaldaTab }
             <ContentRunwayNotice />
             <ApprovalsPanel />
             <KaardimangPlayCard />
+            {/* Punktid (Dots) is parent-only while KO tests it: a plain link,
+                no data read here. */}
+            <section className='pv-card pv-km' aria-labelledby='pv-pk-title'>
+              <h2 className='pv-h' id='pv-pk-title'><span>⚫ Punktid</span><span className='pv-km-comp'>testimisel</span></h2>
+              <Link className='pv-km-play' href='/vanem/punktid'><strong>▶ Ava Punktid</strong><small>Mängi pereliikmega, käik korraga</small></Link>
+            </section>
             <TodayChildren />
             <MonthlyRace />
             <div className='pv-card pv-list-card'>

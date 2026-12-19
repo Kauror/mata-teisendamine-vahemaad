@@ -29,6 +29,7 @@ import { migration as m27 } from '@/lib/migrations/27_point_gift_client_id';
 import { migration as m28 } from '@/lib/migrations/28_team_goal';
 import { migration as m29 } from '@/lib/migrations/29_client_errors';
 import { migration as m30 } from '@/lib/migrations/30_content_runway_notices';
+import { migration as m31 } from '@/lib/migrations/31_punktid';
 
 // Every schema migration, in the order they run. A migration is never edited
 // once shipped: its id, name and checksumSource are checked against every
@@ -63,7 +64,8 @@ export const migrations: Migration[] = [
   m27,
   m28,
   m29,
-  m30
+  m30,
+  m31
 ];
 
 export type { DatabaseConnection, Migration } from '@/lib/migrations/helpers';

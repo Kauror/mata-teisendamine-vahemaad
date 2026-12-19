@@ -23,7 +23,8 @@ const PARAMS: Record<string, string> = {
   unitId: 'unit-1',
   lessonId: 'lesson-1',
   roundId: 'km_00000000-0000-4000-8000-000000000000',
-  sessionId: 'tt_00000000-0000-4000-8000-000000000000'
+  sessionId: 'tt_00000000-0000-4000-8000-000000000000',
+  gameId: 'pk_00000000-0000-4000-8000-000000000000'
 };
 
 function routeFiles(dir: string): string[] {
