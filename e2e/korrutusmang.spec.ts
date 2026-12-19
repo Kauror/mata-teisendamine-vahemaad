@@ -70,6 +70,11 @@ async function answerCurrent(page: Page) {
 
 test('a round finished offline is kept on the phone and its stars arrive exactly once', async ({ page }) => {
   test.setTimeout(90_000);
+  // The current level's node pulses forever (kmg-pulse scales it), so it is
+  // never "stable" and a click waits until the test times out. The game turns
+  // every animation off for reduced motion; this test is about the offline
+  // round, not the animation.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 375, height: 812 });
   await authenticateFamily(page);
   await switchOnForKiur(page);
