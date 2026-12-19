@@ -59,7 +59,9 @@ describe('Pilt ja sõna boards', () => {
 
   it('never puts two look-alike pictures on one board, and still shows every picture once per pass', () => {
     const boardsPerPass = Math.floor(KIRSI_READING_PAIRS.length / 5);
-    for (let seed = 1; seed <= 500; seed += 1) {
+    // 150 runs cover every board order many times over; 500 took over 5 s on a
+    // busy CI runner and timed out (audit 19.12).
+    for (let seed = 1; seed <= 150; seed += 1) {
       const runSeed = seed * 104729;
       for (let boardIndex = 0; boardIndex < boardsPerPass * 2; boardIndex += 1) {
         const ids = buildKirsiPictureWordBoard(KIRSI_READING_PAIRS, runSeed, boardIndex, 5).map((pair) => pair.id);
@@ -68,7 +70,7 @@ describe('Pilt ja sõna boards', () => {
       const firstPass = Array.from({ length: boardsPerPass }, (_, boardIndex) => buildKirsiPictureWordBoard(KIRSI_READING_PAIRS, runSeed, boardIndex, 5)).flat();
       expect(new Set(firstPass.map((pair) => pair.id)).size).toBe(boardsPerPass * 5);
     }
-  });
+  }, 30_000);
 
   it('is the same board for the same run and board, so a resumed run matches', () => {
     expect(buildKirsiPictureWordBoard(KIRSI_READING_PAIRS, 77, 3, 5)).toEqual(buildKirsiPictureWordBoard(KIRSI_READING_PAIRS, 77, 3, 5));

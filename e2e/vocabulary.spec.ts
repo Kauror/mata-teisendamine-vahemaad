@@ -62,9 +62,12 @@ async function promptText(page: Page) {
   return (await page.locator('.vocab-prompt-word').textContent())?.trim() ?? '';
 }
 
-test('parent imports units and Kiur studies, tests, passes and practises', async ({ page, browserName }) => {
+test('parent imports units and Kiur studies, tests, passes and practises', async ({ page, browserName }, testInfo) => {
   test.setTimeout(150_000);
-  const first = browserName === 'webkit' ? 201 : 101;
+  // Every attempt imports its own unit numbers. The database is shared by the
+  // whole run, so a retry that reused them would find its units already
+  // published and could never pass (CI 19.12).
+  const first = (browserName === 'webkit' ? 201 : 101) + testInfo.retry * 10;
 
   await authenticateFamily(page);
   await signInAsParent(page);
