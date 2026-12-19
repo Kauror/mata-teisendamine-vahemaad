@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { chromium, type FullConfig } from '@playwright/test';
+import { chromium, webkit, type Browser, type FullConfig } from '@playwright/test';
 import { E2E_DB_DIR, E2E_DB_FILE } from './config';
 
 // Routes that compile slowly on a cold `next dev`. A test that is the first to
@@ -23,8 +23,26 @@ export const WARM_ROUTES = [
   '/kiur/loodusopetus/opik/warmup/lugemine/warmup'
 ];
 
+// A CI shard installs only the browser it tests (WebKit shards have no
+// Chromium), so use whichever one is there. The compile happens on the
+// server, so any browser warms it.
+async function launchAnyBrowser(): Promise<Browser | null> {
+  for (const type of [chromium, webkit]) {
+    try {
+      return await type.launch();
+    } catch {
+      // Not installed on this machine; try the next one.
+    }
+  }
+  return null;
+}
+
 async function warmRoutes(baseURL: string) {
-  const browser = await chromium.launch();
+  const browser = await launchAnyBrowser();
+  if (!browser) {
+    console.warn('[e2e warm-up] no browser could be launched; skipping warm-up');
+    return;
+  }
   try {
     const page = await browser.newPage({ baseURL });
     // Every page is behind the family passphrase: without it the middleware
