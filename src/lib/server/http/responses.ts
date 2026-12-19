@@ -3,6 +3,7 @@ import { isLearner } from '@/lib/shared/types';
 import { ParentAuthRequiredError, parentAuthRequiredResponse } from '@/lib/server/http/parentGuard';
 import { DEFAULT_JSON_BODY_BYTES } from '@/lib/server/http/jsonRequest';
 import { publicErrorMessage, readJsonBody } from '@/lib/server/http/requestValidation';
+import { logServerError } from '@/lib/server/errorLog';
 import type { Learner } from '@/lib/tasks';
 
 // HTTP glue shared by the API routes (audit 4.12 P3). Known domain errors keep
@@ -32,6 +33,7 @@ export function publicErrorResponse(error: unknown, fallback: string, status: 40
 // mapping found no known error.
 export function serverErrorResponse(label: string, error: unknown) {
   console.error(`${label} request failed`, error);
+  void logServerError(label, error);
   return NextResponse.json({ code: 'server_error', message: SERVER_ERROR_MESSAGE }, { status: 500 });
 }
 

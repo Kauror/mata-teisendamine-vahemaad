@@ -10,6 +10,8 @@ import { navigateStable } from './navigation';
 // trophy line (monthly prize).
 
 const ON_OPEN = [
+  // Browser errors on the phones in the last 7 days (audit 19.12), shown only when any.
+  '/api/parent/client-errors',
   '/api/parent/dashboard',
   // Täna asks to bind this device to a child until it is bound.
   '/api/parent/device-binding',

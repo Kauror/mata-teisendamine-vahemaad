@@ -9,6 +9,7 @@ import {
   MAX_PENDING_ACTIONS_PER_SYNC,
   MAX_PENDING_ATTEMPTS_PER_SYNC,
 } from '@/lib/shared/types';
+import { logServerError } from '@/lib/server/errorLog';
 
 export const MAX_MUTATION_BODY_BYTES = 1024 * 1024;
 
@@ -303,5 +304,6 @@ export function metadataMatchesContract(attempt: Record<string, unknown>, contra
 export function publicErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && Object.getPrototypeOf(error) === Error.prototype) return error.message;
   console.error('Request failed', error);
+  void logServerError('Request', error);
   return fallback;
 }

@@ -100,3 +100,30 @@ describe('public static files (SEC-02)', () => {
     }
   });
 });
+
+// Audit 19.12 C3: the browser error reporter needs the family session and the
+// page's own Origin, and a peeking parent's phone may still report (it writes
+// only an error row, never the child's data).
+describe('browser error reports', () => {
+  const report = (headers: Record<string, string>) => middleware(new NextRequest('https://example.test/api/client-errors', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ message: 'boom' })
+  }));
+
+  it('needs the family session and the exact Origin', async () => {
+    const family = await issueSession('family', { maxAgeSeconds: 60 });
+    expect((await report({ origin: 'https://example.test' })).status).toBe(401);
+    expect((await report({ origin: 'https://evil.test', cookie: `${APP_ACCESS_COOKIE}=${family.token}` })).status).toBe(403);
+    expect((await report({ cookie: `${APP_ACCESS_COOKIE}=${family.token}` })).status).toBe(403);
+  });
+
+  it('passes with a family session, also while a parent is peeking', async () => {
+    const family = await issueSession('family', { maxAgeSeconds: 60 });
+    const parent = await issueSession('parent', { maxAgeSeconds: 60, authVersion: 1 });
+    for (const cookie of [`${APP_ACCESS_COOKIE}=${family.token}`, `${APP_ACCESS_COOKIE}=${family.token}; ${PARENT_SESSION_COOKIE}=${parent.token}`]) {
+      const response = await report({ origin: 'https://example.test', cookie });
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+    }
+  });
+});

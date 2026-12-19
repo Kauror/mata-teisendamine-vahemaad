@@ -4,6 +4,7 @@ import { Nunito } from 'next/font/google';
 import { OfflineProvider } from '@/app/components/offline/OfflineProvider';
 import { OfflineStatusBar, UpdateAvailableNotice } from '@/app/components/offline/OfflineStatusBar';
 import PeekModeBanner from '@/app/components/PeekModeBanner';
+import ClientErrorReporter from '@/app/components/ClientErrorReporter';
 
 // Self-hosted by next/font: the files land under _next/static and therefore in
 // the service worker's precache, so headings keep their face offline. A
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <UpdateAvailableNotice />
           {children}
           <OfflineStatusBar />
+          <ClientErrorReporter />
         </OfflineProvider>
       </body>
     </html>

@@ -12,3 +12,20 @@ export async function register() {
     }
   }
 }
+
+// Next.js calls this for every error a route handler, page or server action
+// throws without handling (audit 19.12 C3): it goes to the day's error log
+// next to the database too. Errors a route answers itself (serverErrorResponse)
+// are logged there and never reach this hook, so nothing is written twice.
+export async function onRequestError(
+  error: unknown,
+  request: { path: string; method: string },
+  context: { routerKind: string; routePath: string; routeType: string }
+) {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    try {
+      const { logServerError } = await import('@/lib/server/errorLog');
+      await logServerError('Next.js', error, { method: request.method, path: request.path.split('?')[0], route: context.routePath, routeType: context.routeType });
+    } catch { /* logging never breaks a response */ }
+  }
+}
