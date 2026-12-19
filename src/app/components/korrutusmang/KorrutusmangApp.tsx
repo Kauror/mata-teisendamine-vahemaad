@@ -50,7 +50,7 @@ function Crowns({ count, label }: { count: number; label?: string }) {
 }
 
 // The winding path: each row is KM_ROW px tall and its node sits KM_OFFSETS[i % 4]
-// px from the left (the same numbers as .kmg-node-row in globals.css).
+// px from the left (the same numbers as .kmg-node-row in korrutusmang.css).
 const KM_ROW = 84;
 const KM_OFFSETS = [8, 52, 92, 52];
 const KM_NODE = 64;

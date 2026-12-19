@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Small CSS regressions from audit 4.12 (P3), checked in the stylesheet itself.
-const css = readFileSync(path.join(__dirname, 'globals.css'), 'utf8');
+// Small CSS regressions from audit 4.12 (P3), checked in the stylesheets
+// themselves: globals.css plus the parts that load only on their own pages
+// (the parent area and the Korrutusmäng game), in the order a page loads them.
+const css = ['globals.css', 'vanem/vanem.css', 'components/korrutusmang/korrutusmang.css']
+  .map((file) => readFileSync(path.join(__dirname, file), 'utf8'))
+  .join('\n');
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
