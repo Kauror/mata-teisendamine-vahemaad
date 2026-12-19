@@ -88,10 +88,31 @@ describe('who a notification reaches', () => {
   });
 
   it('accepts only https push endpoints with keys', () => {
-    expect(parseSubscription(sub(1))).toEqual(sub(1));
-    expect(parseSubscription({ ...sub(1), endpoint: 'http://push.example.test/1' })).toBeNull();
+    const google = { ...sub(1), endpoint: 'https://fcm.googleapis.com/fcm/send/abc' };
+    expect(parseSubscription(google)).toEqual(google);
+    expect(parseSubscription({ ...sub(1), endpoint: 'http://fcm.googleapis.com/fcm/send/abc' })).toBeNull();
     expect(parseSubscription({ endpoint: 'https://x.test/1', keys: {} })).toBeNull();
     expect(parseSubscription(null)).toBeNull();
+  });
+
+  it('accepts only the browsers\' own push services as endpoints', () => {
+    const at = (endpoint: string) => parseSubscription({ ...sub(1), endpoint })?.endpoint ?? null;
+    for (const ok of [
+      'https://fcm.googleapis.com/fcm/send/abc',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc',
+      'https://web.push.apple.com/QGx',
+      'https://wns2-par02p.notify.windows.com/w/?token=abc'
+    ]) expect(at(ok)).toBe(ok);
+    for (const bad of [
+      'https://push.example.test/1',
+      'https://fcm.googleapis.com.evil.test/x',
+      'https://evilfcm.googleapis.com.test/x',
+      'https://notfcm.googleapis.co/x',
+      'https://192.168.1.10/x',
+      'https://localhost/x',
+      'https://fcm.googleapis.com:8443/x',
+      'https://user:pw@fcm.googleapis.com/x'
+    ]) expect(at(bad), bad).toBeNull();
   });
 
   it('words the parent notice with the child and the chore', () => {

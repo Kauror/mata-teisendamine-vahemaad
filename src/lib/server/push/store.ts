@@ -48,12 +48,29 @@ function save(entries: PushSubscriptionEntry[]) {
 }
 
 // Only https push-service URLs with the two keys a browser hands out.
+// The browsers' own push services. A subscription is only ever created by the
+// browser, so its endpoint is on one of these; anything else is a forged
+// request trying to make the server POST to an address of its choosing
+// (security audit 19.12, finding 6).
+const PUSH_SERVICE_HOSTS = [
+  'fcm.googleapis.com', // Chrome, Edge on Android, Samsung Internet
+  'android.googleapis.com',
+  'push.services.mozilla.com', // Firefox
+  'push.apple.com', // Safari, iPhone home-screen apps
+  'notify.windows.com' // Edge on Windows
+];
+
+export function isPushServiceHost(hostname: string) {
+  const host = hostname.toLowerCase();
+  return PUSH_SERVICE_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
+}
+
 export function parseSubscription(value: unknown): Omit<PushSubscriptionEntry, 'deviceId' | 'createdAt'> | null {
   const v = value as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
   if (!v || typeof v.endpoint !== 'string' || v.endpoint.length > 2048) return null;
   let url: URL;
   try { url = new URL(v.endpoint); } catch { return null; }
-  if (url.protocol !== 'https:') return null;
+  if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password || !isPushServiceHost(url.hostname)) return null;
   const p256dh = v.keys?.p256dh;
   const auth = v.keys?.auth;
   const b64 = /^[A-Za-z0-9_-]+=*$/;
