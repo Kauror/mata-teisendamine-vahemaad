@@ -31,6 +31,7 @@ const html = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Punktid – mängitav kavand</title>
+<meta name="claude:search" content="A playable mock-up of a two-player dots encirclement game on a dark 45 by 45 graph-paper board. Both sides play in turn on one screen: tap a point for a preview dot, tap it again to place it, ring the other side's dots to capture them. Pan and pinch to zoom. Also known as Dots or Punktid.">
 <style>
 :root{--font-display:system-ui,-apple-system,"Segoe UI",sans-serif;
 ${rootTokens}
