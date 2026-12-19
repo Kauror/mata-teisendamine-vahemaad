@@ -31,8 +31,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Fail on fixable high/critical production dependency vulnerabilities
-        run: npm audit --omit=dev --audit-level=high
+      - name: Fail on moderate or worse production dependency vulnerabilities
+        run: npm audit --omit=dev --audit-level=moderate
       - name: Fail on detected secrets or high/critical deployment misconfiguration
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
