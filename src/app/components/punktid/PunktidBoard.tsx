@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { GameView } from '@/lib/punktid/api';
+import { sketchDot, sketchLine, sketchOutline } from '@/app/components/punktid/sketch';
 
 // The Punktid board: graph paper with dots on the intersections, drawn as one
 // SVG that fills the screen and whose viewBox is the camera. At full view 45
@@ -15,11 +16,6 @@ import type { GameView } from '@/lib/punktid/api';
 type View = { x: number; y: number; w: number };
 // The element's shape and width in CSS pixels, which set the zoom limits.
 type Frame = { aspect: number; px: number };
-
-// The only "hand-drawn" touch (KO 19.12: clean, at most a very slight
-// jiggle): each grid line bows by up to this many board units (1 = the gap
-// between two points). 0 draws straight lines.
-export const PUNKTID_JIGGLE = 0.04;
 
 // Zoom limits, as the gap between two points on screen (KO 19.12: zooming in
 // without end broke the board). A board opens at a comfortable tap size;
@@ -225,14 +221,9 @@ export default function PunktidBoard({ game, preview, canPlace, onTap, jumpSigna
     let thin = '';
     let strong = '';
     const end = size - 1;
-    const mid = end / 2;
     for (let i = 0; i < size; i += 1) {
-      // A fixed bow per line (no randomness: the same on every render).
-      const bowX = PUNKTID_JIGGLE * Math.sin(i * 2.3 + 0.7);
-      const bowY = PUNKTID_JIGGLE * Math.sin(i * 1.7 + 2.1);
-      const line = bowX === 0 && bowY === 0
-        ? `M${i} 0V${end}M0 ${i}H${end}`
-        : `M${i} 0Q${(i + 2 * bowX).toFixed(3)} ${mid} ${i} ${end}M0 ${i}Q${mid} ${(i + 2 * bowY).toFixed(3)} ${end} ${i}`;
+      // Hand-drawn, but the same on every render (seeded by the line).
+      const line = sketchLine(i, 0, i, end, i) + sketchLine(0, i, end, i, 1000 + i);
       if (i % 5 === 0 || i === end) strong += line;
       else thin += line;
     }
@@ -278,15 +269,15 @@ export default function PunktidBoard({ game, preview, canPlace, onTap, jumpSigna
         <path className='pk-grid' d={grid.thin} />
         <path className='pk-grid pk-grid-strong' d={grid.strong} />
         {game.captures.map((capture, index) => (
-          <polygon key={index} className={`pk-area pk-area-${capture.by}`} points={capture.outline.map(([x, y]) => `${x},${y}`).join(' ')} />
+          <path key={index} className={`pk-area pk-area-${capture.by}`} d={sketchOutline(capture.outline)} />
         ))}
         {dots.map((dot) => (dot.captured ? (
           <g key={`${dot.x}-${dot.y}`} className={`pk-dead pk-dot-${dot.seat}`}>
-            <circle cx={dot.x} cy={dot.y} r={0.22} />
+            <path d={sketchDot(dot.x, dot.y, 0.22)} />
             <path d={`M${dot.x - 0.1} ${dot.y - 0.1}L${dot.x + 0.1} ${dot.y + 0.1}M${dot.x + 0.1} ${dot.y - 0.1}L${dot.x - 0.1} ${dot.y + 0.1}`} />
           </g>
         ) : (
-          <circle key={`${dot.x}-${dot.y}`} className={`pk-dot pk-dot-${dot.seat}`} cx={dot.x} cy={dot.y} r={0.22} />
+          <path key={`${dot.x}-${dot.y}`} className={`pk-dot pk-dot-${dot.seat}`} d={sketchDot(dot.x, dot.y, 0.22)} />
         )))}
       </g>
       {game.lastDot && (
