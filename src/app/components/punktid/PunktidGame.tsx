@@ -10,8 +10,9 @@ import { modeLabel, resultLabel } from '@/app/components/punktid/punktidText';
 import { POLL_MS, PUNKTID_NAMES, PUNKTID_PAGES, type GameView, type PunktidPlayer } from '@/lib/punktid/api';
 import type { PunktidMove } from '@/lib/punktid/engine';
 
-// One Punktid game. The server is the referee: a tap only places a preview
-// dot, "Pane" sends it, and the answer is the new position. While it is the
+// One Punktid game, the board filling the screen under one slim bar (KO
+// 19.12). The server is the referee: a tap places a preview dot, a second tap
+// on it sends the move, and the answer is the new position. While it is the
 // opponent's turn the page asks for news every few seconds, and whenever the
 // app comes back to the front. Offline the board is read-only.
 export default function PunktidGame({ gameId }: { gameId: string }) {
@@ -20,7 +21,6 @@ export default function PunktidGame({ gameId }: { gameId: string }) {
   const [seat, setSeat] = useState<PunktidPlayer | null>(null);
   const [game, setGame] = useState<GameView | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState<{ x: number; y: number } | null>(null);
   const [sending, setSending] = useState(false);
   const [confirmSurrender, setConfirmSurrender] = useState(false);
@@ -74,19 +74,15 @@ export default function PunktidGame({ gameId }: { gameId: string }) {
   const send = async (move: PunktidMove) => {
     if (!seat || !game) return;
     setSending(true);
-    setNotice('');
     const result = await punktidClient.move(seat, game.id, move, game.moveCount);
     setSending(false);
     setConfirmSurrender(false);
     if (result.ok) {
       const next = result.data.game;
-      const before = game.scores[game.mySeat ?? 0];
       moveCount.current = next.moveCount;
       setGame(next);
       setPreview(null);
       setError('');
-      const gained = next.scores[game.mySeat ?? 0] - before;
-      if (gained > 0) setNotice(`Püüdsid ${gained === 1 ? 'ühe täpi' : `${gained} täppi`}!`);
       return;
     }
     if (result.error.game) {
@@ -112,39 +108,56 @@ export default function PunktidGame({ gameId }: { gameId: string }) {
   const playing = game.mySeat !== null && running;
   const canPlace = playing && game.myTurn && online && !sending;
   const names = game.players.map((player) => PUNKTID_NAMES[player]);
+  const backHref = PUNKTID_PAGES.dashboard(seat ?? undefined);
+
+  // No "Pane" button (KO 19.12): the first tap puts a preview dot, a tap on
+  // that same dot places it, a tap elsewhere moves the preview.
+  const tap = (x: number, y: number) => {
+    if (preview && preview.x === x && preview.y === y) void send({ kind: 'dot', x, y });
+    else setPreview({ x, y });
+  };
+
+  // One line over the board only when something is wrong or over (KO 19.12:
+  // no turn or tap hints; the glowing chip shows whose turn it is).
+  let status: { text: string; tone: 'info' | 'error' } | null = null;
+  if (error) status = { text: error, tone: 'error' };
+  else if (!running) status = { text: `Mäng läbi: ${resultLabel(game)}`, tone: 'info' };
+  else if (!online) status = { text: 'Võrguühendus puudub. Laud on ainult vaatamiseks.', tone: 'info' };
 
   return (
-    <main className='pk-page pk-game-page'>
-      <div className='pk-shell'>
-        <Link className='pk-back' href={PUNKTID_PAGES.dashboard(seat ?? undefined)}>← Punktid</Link>
-        <header className={`pk-scores pk-s0-${game.colors[0]} pk-s1-${game.colors[1]}`} aria-label='Seis'>
-          {[0, 1].map((side) => (
-            <div key={side} className={`pk-score pk-score-${side}`} data-turn={running && game.turn === side ? 'true' : 'false'}>
-              <span className={`pk-swatch-dot pk-dot-${side}`} aria-hidden='true' />
-              <span className='pk-score-name'>{names[side]}{game.mySeat === side ? ' (sina)' : ''}</span>
-              <strong className='pk-score-value'>{game.scores[side]}</strong>
-              {running && game.turn === side && <span className='pk-turn-pill'>{game.mySeat === side ? 'Sinu kord' : 'Käib'}</span>}
-            </div>
-          ))}
-        </header>
-        <p className='pk-muted pk-mode'>{modeLabel(game)}{game.mySeat === null ? ' · vaatad kõrvalt' : ''}</p>
-        {!running && <p className='pk-result' role='status'>Mäng läbi: {resultLabel(game)}</p>}
-        {!online && <p className='pk-note' role='status'>Võrguühendus puudub. Laud on ainult vaatamiseks.</p>}
-        {error && <p className='pk-error' role='alert'>{error}</p>}
-        {notice && <p className='pk-note' role='status'>{notice}</p>}
-
-        <PunktidBoard game={game} preview={preview} canPlace={canPlace} onTap={(x, y) => setPreview({ x, y })} jumpSignal={jump} />
-
-        <div className='pk-controls'>
-          <button type='button' className='pk-button' disabled={!game.lastDot} onClick={() => setJump((value) => value + 1)}>Viimane käik</button>
-          {playing && (
-            <button type='button' className='pk-button pk-primary' disabled={!canPlace || !preview} onClick={() => preview && void send({ kind: 'dot', x: preview.x, y: preview.y })}>Pane</button>
-          )}
-          {playing && <button type='button' className='pk-button' disabled={!canPlace} onClick={() => void send({ kind: 'pass' })}>Pass</button>}
-          {playing && !confirmSurrender && <button type='button' className='pk-button' disabled={!online || sending} onClick={() => setConfirmSurrender(true)}>Anna alla</button>}
+    <main className={`pk-play pk-s0-${game.colors[0]} pk-s1-${game.colors[1]}`}>
+      <header className='pk-bar'>
+        <Link className='pk-icon' href={backHref} aria-label='Tagasi Punktide lehele'>←</Link>
+        <div className='pk-chips' aria-label='Seis'>
+          {[0, 1].map((side) => {
+            const turn = running && game.turn === side;
+            return (
+              <div
+                key={side}
+                className={`pk-chip-score pk-score-${side}`}
+                data-turn={turn ? 'true' : 'false'}
+                data-me={game.mySeat === side ? 'true' : 'false'}
+                aria-label={`${names[side]}${game.mySeat === side ? ' (sina)' : ''}: ${game.scores[side]}${turn ? ', käik' : ''}`}
+              >
+                <span className='pk-swatch-dot' aria-hidden='true' />
+                <span className='pk-chip-name' aria-hidden='true'>{names[side]}</span>
+                <strong className='pk-chip-value' aria-hidden='true'>{game.scores[side]}</strong>
+              </div>
+            );
+          })}
         </div>
+        <span className='pk-bar-mode' aria-label={`Mänguviis: ${modeLabel(game)}`}>{game.mode === 'target' && game.target ? `→${game.target}` : '∞'}</span>
+        <button type='button' className='pk-icon' aria-label='Viimane käik' title='Viimane käik' disabled={!game.lastDot} onClick={() => setJump((value) => value + 1)}>⌖</button>
+        {playing && (
+          <button type='button' className='pk-icon pk-icon-danger' aria-label='Anna alla' title='Anna alla' disabled={!online || sending} onClick={() => setConfirmSurrender(true)}>⚑</button>
+        )}
+      </header>
+
+      <div className='pk-stage'>
+        <PunktidBoard game={game} preview={preview} canPlace={canPlace} onTap={tap} jumpSignal={jump} />
+        {status && <p className='pk-status' data-tone={status.tone} role={status.tone === 'error' ? 'alert' : 'status'}>{status.text}</p>}
         {playing && confirmSurrender && (
-          <div className='pk-confirm' role='alertdialog' aria-label='Kinnita alla andmine'>
+          <div className='pk-sheet' role='alertdialog' aria-label='Kinnita alla andmine'>
             <p>Kas annad alla? Mäng lõpeb ja see loetakse kaotuseks, ükskõik mis on seis.</p>
             <div className='pk-controls'>
               <button type='button' className='pk-button pk-danger' disabled={!online || sending} onClick={() => void send({ kind: 'surrender' })}>Jah, annan alla</button>
@@ -152,7 +165,6 @@ export default function PunktidGame({ gameId }: { gameId: string }) {
             </div>
           </div>
         )}
-        {playing && game.myTurn && !preview && online && <p className='pk-muted'>Puuduta vaba punkti, siis vajuta „Pane“. Ühe sõrmega liigutad lauda, kahega suurendad.</p>}
       </div>
     </main>
   );

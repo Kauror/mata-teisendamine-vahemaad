@@ -120,8 +120,8 @@ ul.parent-school-news{list-style:none;padding-left:0}
 .kmg-stats-when{color:var(--kmg-stats-muted);font-size:12px}
 
 /* Punktid (Dots), parent-only while tested: mockup C — AMOLED black, clean
-   grid and dots, at most a very slight line jiggle (KO 19.12; the jiggle is
-   PUNKTID_JIGGLE in PunktidBoard.tsx). Tokens are --pk-* in :root. */
+   grid and dots with a slight hand-drawn feel (KO 19.12: lines look B, dots
+   look C; the amounts are constants in punktid/sketch.ts). Tokens are --pk-* in :root. */
 .pk-page{background:var(--pk-page);color:var(--pk-ink);min-height:100vh;padding:12px 10px 32px;color-scheme:dark}
 .pk-shell{max-width:640px;margin:0 auto;display:grid;gap:12px;min-width:0}
 .pk-head h1{margin:0;font-family:var(--font-display);font-size:30px;font-weight:800}
@@ -162,22 +162,34 @@ ul.parent-school-news{list-style:none;padding-left:0}
 .pk-table thead th{color:var(--pk-muted);font-weight:600}
 .pk-pairs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .pk-pairs li{display:grid;gap:2px}
-.pk-scores{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pk-score{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 8px;padding:8px 10px;border:1px solid var(--pk-panel-line);border-radius:var(--pk-radius);color:var(--pk-c)}
-.pk-score[data-turn=true]{border-color:var(--pk-c);box-shadow:0 0 0 1px var(--pk-c)}
-.pk-score-name{font-weight:700;font-size:16px;min-width:0;overflow-wrap:anywhere}
-.pk-score-value{font-family:var(--font-display);font-size:28px;line-height:1;font-weight:800}
-.pk-score .pk-turn-pill{grid-column:1 / -1;justify-self:start;border-color:var(--pk-c);color:var(--pk-c)}
-.pk-swatch-dot{inline-size:12px;block-size:12px;border-radius:50%;background:var(--pk-c)}
-.pk-mode{text-align:center}
-.pk-result{margin:0;text-align:center;font-family:var(--font-display);font-weight:800;font-size:19px}
+.pk-swatch-dot{flex:0 0 auto;inline-size:8px;block-size:8px;border-radius:50%;background:var(--pk-c)}
 .pk-controls{display:flex;flex-wrap:wrap;gap:8px}
 .pk-controls .pk-button{flex:1 1 auto}
-.pk-confirm{display:grid;gap:8px;padding:12px;border:1px solid var(--pk-danger);border-radius:var(--pk-radius)}
-.pk-confirm p{margin:0}
 /* The board: an SVG whose viewBox is the camera; touch-action none so one
    finger pans the board, not the page. */
-.pk-board{display:block;inline-size:100%;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;border:1px solid var(--pk-panel-line);border-radius:var(--pk-radius);background:var(--pk-board);cursor:crosshair}
+.pk-board{display:block;position:absolute;inset:0;inline-size:100%;block-size:100%;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--pk-board);cursor:crosshair}
+/* The game screen: one slim bar, then the board filling the rest of the
+   screen (KO 19.12). Fixed to the viewport so the page never scrolls under
+   a panning finger; safe-area insets keep it clear of notches. */
+.pk-play{position:fixed;inset:0;z-index:30;display:grid;grid-template-rows:auto minmax(0,1fr);block-size:100dvh;background:var(--pk-page);color:var(--pk-ink);color-scheme:dark;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.pk-bar{display:flex;align-items:center;gap:2px;block-size:40px;padding:0 2px;border-bottom:1px solid var(--pk-panel-line);min-width:0}
+/* Small visual icons; the 44px target is a transparent bleed past the 40px bar. */
+.pk-icon{position:relative;display:inline-grid;place-items:center;flex:0 0 36px;inline-size:36px;block-size:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:none;color:var(--pk-button-ink);font-size:16px;line-height:1;text-decoration:none;cursor:pointer}
+.pk-icon::after{content:'';position:absolute;inset:-4px}
+.pk-icon:disabled{opacity:.35;cursor:default}
+.pk-icon-danger{color:var(--pk-danger)}
+.pk-chips{display:flex;gap:4px;flex:1 1 auto;min-width:0}
+.pk-chip-score{display:flex;align-items:center;gap:5px;flex:1 1 0;min-width:0;max-inline-size:160px;min-height:26px;padding:0 8px;border:1px solid var(--pk-panel-line);border-radius:999px;color:var(--pk-c)}
+.pk-chip-score[data-turn=true]{border-color:var(--pk-c);box-shadow:0 0 8px -2px var(--pk-c)}
+.pk-chip-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:12px;color:var(--pk-ink)}
+.pk-chip-score[data-me=true] .pk-chip-name{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--pk-c)}
+.pk-chip-value{font-family:var(--font-display);font-weight:800;font-size:14px;line-height:1}
+.pk-bar-mode{flex:0 0 auto;padding:0 2px;color:var(--pk-muted);font-size:11px;font-weight:700}
+.pk-stage{position:relative;min-height:0;overflow:hidden}
+.pk-status{position:absolute;left:50%;top:6px;transform:translateX(-50%);max-inline-size:calc(100% - 24px);margin:0;padding:4px 10px;border-radius:999px;border:1px solid var(--pk-panel-line);background:var(--pk-panel);color:var(--pk-ink);font-size:13px;text-align:center;pointer-events:none}
+.pk-status[data-tone=error]{border-color:var(--pk-error);color:var(--pk-error)}
+.pk-sheet{position:absolute;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));display:grid;gap:10px;padding:14px;border:1px solid var(--pk-danger);border-radius:var(--pk-radius);background:var(--pk-panel)}
+.pk-sheet p{margin:0}
 .pk-paper{fill:var(--pk-board)}
 .pk-grid{fill:none;stroke:var(--pk-grid);stroke-width:.045;stroke-linecap:round}
 .pk-grid-strong{stroke:var(--pk-grid-strong)}
@@ -185,7 +197,7 @@ ul.parent-school-news{list-style:none;padding-left:0}
 .pk-dot-1{--pk-c:var(--pk-s1)}
 .pk-score-0{--pk-c:var(--pk-s0)}
 .pk-score-1{--pk-c:var(--pk-s1)}
-.pk-area{stroke-width:.085;stroke-linejoin:round;fill-opacity:.3}
+.pk-area{stroke-width:.085;stroke-linejoin:round;stroke-linecap:round;fill-opacity:.15}
 .pk-area-0{fill:var(--pk-s0);stroke:var(--pk-s0)}
 .pk-area-1{fill:var(--pk-s1);stroke:var(--pk-s1)}
 .pk-dot{fill:var(--pk-c)}
