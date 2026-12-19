@@ -10,6 +10,7 @@ import ChildTimetableSection from '@/app/components/ChildTimetableSection';
 import SchoolAgenda from '@/app/components/SchoolAgenda';
 import { TeamGoalLoader } from '@/app/components/TeamGoalCard';
 import KaardimangTile from '@/app/components/kaardimang/KaardimangTile';
+import PunktidFab from '@/app/components/punktid/PunktidFab';
 import { KAARDIMANG_CHILD_ENABLED, KAARDIMANG_PAGES } from '@/lib/kaardimang/api';
 import { ChildExerciseCard } from '@/lib/childExerciseCards';
 import { CHILD_PAGE_DATA_PRELOAD, childPageDataPreloads } from '@/lib/childPageData';
@@ -93,6 +94,8 @@ export default function ChildHomeDashboard({
 
         <NoticeBoard />
       </section>
+      {/* Punktid: a small floating button, not a tile (KO 19.12). */}
+      <PunktidFab learner={child.learner} />
     </main>
   );
 }

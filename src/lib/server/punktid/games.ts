@@ -243,6 +243,21 @@ export function dashboard(seat: PunktidPlayer): DashboardResponse {
   };
 }
 
+// The red dot on the Punktid buttons: for each player, how many running games
+// wait for their move. A new challenge counts too, since the challenged
+// player moves first.
+export function waitingCounts(): Record<PunktidPlayer, number> {
+  const counts = Object.fromEntries(PUNKTID_PLAYERS.map((player) => [player, 0])) as Record<PunktidPlayer, number>;
+  const rows = db.prepare(`
+    SELECT CASE turn WHEN 0 THEN player0 ELSE player1 END AS player, COUNT(*) AS waiting
+    FROM punktid_games
+    WHERE kind = 'family' AND status = 'running'
+    GROUP BY player
+  `).all() as Array<{ player: string; waiting: number }>;
+  for (const row of rows) if (isPunktidPlayer(row.player)) counts[row.player] = row.waiting;
+  return counts;
+}
+
 // ---- starting --------------------------------------------------------------
 
 export type StartInput = { opponent: unknown; mode: unknown; target: unknown; actionId: string };

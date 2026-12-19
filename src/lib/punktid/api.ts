@@ -68,17 +68,54 @@ export const END_REASON_LABELS: Record<EndReason, string> = {
   surrender: 'alla andnud'
 };
 
+// Where a Punktid page runs: the parent area (/vanem/punktid, any seat, a
+// parent session) or a child's own page (/kiur/punktid, /kirsi/punktid, the
+// family session, that child's seat only).
+export type PunktidScope = 'parent' | 'child';
+export type ChildPunktidPlayer = 'kiur' | 'kirsi';
+export const CHILD_PUNKTID_PLAYERS: ChildPunktidPlayer[] = ['kiur', 'kirsi'];
+
+export function isChildPunktidPlayer(value: unknown): value is ChildPunktidPlayer {
+  return value === 'kiur' || value === 'kirsi';
+}
+
+// The child whose Punktid page this path is, or null for any other page.
+export function childSeatOfPath(pathname: string): ChildPunktidPlayer | null {
+  const match = /^\/(kiur|kirsi)\/punktid(?:\/|$)/u.exec(pathname);
+  return match && isChildPunktidPlayer(match[1]) ? match[1] : null;
+}
+
+// In the browser the scope follows the page, so the dashboard and the board
+// need no prop for it; on the server it is the parent's.
+export function currentPunktidScope(): PunktidScope {
+  if (typeof window === 'undefined') return 'parent';
+  return childSeatOfPath(window.location.pathname) ? 'child' : 'parent';
+}
+
+const apiBase = (scope: PunktidScope) => (scope === 'child' ? '/api/punktid' : '/api/parent/punktid');
+
 export const PUNKTID_API = {
-  dashboard: (seat: PunktidPlayer) => `/api/parent/punktid?seat=${seat}`,
-  games: (seat: PunktidPlayer) => `/api/parent/punktid/games?seat=${seat}`,
-  game: (seat: PunktidPlayer, gameId: string, since?: number) => `/api/parent/punktid/games/${encodeURIComponent(gameId)}?seat=${seat}${since === undefined ? '' : `&since=${since}`}`,
-  move: (seat: PunktidPlayer, gameId: string) => `/api/parent/punktid/games/${encodeURIComponent(gameId)}/moves?seat=${seat}`,
-  color: (seat: PunktidPlayer) => `/api/parent/punktid/color?seat=${seat}`
+  dashboard: (seat: PunktidPlayer, scope = currentPunktidScope()) => `${apiBase(scope)}?seat=${seat}`,
+  games: (seat: PunktidPlayer, scope = currentPunktidScope()) => `${apiBase(scope)}/games?seat=${seat}`,
+  game: (seat: PunktidPlayer, gameId: string, since?: number, scope = currentPunktidScope()) =>
+    `${apiBase(scope)}/games/${encodeURIComponent(gameId)}?seat=${seat}${since === undefined ? '' : `&since=${since}`}`,
+  move: (seat: PunktidPlayer, gameId: string, scope = currentPunktidScope()) => `${apiBase(scope)}/games/${encodeURIComponent(gameId)}/moves?seat=${seat}`,
+  color: (seat: PunktidPlayer, scope = currentPunktidScope()) => `${apiBase(scope)}/color?seat=${seat}`,
+  // The red dot: how many running games wait for a move. The child asks for
+  // its own seat; the parent area for everyone at once.
+  childWaiting: (seat: ChildPunktidPlayer) => `/api/punktid/waiting?seat=${seat}`,
+  parentWaiting: () => '/api/parent/punktid/waiting'
 };
 
 export const PUNKTID_PAGES = {
-  dashboard: (seat?: PunktidPlayer) => (seat ? `/vanem/punktid?seat=${seat}` : '/vanem/punktid'),
-  game: (gameId: string, seat: PunktidPlayer) => `/vanem/punktid/${encodeURIComponent(gameId)}?seat=${seat}`
+  dashboard: (seat?: PunktidPlayer, scope = currentPunktidScope()) => {
+    if (scope === 'child' && isChildPunktidPlayer(seat)) return `/${seat}/punktid`;
+    return seat ? `/vanem/punktid?seat=${seat}` : '/vanem/punktid';
+  },
+  game: (gameId: string, seat: PunktidPlayer, scope = currentPunktidScope()) => {
+    if (scope === 'child' && isChildPunktidPlayer(seat)) return `/${seat}/punktid/${encodeURIComponent(gameId)}`;
+    return `/vanem/punktid/${encodeURIComponent(gameId)}?seat=${seat}`;
+  }
 };
 
 export const GAME_ID_PATTERN = /^pk_[0-9a-f-]{36}$/u;
@@ -148,3 +185,6 @@ export type GameView = GameSummary & {
 
 export type GameResponse = { game: GameView } | { unchanged: true; moveCount: number };
 export type PunktidErrorResponse = { code: PunktidErrorCode; message: string; game?: GameView };
+
+export type ChildWaitingResponse = { count: number };
+export type ParentWaitingResponse = { counts: Record<PunktidPlayer, number> };
