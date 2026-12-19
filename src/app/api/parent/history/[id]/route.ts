@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { logServerError } from '@/lib/server/errorLog';
 import { withParent } from '@/lib/server/http/parentGuard';
 import { deleteAttempt } from '@/lib/historyMaintenance';
 
@@ -17,6 +18,7 @@ export const DELETE = withParent(async (_: Request, { params }: { params: Promis
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Parent history hide failed', error);
+    void logServerError('Parent history hide', error);
     return NextResponse.json(
       { code: 'history_hide_failed', message: 'Tulemust ei saanud peita.' },
       { status: 500 }

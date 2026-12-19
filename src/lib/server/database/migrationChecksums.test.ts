@@ -33,7 +33,8 @@ const PINNED = [
   '25:korrutusmang_game:752b47c7d39560e329c56a447171faee5484b1a86cbdbbffd3c4366d22aa623e',
   '26:korrutusmang_new_crowns:6fc23d9b08cc9dbbc82510d432d2fa0c382199412927a3863765376df76ba910',
   '27:point_gift_client_id:ed5836e8e0e394747c62cf39b45d3eb4e603c5497320dc62206f97a41ac5da61',
-  '28:team_goal:3dbb2c98ab875f20879735f7552f94684a50fc974918d5d81ef702fa2b6fbd5e'
+  '28:team_goal:3dbb2c98ab875f20879735f7552f94684a50fc974918d5d81ef702fa2b6fbd5e',
+  '29:client_errors:554d7d90f456d8b86241b3e574898327a6de5447b9a0cb898d1255b4a6edbcaf'
 ].join('\n');
 
 describe('migration checksums', () => {
