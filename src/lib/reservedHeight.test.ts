@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReserve, reserveScript, reserveStorageKey } from '@/lib/reservedHeight';
+import { FIRST_VISIT_RESERVE_PX, parseReserve, reserveScript, reserveStorageKey } from '@/lib/reservedHeight';
 
 // Runs the inline script the way the browser does while parsing the page: its
 // parent is the reserved box, localStorage holds the last settled height.
@@ -23,9 +23,12 @@ describe('the space above the exercise grid is held from the first paint (audit 
     expect(runScript('512.6')).toBe('513px');
   });
 
-  it('reserves nothing on a first visit, a garbage value or blocked storage', () => {
-    expect(runScript(null)).toBe('');
-    expect(runScript('')).toBe('');
+  it('reserves a default on a first visit, before any height is stored (speed audit 19.12)', () => {
+    expect(runScript(null)).toBe(`${FIRST_VISIT_RESERVE_PX}px`);
+    expect(runScript('')).toBe(`${FIRST_VISIT_RESERVE_PX}px`);
+  });
+
+  it('reserves nothing for a garbage value or blocked storage', () => {
     expect(runScript('abc')).toBe('');
     expect(runScript('-5')).toBe('');
     expect(runScript('99999')).toBe('');

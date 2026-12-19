@@ -14,6 +14,7 @@ import { mayRecordSeenMarker, PEEK_READ_ONLY_ACTION_MESSAGE } from '@/lib/peekMo
 import { decideMilestoneNotice } from '@/lib/milestoneNotice';
 import { todayDateString } from '@/lib/appDate';
 import { childDashboardUrl } from '@/lib/childPageData';
+import { readDashboardCache, saveDashboardCache } from '@/lib/dashboardCache';
 import { achievementLabel, starsTooltip, streakTooltip, trophiesTooltip } from '@/lib/metricTooltips';
 import { metricLabel, metricText } from '@/lib/metricDisplay';
 import { Modal } from '@/app/components/Modal';
@@ -89,6 +90,14 @@ type ChildDashboard = {
   albumEnabled?: boolean;
 };
 
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 function learnerName(learner: Learner) {
   return CHILD_PROFILES[learner].genitive;
 }
@@ -102,6 +111,9 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
   const { online } = useOffline();
   const peekMode = usePeekMode();
   const [data, setData] = useState<ChildDashboard | null>(null);
+  // True while `data` is this phone's copy of an earlier answer, shown until
+  // the server answers (lib/dashboardCache.ts).
+  const [stale, setStale] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [confirmTask, setConfirmTask] = useState<ChildTask | null>(null);
@@ -122,14 +134,29 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
     if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
   }, []);
 
+  // The last answer this phone saw, at once: on a weak signal the numbers and
+  // tasks used to stay blank for seconds. Declared before the load effect, so
+  // a fresh answer always lands after it.
+  useEffect(() => {
+    const cached = readDashboardCache<ChildDashboard>(browserStorage(), learner);
+    if (!cached) return;
+    setData({ ...cached, monthlyCelebration: null });
+    setStale(true);
+  }, [learner]);
+
   const load = useCallback(() => {
     setError('');
     // Same URL as the document's preload (childPageData.ts), so the first
     // load picks up the response the browser already started fetching.
     fetch(childDashboardUrl(learner))
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then(setData)
+      .then((res) => (res.ok ? res.json() as Promise<ChildDashboard> : Promise.reject()))
+      .then((fresh) => {
+        setData(fresh);
+        setStale(false);
+        saveDashboardCache(browserStorage(), learner, fresh);
+      })
       .catch(async () => {
+        setStale(false);
         // Offline: show the last confirmed balance/streak/trophies from the cached
         // snapshot, plus today's tasks projected from the cached templates with any
         // queued local completion overlaid.
@@ -260,9 +287,9 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
   const streakDays = data?.streak ?? null;
   const trophies = data?.trophies ?? null;
   const metricState = !data && !error ? 'loading' : 'unavailable';
-  const celebration = data?.monthlyCelebration ?? null;
+  const celebration = stale ? null : data?.monthlyCelebration ?? null;
   const streakFreeze = data?.streakFreeze ?? null;
-  const freezeNotice = streakFreeze
+  const freezeNotice = streakFreeze && !stale
     ? streakFreezeNotice({ coveredDays: streakFreeze.recentlyCovered.length, held: streakFreeze.held })
     : null;
   const achievements = useMemo(() => data?.achievements ?? [], [data]);
@@ -312,6 +339,7 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
   }, [milestoneStorageKey, peekMode]);
 
   useEffect(() => {
+    if (stale) return;
     const milestone = achievements.find((achievement) => achievement.kind === 'exercise_milestone' && achievement.unlocked);
     if (!milestone) return;
     let seenMilestoneId: string | null = null;
@@ -323,7 +351,7 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
     const decision = decideMilestoneNotice({ seenMilestoneId, milestoneId: milestone.id, peekMode });
     if (decision.recordNow) recordMilestoneSeen(milestone.id);
     if (decision.show) setMilestoneNotice(milestone);
-  }, [achievements, milestoneStorageKey, peekMode, recordMilestoneSeen]);
+  }, [achievements, milestoneStorageKey, peekMode, recordMilestoneSeen, stale]);
 
   const dismissMilestone = () => {
     if (milestoneNotice) recordMilestoneSeen(milestoneNotice.id);
@@ -343,7 +371,7 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
           completed ? 'completed' : locked ? 'locked' : pending ? 'pending' : '',
           leavingId === task.assignmentId ? 'leaving' : ''
         ].filter(Boolean).join(' ')}
-        disabled={completed || locked || pending || busyId === task.assignmentId}
+        disabled={stale || completed || locked || pending || busyId === task.assignmentId}
         onClick={() => setConfirmTask(task)}
       >
         <span className='daily-check' aria-hidden>{completed ? '✓' : pending ? '⏳' : locked ? '-' : ''}</span>
@@ -387,7 +415,7 @@ export default function DailyTasksPanel({ learner, identity, afterIdentity }: { 
           <Link className='identity-action' href={`/history?child=${learner}`} aria-label='Minu ajalugu' title='Minu ajalugu'><span aria-hidden>📜</span></Link>
         </div>
 
-        <div className='daily-summary'>
+        <div className='daily-summary' data-stale={stale || undefined} aria-busy={stale || undefined}>
           <MetricTooltip className='daily-summary-metric' label={metricLabel(balance, starsTooltip, metricState)}>⭐ <strong>{metricText(balance, formatStars)}</strong></MetricTooltip>
           <MetricTooltip className='daily-summary-metric' label={metricLabel(streakDays, streakTooltip, metricState)}>🔥 <strong>{metricText(streakDays)}</strong></MetricTooltip>
           <MetricTooltip className='daily-summary-metric' label={metricLabel(trophies, trophiesTooltip, metricState)}>🏆 <strong>{metricText(trophies)}</strong></MetricTooltip>
