@@ -12,7 +12,7 @@ function ledger(amount: number, source: string, createdAt: string, effectiveDate
 }
 
 beforeEach(() => {
-  db.exec('DELETE FROM point_ledger; DELETE FROM attempts;');
+  db.exec('DELETE FROM point_ledger; DELETE FROM attempts; DELETE FROM streak_freezes;');
 });
 
 describe('yesterday points summary', () => {
@@ -63,5 +63,36 @@ describe('yesterday points summary', () => {
     const summary = getYesterdayPointsSummary('kiur', TODAY);
     expect(summary.practicedYesterday).toBe(true);
     expect(summary.hasEarnings).toBe(false);
+  });
+
+  describe('quiet miss (holiday mode)', () => {
+    const attempt = (completionDate: string) => db.prepare(`
+      INSERT INTO attempts (createdAt, category, difficulty, questionCount, score, elapsedSeconds, questions, learner, completionDate)
+      VALUES (?, 'x', 'x', 10, 1, 1, '[]', 'kiur', ?)
+    `).run(`${completionDate}T10:00:00.000Z`, completionDate);
+
+    it('is sad after a missed school day for a child who has practised before', () => {
+      attempt('2026-10-12');
+      expect(getYesterdayPointsSummary('kiur', TODAY).quietMiss).toBe(false); // 14.10 is a Wednesday
+    });
+
+    it('stays quiet after a weekend day, a school break or a child\'s first day', () => {
+      attempt('2026-10-12');
+      expect(getYesterdayPointsSummary('kiur', '2026-10-19').quietMiss).toBe(true); // yesterday Sunday
+      expect(getYesterdayPointsSummary('kiur', '2026-12-23').quietMiss).toBe(true); // in the break
+      db.exec('DELETE FROM attempts');
+      expect(getYesterdayPointsSummary('kiur', TODAY).quietMiss).toBe(true); // never practised
+    });
+
+    it('stays quiet when a streak freeze covered yesterday', () => {
+      attempt('2026-10-12');
+      db.prepare("INSERT INTO streak_freezes (learner, source, acquiredAt, coveredDate, createdAt, updatedAt) VALUES ('kiur', 'grant', '2026-10-01T00:00:00.000Z', '2026-10-14', '2026-10-01T00:00:00.000Z', '2026-10-15T00:00:00.000Z')").run();
+      expect(getYesterdayPointsSummary('kiur', TODAY).quietMiss).toBe(true);
+    });
+
+    it('is never quiet when the child did practise', () => {
+      attempt('2026-10-18');
+      expect(getYesterdayPointsSummary('kiur', '2026-10-19').quietMiss).toBe(false);
+    });
   });
 });

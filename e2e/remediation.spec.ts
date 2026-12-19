@@ -54,8 +54,8 @@ async function failEveryQuestion(page: Page) {
 // closes it before doing anything else; this is called before every attempt.
 async function dismissPointsRecap(page: Page) {
   const recap = page.locator('.task-modal-backdrop[aria-labelledby="points-recap-title"]');
-  // It renders on the first dashboard visit of a context whether or not there
-  // is anything to report, so wait for it rather than sampling for it.
+  // It renders on the first dashboard visit of a context unless yesterday was a
+  // quiet day off (holiday mode), so wait for it briefly rather than sampling.
   await recap.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
   if (await recap.count() === 0) return;
   await recap.locator('button.next-button').click();

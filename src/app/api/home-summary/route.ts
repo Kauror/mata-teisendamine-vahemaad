@@ -11,6 +11,7 @@ import { daysLeftEt } from '@/lib/kaardimang/competition';
 import { parentDecisionCount } from '@/lib/server/parentPending';
 import { isPeekingRequest } from '@/lib/server/peekRequest';
 import { LEARNERS } from '@/lib/shared/types';
+import { ensureTeamGoalAwarded, getTeamGoal } from '@/lib/teamGoal';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -40,6 +41,8 @@ export async function GET(req: NextRequest) {
   const standings = getDailyStandings(today);
   const peeking = await isPeekingRequest(req);
   if (!peeking) ensureMonthlyPrizeAwarded(today);
+  // The sibling team goal pays before the balances are read, like the monthly prize.
+  if (!peeking) ensureTeamGoalAwarded(today);
 
   const children = {} as Record<Learner, { streak: number; balance: number; trophies: number; recent: unknown[]; latestActivity: unknown }>;
   for (const learner of LEARNERS) {
@@ -65,5 +68,5 @@ export async function GET(req: NextRequest) {
 
   // Only the number of decisions waiting for the parent (the link to the
   // parent area shows it); nothing about what they are.
-  return NextResponse.json({ today: standings, children, kaardimang, parentPending: parentDecisionCount() });
+  return NextResponse.json({ today: standings, children, kaardimang, teamGoal: getTeamGoal(today), parentPending: parentDecisionCount() });
 }

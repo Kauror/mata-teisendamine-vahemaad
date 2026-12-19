@@ -2,6 +2,7 @@ import db from '@/lib/db';
 import { formatStars } from '@/lib/formatStars';
 import { questionWord } from '@/lib/history';
 import { getMonthlyPrizeStars } from '@/lib/monthlyCompetition';
+import { getTeamGoalSettings } from '@/lib/teamGoal';
 import { activeCompetition } from '@/lib/server/kaardimang/competition';
 import { hasActiveLearningExercise } from '@/lib/learningExercises';
 import { KORRUTUSMANG_EXERCISE_ID } from '@/lib/korrutusmang/exercise';
@@ -28,6 +29,7 @@ export const EARNING_LEDGER_SOURCES = {
   monthly_trophy_prize: 'kuu',
   kaardimang_prize: 'kaardimang',
   korrutusmang_prize: 'korrutusmang',
+  team_goal: 'koos',
   point_gift: 'vanem',
   manual_adjustment: 'vanem'
 } as const;
@@ -134,6 +136,16 @@ function monthSection(): PointsRuleSection {
   return { id: 'kuu', title: '🏆 Karikad ja kuu võitja', lines };
 }
 
+// The sibling team goal: what both have to do this week and what it pays.
+function teamGoalSection(): PointsRuleSection | null {
+  const goal = getTeamGoalSettings();
+  if (!goal.enabled) return null;
+  const each = goal.minEach > 0 ? `, kumbki vähemalt ${goal.minEach}` : '';
+  const lines = [`Kui Kiur ja Kirsi teevad nädalas (E–P) koos ${goal.target} harjutust${each}: mõlemale +${stars(goal.rewardStars)}.`];
+  if (goal.holidayDouble && goal.rewardStars > 0) lines.push(`Koolivaheaja nädalal on auhind topelt: mõlemale +${stars(goal.rewardStars * 2)}.`);
+  return { id: 'koos', title: '🤝 Ühine eesmärk', lines };
+}
+
 // The open Kaardimäng competition's prizes; without one, how it works.
 function kaardimangSection(today: string): PointsRuleSection {
   const competition = activeCompetition(today);
@@ -169,6 +181,7 @@ export function pointsRules(today = todayDateString()): PointsRuleSection[] {
     streakSection(),
     tasksSection(today),
     monthSection(),
+    teamGoalSection(),
     kaardimangSection(today),
     korrutusmangSection(),
     { id: 'vanem', title: '🎁 Vanemalt', lines: ['Vanem võib tähti ka kinkida või parandada.'] }

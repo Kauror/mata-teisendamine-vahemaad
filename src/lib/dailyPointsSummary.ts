@@ -2,6 +2,8 @@ import db from '@/lib/db';
 import { isoToAppDate, previousAppDate, todayDateString } from '@/lib/appDate';
 import { ledgerRowsForAppDays } from '@/lib/appDayWindow';
 import { type Learner } from '@/lib/tasks';
+import { isDayOff } from '@/lib/schoolHoliday';
+import { frozenDates } from '@/lib/streakFreeze';
 
 export type PointsBreakdownItem = {
   key: string;
@@ -15,6 +17,11 @@ export type YesterdayPointsSummary = {
   total: number;
   hasEarnings: boolean;
   practicedYesterday: boolean; // did at least one exercise, even if it earned 0 stars
+  // Nothing was done yesterday, but there is nothing to be sad about either:
+  // it was a weekend, a public holiday or a school break, a streak freeze
+  // covered it, or the child had never practised before (holiday mode, 19.12).
+  // The morning recap stays closed on such a day.
+  quietMiss: boolean;
   breakdown: PointsBreakdownItem[];
 };
 
@@ -31,6 +38,7 @@ const SOURCE_CATEGORY: Record<string, Category> = {
   real_world_task: { key: 'tasks', label: 'Päevategevused', emoji: '✅' },
   daily_task_bonus: { key: 'bonus', label: 'Päevaboonus', emoji: '🎁' },
   point_gift: { key: 'gift', label: 'Kingitused', emoji: '💝' },
+  team_goal: { key: 'team', label: 'Koos tehtud', emoji: '🤝' },
   monthly_trophy_prize: { key: 'prize', label: 'Kuu auhind', emoji: '🏆' },
   manual_adjustment: { key: 'manual', label: 'Vanema lisatud', emoji: '⭐' }
 };
@@ -45,7 +53,7 @@ function rewardV2Category(componentKey: string | null): Category | null {
   return null;
 }
 
-const CATEGORY_ORDER = ['exercises', 'streak', 'tasks', 'bonus', 'gift', 'prize', 'manual'];
+const CATEGORY_ORDER = ['exercises', 'streak', 'tasks', 'bonus', 'team', 'gift', 'prize', 'manual'];
 
 function roundTenths(value: number) {
   return Math.round(value * 10) / 10;
@@ -116,5 +124,11 @@ export function getYesterdayPointsSummary(learner: Learner, today = todayDateStr
     .all(learner, yesterday, windowStart.toISOString()) as Array<{ createdAt: string; completionDate: string | null }>;
   const practicedYesterday = attemptRows.some((row) => (row.completionDate ?? isoToAppDate(row.createdAt)) === yesterday);
 
-  return { date: yesterday, total, hasEarnings: breakdown.length > 0 && total > 0, practicedYesterday, breakdown };
+  const quietMiss = !practicedYesterday && (
+    isDayOff(yesterday)
+    || frozenDates(learner).has(yesterday)
+    || !db.prepare('SELECT 1 FROM attempts WHERE learner = ? AND COALESCE(completionDate, substr(createdAt, 1, 10)) < ? LIMIT 1').get(learner, yesterday)
+  );
+
+  return { date: yesterday, total, hasEarnings: breakdown.length > 0 && total > 0, practicedYesterday, quietMiss, breakdown };
 }

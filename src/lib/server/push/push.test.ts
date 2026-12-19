@@ -35,6 +35,20 @@ describe('practice reminder messages', () => {
     expect(practiceReminder('kirsi', '2026-12-17').url).toBe('/kirsi');
   });
 
+  it('speaks in a holiday voice during a school break, the two children apart', () => {
+    const days = Array.from({ length: 5 }, (_, i) => `2026-12-${String(21 + i).padStart(2, '0')}`);
+    for (const d of days) {
+      const kiur = practiceReminder('kiur', d);
+      const kirsi = practiceReminder('kirsi', d);
+      expect(kiur.holiday).toBe(true);
+      expect(`${kiur.title} ${kiur.body}`).toContain('Kiur');
+      expect(`${kirsi.title} ${kirsi.body}`).toContain('Kirsi');
+      expect(kiur.index).not.toBe(kirsi.index);
+    }
+    expect(new Set(days.map((d) => practiceReminder('kiur', d).index)).size).toBe(5);
+    expect(practiceReminder('kiur', '2027-01-04').holiday).toBe(false);
+  });
+
   it('reads the reminder time and its window', () => {
     expect(parseReminderTime(undefined)).toBe(17 * 60);
     expect(parseReminderTime('16:30')).toBe(16 * 60 + 30);

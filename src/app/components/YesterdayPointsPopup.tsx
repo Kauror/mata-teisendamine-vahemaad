@@ -31,13 +31,16 @@ export default function YesterdayPointsPopup({
     // An offline launch can replay a document rendered on an earlier day; its
     // recap is not about yesterday any more (audit 4.12 #16).
     if (!isRecapForYesterday(summary.date)) return;
+    // Holiday mode: a missed weekend, holiday or freeze-covered day is no
+    // reason to greet the child with a sad face.
+    if (!summary.hasEarnings && summary.quietMiss) return;
     try {
       if (window.localStorage.getItem(storageKey) === summary.date) return;
     } catch {
       // localStorage unavailable (private mode) — just show the recap.
     }
     setOpen(true);
-  }, [storageKey, summary.date]);
+  }, [storageKey, summary.date, summary.hasEarnings, summary.quietMiss]);
 
   const close = () => {
     // A peeking parent closes the recap without spending it, so the child still

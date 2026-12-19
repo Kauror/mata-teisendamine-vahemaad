@@ -7,6 +7,7 @@ import { isStickerAlbumEnabled } from '@/lib/stickerAlbum';
 import { getStreakFreezeState, settleStreakFreezes } from '@/lib/streakFreeze';
 import { studyDates } from '@/lib/studyDays';
 import { isPeekingRequest } from '@/lib/server/peekRequest';
+import { ensureTeamGoalAwarded } from '@/lib/teamGoal';
 import { parseLearner } from '@/lib/server/http/responses';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,7 @@ export async function GET(req: NextRequest) {
   // freeze. Both are idempotent and happen on the child's own next visit.
   const peeking = await isPeekingRequest(req);
   if (!peeking) ensureMonthlyPrizeAwarded(today);
+  if (!peeking) ensureTeamGoalAwarded(today);
   // Read once: freeze settlement, the streak and the weekly achievement all
   // need the child's study days, and settling never changes them.
   const dates = studyDates(learner);

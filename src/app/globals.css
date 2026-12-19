@@ -10,6 +10,10 @@
   --learner-kiur-bar:linear-gradient(90deg,#60a5fa,#2563eb);
   --learner-kirsi-bar:linear-gradient(90deg,#db2777,#f472b6);
   --leaderboard-track:#eef2ff; --leaderboard-empty:#cbd5e1;
+  /* Sibling team goal card; the holiday variant doubles as the holiday banner. */
+  --team-goal-bg:#f5f3ff; --team-goal-border:#ddd6fe; --team-goal-ink:#4c1d95;
+  --team-goal-holiday-bg:linear-gradient(135deg,#ecfeff,#eff6ff 55%,#f5f3ff); --team-goal-holiday-border:#a5f3fc;
+  --team-goal-done-bg:#f0fdf4; --team-goal-done-border:#86efac; --team-goal-done-ink:#166534;
   --marker-bg:#dcfce7; --marker-border:#86efac; --marker-ink:#15803d;
   /* Cards sit on the page with a hairline and a soft lift instead of a 2px
      outline, which reads as a form field. */
@@ -2896,6 +2900,23 @@ a.pv-btn{display:inline-flex;align-items:center;justify-content:center;text-deco
 .km-inline{display:inline-flex;align-items:center;gap:6px}
 .km-inline input{width:5em}
 .km-comp-history{margin-top:8px}
+.team-goal{background:var(--team-goal-bg);border:1px solid var(--team-goal-border);border-radius:12px;padding:9px 12px;color:var(--team-goal-ink);display:grid;gap:5px}
+.team-goal[data-holiday="true"]{background:var(--team-goal-holiday-bg);border-color:var(--team-goal-holiday-border)}
+.team-goal[data-reached="true"]{background:var(--team-goal-done-bg);border-color:var(--team-goal-done-border)}
+.team-goal p{margin:0}
+.team-goal-title{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}
+.team-goal-title strong{font-weight:800}
+.team-goal-title span{font-weight:700;opacity:.8}
+.team-goal-goal{font-size:13px;line-height:1.35}
+.team-goal-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--leaderboard-track)}
+.team-goal-bar-kiur{background:var(--learner-kiur-bar)}
+.team-goal-bar-kirsi{background:var(--learner-kirsi-bar)}
+.team-goal-bar-rest{background:var(--leaderboard-track)}
+.team-goal-counts{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;font-weight:800}
+.team-goal-counts [data-accent="blue"]{color:var(--learner-kiur)}
+.team-goal-counts [data-accent="pink"]{color:var(--learner-kirsi)}
+.team-goal-status{text-align:center;font-weight:700}
+.team-goal[data-reached="true"] .team-goal-status{color:var(--team-goal-done-ink)}
 .km-home{background:var(--c-amber-50);border:1px solid var(--c-amber-200);border-radius:12px;padding:9px 12px}
 .km-home-title{margin:0 0 4px;font-size:13px;font-weight:800;color:var(--c-amber-800);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .km-home-title span{font-weight:700;opacity:.85}

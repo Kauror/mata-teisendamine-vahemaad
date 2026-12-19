@@ -8,6 +8,7 @@ import { learnerLabel, REWARD_SCOPE_LABELS, rewardsSummary } from './format';
 import { failureMessage, jsonInit } from './parentApi';
 import type { MonthlyPrize, RewardLearnerScope, RewardRule } from './types';
 import { useParentApi, useParentResource, useParentSaving } from './useParentApi';
+import { TeamGoalSettingsCard } from './TeamGoalSettingsCard';
 
 const emptyRewardForm = {
   thresholdDays: 5,
@@ -140,6 +141,7 @@ export function RewardsPanel({ onSummary }: { onSummary: (summary: string) => vo
           </div>
         )}
       </section>
+      <TeamGoalSettingsCard />
       <section className='parent-card'>
         <h3>Õpiseeria auhinnad</h3>
         <p>Auhinnad annavad lisatähti, kui laps jõuab harjutuste tegemisel teatud päevade seeriani. Näiteks 5 päeva järjest harjutamise eest antakse boonustähed. Seeria katkemisel ja uuesti samasse piirini jõudmisel antakse auhind uuesti.</p>

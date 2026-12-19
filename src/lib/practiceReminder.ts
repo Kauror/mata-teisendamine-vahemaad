@@ -1,5 +1,6 @@
 import { CHILD_PROFILES } from '@/lib/profiles';
 import type { ChildLearner } from '@/lib/auth/deviceBinding';
+import { schoolHolidayOn } from '@/lib/schoolHoliday';
 
 // The 5 PM nudge a child's own phone gets when they have done nothing in
 // Harjutaja today. Ten messages that go round in turn, each child starting at a
@@ -20,16 +21,33 @@ const MESSAGES: Array<(name: string) => { title: string; body: string }> = [
 
 export const PRACTICE_REMINDER_COUNT = MESSAGES.length;
 
+// Holiday mode (19.12): during a school break the nudge is lighter, says it is
+// a holiday and points at the team goal, which pays double in a holiday week.
+const HOLIDAY_MESSAGES: Array<(name: string, holiday: string) => { title: string; body: string }> = [
+  (name, holiday) => ({ title: `${holiday} on käes! 🎉`, body: `${name}, puhka hästi! Üks väike harjutus ja täht on ikka sinu. ⭐` }),
+  (name) => ({ title: 'Vaheaja väljakutse 🤝', body: `${name}, kas ühine eesmärk on sel nädalal juba täis? Aita kaasa!` }),
+  (name) => ({ title: 'Puhkus, aga aju ootab mängu 🧠', body: `${name}, 5 minutit Nuputamist või Korrutusmängu?` }),
+  (name) => ({ title: 'Mõnus vaheaja päev? ❄️', body: `${name}, tee üks harjutus ja siis jälle puhkama!` }),
+  (name) => ({ title: 'Kleepsud ootavad 🎨', body: `${name}, vaheajal on aega album täis korjata. Teeme ühe harjutuse?` })
+];
+
 const OFFSET: Record<ChildLearner, number> = { kiur: 0, kirsi: 5 };
+const HOLIDAY_OFFSET: Record<ChildLearner, number> = { kiur: 0, kirsi: 2 };
 
 function dayNumber(date: string) {
   return Math.floor(Date.parse(`${date}T12:00:00Z`) / 86_400_000);
 }
 
 export function practiceReminder(learner: ChildLearner, date: string) {
+  const holiday = schoolHolidayOn(date);
+  if (holiday) {
+    const index = ((dayNumber(date) + HOLIDAY_OFFSET[learner]) % HOLIDAY_MESSAGES.length + HOLIDAY_MESSAGES.length) % HOLIDAY_MESSAGES.length;
+    const text = HOLIDAY_MESSAGES[index](CHILD_PROFILES[learner].name, holiday.name);
+    return { ...text, url: `/${learner}`, tag: `practice-reminder-${learner}`, index, holiday: true };
+  }
   const index = ((dayNumber(date) + OFFSET[learner]) % MESSAGES.length + MESSAGES.length) % MESSAGES.length;
   const text = MESSAGES[index](CHILD_PROFILES[learner].name);
-  return { ...text, url: `/${learner}`, tag: `practice-reminder-${learner}`, index };
+  return { ...text, url: `/${learner}`, tag: `practice-reminder-${learner}`, index, holiday: false };
 }
 
 // The reminder time, "HH:MM" in Tallinn. PRACTICE_REMINDER_TIME=off switches it off.
