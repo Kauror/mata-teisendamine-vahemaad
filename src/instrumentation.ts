@@ -9,6 +9,8 @@ export async function register() {
     if (process.env.NODE_ENV === 'production' && process.env.DATABASE_STARTUP_VERIFIED === '1') {
       const { startPracticeReminderLoop } = await import('@/lib/server/push/practiceReminderLoop');
       startPracticeReminderLoop();
+      const { startPracticeHistoryRetentionLoop } = await import('@/lib/server/practiceHistoryRetention');
+      startPracticeHistoryRetentionLoop();
     }
   }
 }

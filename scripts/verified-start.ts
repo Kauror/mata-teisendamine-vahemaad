@@ -3,7 +3,6 @@ import path from 'node:path';
 import { configuredDatabaseFile } from '../src/lib/db';
 import { prepareDatabaseForStartup } from '../src/lib/server/database/verification';
 import { assertProductionAuthConfigured } from '../src/lib/appAccess';
-import { assertOfflineProtocolConsistent } from '../src/lib/offline/protocol';
 import { assertProductionParentAuthReady } from '../src/lib/server/auth/parentStartup';
 import { maxOfflineAttemptAgeDays } from '../src/lib/offline/server/attemptTiming';
 import { startTimetableSyncLoop } from '../src/lib/server/timetableSync';
@@ -12,7 +11,6 @@ import { startTimetableSyncLoop } from '../src/lib/server/timetableSync';
 // verified startup sequence runs inside an async main() instead.
 async function main() {
   assertProductionAuthConfigured();
-  assertOfflineProtocolConsistent();
   maxOfflineAttemptAgeDays();
   const positiveInteger = (name: string, fallback: number) => {
     const value = process.env[name];

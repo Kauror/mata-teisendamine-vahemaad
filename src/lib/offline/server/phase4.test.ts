@@ -8,7 +8,6 @@ import { updateChildLearningExerciseStatus } from '@/lib/learningExercises';
 import { getBalance } from '@/lib/tasks';
 
 beforeAll(() => {
-  process.env.OFFLINE_PROTOCOL_V2_ENABLED = '1';
   vi.useFakeTimers({ toFake: ['Date'] });
 });
 afterAll(() => {

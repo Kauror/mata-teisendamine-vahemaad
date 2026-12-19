@@ -13,7 +13,6 @@ import { applyRewardProjectionV2, getProjectedRewardV2 } from '@/lib/server/rewa
 import { recomputeSprintQualifications } from '@/lib/sprintQualification';
 import { metadataMatchesContract, validateAttemptRecordV2 } from '@/lib/server/http/requestValidation';
 import { getOfflineRunnerCapability } from '@/lib/offline/capabilities';
-import { isOfflineProtocolV2Enabled } from '@/lib/offline/protocol';
 import { attemptIsImplausiblyFast, validateAttemptTiming } from '@/lib/offline/server/attemptTiming';
 import { isStandardMathSessionLength } from '@/lib/exercises/mathSessionLength';
 import { MATH_GENERATOR_VERSIONS, MATH_GENERATOR_VERSION_V5, MATH_GENERATOR_VERSION_V6, isMathGeneratorAtLeast, isSupportedMathGeneratorVersion } from '@/lib/exercises/mathGeneratorVersion';
@@ -95,9 +94,6 @@ type V2Preparation = {
 };
 
 function prepareV2(input: InsertAttemptInput, serverNow: string): V2Preparation | InsertAttemptResult {
-  if (!isOfflineProtocolV2Enabled()) {
-    return { status: 'rejected', reasonCode: 'client_upgrade_required', message: 'Offline protocol v2 is not enabled.' };
-  }
   const validation = validateAttemptRecordV2(input);
   if (!validation.ok) {
     return { status: 'rejected', reasonCode: validation.reasonCode, message: validation.issues.join('; ') };

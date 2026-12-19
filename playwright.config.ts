@@ -50,7 +50,6 @@ export default defineConfig({
       // Keeps compiled routes for the whole run (next.config.ts).
       HARJUTAJA_E2E_DEV: '1',
       NEXT_TELEMETRY_DISABLED: '1',
-      OFFLINE_PROTOCOL_V2_ENABLED: '1',
       APP_ORIGIN: 'http://localhost:3000',
       APP_SESSION_SECRET_CURRENT: 'e2e-session-secret-with-at-least-thirty-two-bytes',
       APP_ACCESS_PIN_HASH: 'scrypt$v=1$N=16384,r=8,p=1$CmO5D6zhaeWjWLkyuNBXgw$V1f-JtGInwY1cCau3S2iS1PdwC2Uo_2XdYCgdqdyZQs',

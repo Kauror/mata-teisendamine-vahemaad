@@ -7,7 +7,6 @@ const auditDatabase = path.resolve('.e2e-audit-data', 'audit.sqlite');
 const serverEnvironment = {
   ...process.env,
   MATHS_GAME_DB_FILE: auditDatabase,
-  OFFLINE_PROTOCOL_V2_ENABLED: '1',
   APP_ORIGIN: origin,
   APP_SESSION_SECRET_CURRENT: 'audit-session-secret-with-at-least-thirty-two-bytes',
   APP_ACCESS_PIN_HASH: 'scrypt$v=1$N=16384,r=8,p=1$CmO5D6zhaeWjWLkyuNBXgw$V1f-JtGInwY1cCau3S2iS1PdwC2Uo_2XdYCgdqdyZQs',

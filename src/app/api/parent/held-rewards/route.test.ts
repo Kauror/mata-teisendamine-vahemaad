@@ -28,7 +28,6 @@ function heldAttempt(key: string) {
 }
 
 beforeAll(() => {
-  process.env.OFFLINE_PROTOCOL_V2_ENABLED = '1';
   vi.useFakeTimers({ toFake: ['Date'] });
 });
 afterAll(() => {
