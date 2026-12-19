@@ -3,7 +3,7 @@ import type { ChildSource } from '@/lib/edupageTimetable';
 // A child's EduPage source for a manual timetable sync
 // (scripts/sync-school-timetable.ts), from the command line and what the
 // automatic checks remember. Code review 5.12: a run without --kirsi-skip used
-// to forget the remembered skip list and bring the choir back.
+// to forget the remembered skip list and bring a skipped subject back.
 //
 // - skip: the flags when given; otherwise the remembered list; `skipNone`
 //   clears it. Subjects are not class-bound, so the list survives a class change.

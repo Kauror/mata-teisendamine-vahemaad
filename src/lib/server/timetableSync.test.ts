@@ -8,11 +8,11 @@ import { applyEdupageTimetable, readSyncState, runScheduledTimetableSync, timeta
 
 type Table = { id: string; data_rows: Array<Record<string, unknown>> };
 const BELLS: Array<[string, string]> = [['08:00', '08:45'], ['08:55', '09:40'], ['09:50', '10:35'], ['10:45', '11:30'], ['11:40', '12:25'], ['12:35', '13:20']];
-// A whole school week: 1b has four lessons a day, 4c five (the example file
+// A whole school week: 2a has four lessons a day, 5d five (the example file
 // has 18 and 25 a week, so neither looks half-loaded).
 const fullWeek = (kirsiDays = '11111', kiurDays = '11111', bells = BELLS): Table[] => [
   { id: 'periods', data_rows: bells.map(([start, end], index) => ({ id: String(index + 1), period: String(index + 1), starttime: start, endtime: end })) },
-  { id: 'classes', data_rows: [{ id: 'c1', name: '1b' }, { id: 'c4', name: '4c' }] },
+  { id: 'classes', data_rows: [{ id: 'c1', name: '2a' }, { id: 'c4', name: '5d' }] },
   { id: 'subjects', data_rows: [{ id: 's1', name: 'Matemaatika' }, { id: 's2', name: 'Eesti keel' }] },
   { id: 'lessons', data_rows: [{ id: 'l1', subjectid: 's1', classids: ['c1'], durationperiods: 4 }, { id: 'l2', subjectid: 's2', classids: ['c4'], durationperiods: 5 }] },
   { id: 'cards', data_rows: [{ id: 'k1', lessonid: 'l1', period: '1', days: kirsiDays }, { id: 'k2', lessonid: 'l2', period: '1', days: kiurDays }] }
@@ -23,6 +23,10 @@ const parsed = () => edupageTables({ r: { dbiAccessorRes: { tables } } });
 
 let dir: string;
 let file: string;
+
+// The server's school config (made-up school and classes), next to the timetable.
+const writeConfig = (children: Record<string, unknown>) =>
+  fs.writeFileSync(path.join(dir, 'school.json'), JSON.stringify({ school: 'example-school', children }));
 
 beforeEach(() => {
   tables = fullWeek();
@@ -42,30 +46,66 @@ afterEach(() => {
 });
 
 describe('the scheduled timetable sync', () => {
-  it('does nothing until a manual sync has named the classes', async () => {
+  it('does nothing without the school config, even when a sync state names classes', async () => {
+    writeSyncState({ school: 'example-school', children: { kirsi: { className: '2a' } } });
     expect(await runScheduledTimetableSync(new Date('2026-12-04T10:00:00Z'), () => {})).toBe('not-configured');
     expect(fetch).not.toHaveBeenCalled();
+    expect(timetableSyncStatus()).toMatchObject({ configured: false, lastError: null });
+  });
+
+  it('stops on an invalid school config and shows why, without fetching', async () => {
+    fs.writeFileSync(path.join(dir, 'school.json'), JSON.stringify({ school: 'example-school', children: { kirsi: { grade: 2, letter: 'a' } } }));
+    const lines: string[] = [];
+    expect(await runScheduledTimetableSync(new Date('2026-12-04T10:00:00Z'), (line) => lines.push(line))).toBe('failed');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(lines[0]).toContain('children.kirsi.schoolYear');
+    expect(timetableSyncStatus()).toMatchObject({ configured: true, lastError: expect.stringContaining('children.kirsi.schoolYear') });
+  });
+
+  it('asks for the next grade once the school year turns on 1 September', async () => {
+    writeConfig({ kirsi: { grade: 2, letter: 'a', schoolYear: '2026/27' } });
+    tables = fullWeek();
+    table('classes').data_rows.push({ id: 'c3', name: '3a' });
+    table('lessons').data_rows.push({ id: 'l3', subjectid: 's2', classids: ['c3'], durationperiods: 4 });
+    table('cards').data_rows.push({ id: 'k3', lessonid: 'l3', period: '1', days: '11111' });
+    const viewerYears: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: { body: string }) => {
+      if (url.includes('getTTViewerData')) viewerYears.push((JSON.parse(init.body) as { __args: unknown[] }).__args[1]);
+      return new Response(JSON.stringify(url.includes('getTTViewerData')
+        ? { r: { regular: { timetables: [{ tt_num: '7', datefrom: '2026-09-01' }] } } }
+        : { r: { dbiAccessorRes: { tables } } }));
+    }));
+    expect(await runScheduledTimetableSync(new Date('2027-08-31T10:00:00Z'), () => {})).toBe('checked');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).children.kirsi.className).toBe('2A');
+    expect(readSyncState().children?.kirsi?.className).toBe('2a');
+    // Due again at once, whatever the schedule says (it is not what this tests).
+    writeSyncState({ ...readSyncState(), lastCheckAt: undefined, window: undefined });
+    expect(await runScheduledTimetableSync(new Date('2027-09-01T10:00:00Z'), () => {})).toBe('checked');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).children.kirsi.className).toBe('3A');
+    expect(readSyncState().children?.kirsi?.className).toBe('3a');
+    // EduPage's school year turns on the same day as the classes.
+    expect(viewerYears).toEqual([2026, 2027]);
   });
 
   it('checks when due, writes the new lessons and keeps clubs, then waits a week', async () => {
     const stateFile = timetableSyncStateFile();
     expect(stateFile).toBe(path.join(dir, 'school-timetable.sync.json'));
-    writeSyncState({ school: 'kristiine', children: { kiur: { className: '4c' }, kirsi: { className: '1b' } } });
+    writeConfig({ kiur: { grade: 5, letter: 'd', schoolYear: '2026/27' }, kirsi: { grade: 2, letter: 'a', schoolYear: '2026/27' } });
     const lines: string[] = [];
     expect(await runScheduledTimetableSync(new Date('2026-12-04T10:00:00Z'), (line) => lines.push(line))).toBe('checked');
     expect(lines).toEqual(['School timetable sync (weekly): updated from EduPage.']);
     const written = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(written.children.kirsi.className).toBe('1B');
+    expect(written.children.kirsi.className).toBe('2A');
     expect(written.children.kirsi.days[0].lessons).toEqual(['Matemaatika', 'Matemaatika', 'Matemaatika', 'Matemaatika']);
     expect(written.children.kirsi.days[0].clubs).toEqual(example.children.kirsi.days[0].clubs);
     expect(fs.existsSync(`${file}.bak`)).toBe(true);
-    expect(readSyncState(stateFile)).toMatchObject({ lastCheckAt: '2026-12-04T10:00:00.000Z', school: 'kristiine' });
+    expect(readSyncState(stateFile)).toMatchObject({ lastCheckAt: '2026-12-04T10:00:00.000Z', school: 'example-school' });
 
     expect(await runScheduledTimetableSync(new Date('2026-12-05T10:00:00Z'), () => {})).toBe('not-due');
   });
 
   it('records a failure and tries again on the next due tick', async () => {
-    writeSyncState({ school: 'kristiine', children: { kirsi: { className: '1b' } } });
+    writeConfig({ kirsi: { grade: 2, letter: 'a', schoolYear: '2026/27' } });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 503 })));
     expect(await runScheduledTimetableSync(new Date('2027-01-02T10:00:00Z'), () => {})).toBe('failed');
     expect(readSyncState()).toMatchObject({ lastError: 'EduPage getTTViewerData: HTTP 503.', window: { resume: '2027-01-04', found: false } });
@@ -74,7 +114,7 @@ describe('the scheduled timetable sync', () => {
 });
 
 describe('guards against an empty or half-filled EduPage answer (code review 5.12)', () => {
-  const configure = () => writeSyncState({ school: 'kristiine', children: { kiur: { className: '4c' }, kirsi: { className: '1b' } } });
+  const configure = () => writeConfig({ kiur: { grade: 5, letter: 'd', schoolYear: '2026/27' }, kirsi: { grade: 2, letter: 'a', schoolYear: '2026/27' } });
 
   it.each([
     ['no lessons at all', () => fullWeek('00000', '00000'), 'Kiur: EduPage gave no lessons'],
@@ -94,10 +134,10 @@ describe('guards against an empty or half-filled EduPage answer (code review 5.1
 
   it('refuses a week with far fewer lessons than the current one, unless forced', () => {
     const days = Array.from({ length: 5 }, () => ({ lessons: Array.from({ length: 8 }, () => 'Matemaatika'), clubs: [], bring: [] }));
-    fs.writeFileSync(file, JSON.stringify({ ...example, children: { ...example.children, kirsi: { className: '1B', days } } }));
-    expect(() => applyEdupageTimetable(parsed(), { kirsi: { className: '1b' } }, { file }))
+    fs.writeFileSync(file, JSON.stringify({ ...example, children: { ...example.children, kirsi: { className: '2A', days } } }));
+    expect(() => applyEdupageTimetable(parsed(), { kirsi: { className: '2a' } }, { file }))
       .toThrow('EduPage timetable looks incomplete (Kirsi: 20 lessons a week instead of 40); the current timetable was kept.');
-    expect(applyEdupageTimetable(parsed(), { kirsi: { className: '1b' } }, { file, force: true }).changed).toBe(true);
+    expect(applyEdupageTimetable(parsed(), { kirsi: { className: '2a' } }, { file, force: true }).changed).toBe(true);
   });
 
   it('a later good check clears the failure', async () => {
@@ -115,7 +155,7 @@ describe('guards against an empty or half-filled EduPage answer (code review 5.1
       const current = JSON.parse(fs.readFileSync(file, 'utf8'));
       current.children.kirsi.className = `round ${round}`;
       fs.writeFileSync(file, JSON.stringify(current));
-      applyEdupageTimetable(parsed(), { kirsi: { className: '1b' } }, { file });
+      applyEdupageTimetable(parsed(), { kirsi: { className: '2a' } }, { file });
     }
     const kept = fs.readdirSync(dir).filter((name) => name.startsWith('school-timetable.json.bak')).sort();
     expect(kept).toEqual(['school-timetable.json.bak', 'school-timetable.json.bak.1', 'school-timetable.json.bak.2', 'school-timetable.json.bak.3', 'school-timetable.json.bak.4']);
@@ -125,7 +165,7 @@ describe('guards against an empty or half-filled EduPage answer (code review 5.1
   });
 
   it('logs which subject a group split kept and remembers the list', async () => {
-    writeSyncState({ school: 'kristiine', children: { kirsi: { className: '1b' } } });
+    writeConfig({ kirsi: { grade: 2, letter: 'a', schoolYear: '2026/27' } });
     table('subjects').data_rows.push({ id: 's3', name: 'Kehaline kasvatus' });
     tables.push({ id: 'groups', data_rows: [{ id: 'g1', classid: 'c1', name: '1. rühm' }, { id: 'g2', classid: 'c1', name: '2. rühm' }] });
     table('lessons').data_rows.push({ id: 'l3', subjectid: 's3', classids: ['c1'], groupids: ['g2'] });

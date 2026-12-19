@@ -33,37 +33,59 @@ container. Without it the app runs and simply shows no timetable; the app log
 says `School timetable unavailable`. To change the timetable later, replace the
 file; the app reads it again when its modification time changes.
 
-The lessons and bell times come from the school's public EduPage timetable
-(kristiine.edupage.org/timetable). The sync script fetches them and rewrites
-the file in place, keeping each day's clubs and "what to bring" as they are.
-Inside the running container (the image has no npm):
+The lessons and bell times come from the school's public EduPage timetable.
+Which school and which classes is private too, so it lives next to the
+timetable in `data/school.json` (inside the container `/data/school.json`, or
+`SCHOOL_CONFIG_FILE`), owned by UID 1000 like the timetable. The shape, with
+made-up values, is `src/lib/schoolConfig.example.json`:
 
-```bash
-# The classes on EduPage, and the groups a class splits into (English, PE…)
-docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --list --kiur 4c --kirsi 1b
-# Show what would be written, then write it (the old file is kept as .bak)
-docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --kiur 4c --kirsi 1b --dry-run
-docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --kiur 4c --kirsi 1b
+```json
+{
+  "school": "example-school",
+  "children": {
+    "kiur": { "grade": 5, "letter": "a", "schoolYear": "2026/27" },
+    "kirsi": { "grade": 2, "letter": "a", "schoolYear": "2026/27" }
+  }
+}
 ```
 
-Lessons of every group count (English is English, whichever group). Where
+`school` is the EduPage subdomain (`<school>.edupage.org`). Each child's class
+is given once, as the grade in one school year plus the class letter; the
+sync works out the class for today, moving up a grade every 1 September, so
+nothing needs editing when a new school year starts. Without the file the
+automatic checks stay off (the app log says so at startup); an invalid file
+stops them and the parent's Today view shows why.
+
+The sync script fetches the timetable and rewrites the file in place, keeping
+each day's clubs and "what to bring" as they are. Inside the running container
+(the image has no npm):
+
+```bash
+# The classes on EduPage, and the groups the configured classes split into
+docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --list
+# Show what would be written, then write it (the old file is kept as .bak)
+docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts --dry-run
+docker compose exec app ./node_modules/.bin/tsx scripts/sync-school-timetable.ts
+```
+
+`--school`, `--kiur <class>` and `--kirsi <class>` override the config for one
+run. Lessons of every group count (English is English, whichever group). Where
 groups have different subjects at the same time, the commoner one is shown;
 `--kiur-group "<name>"` or `--kirsi-group "<name>"` narrows it to one group, and
 `--kiur-skip <subject>` or `--kirsi-skip <subject>` leaves out a subject the child
-does not take (e.g. `--kirsi-skip Mudilaskoor`); the automatic checks remember it. A
-subject the app does not know yet stops it too, naming the subject. On a
-development machine the same is `npm run timetable:sync -- …`, with
-`--file data/school-timetable.json`.
+does not take; the automatic checks remember both. A subject the app does not
+know yet stops it too, naming the subject. On a development machine the same is
+`npm run timetable:sync -- …`, with `--file data/school-timetable.json` (the
+config is then `data/school.json`).
 
-The first real (not `--dry-run`) sync remembers the classes in
-`data/school-timetable.sync.json`, and from then on the server checks EduPage
-by itself: every day from three days before each school holiday ends until the
-timetable on EduPage changes (or two weeks into the term, if it doesn't), and
-once a week the rest of the time. The holidays are `SCHOOL_HOLIDAYS` in
-`src/lib/schoolTimetable.ts`; add the next school year's when they are
-announced. The app log says `School timetable sync …` on each check, and a
-failed check is kept as `lastError` in the sync file. Set
-`SCHOOL_TIMETABLE_SYNC=off` to stop the checks.
+While the school config exists, the server checks EduPage by itself: every day
+from three days before each school holiday ends until the timetable on EduPage
+changes (or two weeks into the term, if it doesn't), and once a week the rest
+of the time. The holidays are `SCHOOL_HOLIDAYS` in `src/lib/schoolTimetable.ts`;
+add the next school year's when they are announced. The app log says
+`School timetable sync …` on each check, and a failed check is kept as
+`lastError` in `data/school-timetable.sync.json`, next to the remembered groups
+and skipped subjects. Set `SCHOOL_TIMETABLE_SYNC=off` to stop the checks.
 
 ## Credentials and exact origin
 

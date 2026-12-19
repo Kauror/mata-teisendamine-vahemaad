@@ -2,17 +2,22 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { isoToAppDate } from '@/lib/appDate';
 import { edupageTables, mergeIntoTimetableFile, type ChildSource, type EdupageTables } from '@/lib/edupageTimetable';
+import { classNamesOn, schoolYearOf, type SchoolConfig } from '@/lib/schoolConfig';
 import { parseSchoolTimetable } from '@/lib/schoolTimetable';
+import { readSchoolConfig, schoolConfigFile } from '@/lib/server/schoolConfigFile';
 import { schoolTimetableFile } from '@/lib/server/schoolTimetableFile';
+import { childSource } from '@/lib/timetableSyncSources';
 import { afterCheck, syncDecision, type SyncScheduleState } from '@/lib/timetableSyncSchedule';
 import type { Learner } from '@/lib/shared/types';
 
 // Fetching the school's EduPage timetable and writing it into
 // school-timetable.json, by hand (scripts/sync-school-timetable.ts) or on a
 // schedule (startTimetableSyncLoop, from scripts/verified-start.ts). The
-// schedule's state and the children's classes live next to the timetable in
-// school-timetable.sync.json; a manual sync writes them there, which is what
-// switches the automatic checks on.
+// school and the children's classes come from the server's school config
+// (lib/server/schoolConfigFile.ts), which is what switches the automatic checks
+// on; the class follows the school year by itself. The schedule's state, the
+// remembered groups and skipped subjects live next to the timetable in
+// school-timetable.sync.json.
 
 const appDateOf = (now: Date) => isoToAppDate(now.toISOString()) ?? '';
 
@@ -53,7 +58,7 @@ export function writeSyncState(state: SyncState, file = timetableSyncStateFile()
 }
 
 async function call(school: string, func: string, script: string, args: unknown[]) {
-  if (!/^[a-z0-9-]+$/.test(school)) throw new Error('school: expected the EduPage subdomain, e.g. kristiine.');
+  if (!/^[a-z0-9-]+$/.test(school)) throw new Error('school: expected the EduPage subdomain, e.g. example-school.');
   const response = await fetch(`https://${school}.edupage.org/timetable/server/${script}?__func=${func}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=UTF-8', Referer: `https://${school}.edupage.org/timetable/` },
@@ -67,10 +72,12 @@ async function call(school: string, func: string, script: string, args: unknown[
 type ViewerTimetable = { tt_num?: unknown; text?: unknown; datefrom?: unknown; hidden?: unknown };
 
 // The timetable in force today: the newest published one that has started.
+// The school year turns on 1 September, as the children's classes do
+// (lib/schoolConfig.ts): in late August the new year's timetable would be read
+// with last year's class names, which by then belong to other children.
 export async function currentTimetableNumber(school: string, now = new Date()): Promise<{ number: string; label: string }> {
   const today = appDateOf(now);
-  const year = Number(today.slice(0, 4));
-  const schoolYear = Number(today.slice(5, 7)) >= 8 ? year : year - 1;
+  const schoolYear = schoolYearOf(today);
   const answer = await call(school, 'getTTViewerData', 'ttviewer.js', [null, schoolYear]) as {
     r?: { regular?: { timetables?: ViewerTimetable[]; default_num?: unknown } };
   };
@@ -85,8 +92,8 @@ export async function currentTimetableNumber(school: string, now = new Date()): 
   return { number: String(number), label: chosen?.text ? String(chosen.text) : '' };
 }
 
-export async function fetchEdupageTables(school: string, timetableNumber?: string): Promise<EdupageTables> {
-  const number = timetableNumber ?? (await currentTimetableNumber(school)).number;
+export async function fetchEdupageTables(school: string, timetableNumber?: string, now = new Date()): Promise<EdupageTables> {
+  const number = timetableNumber ?? (await currentTimetableNumber(school, now)).number;
   return edupageTables(await call(school, 'regularttGetData', 'regulartt.js', [null, number]));
 }
 
@@ -185,31 +192,63 @@ export type TimetableSyncStatus = {
   lastError: string | null;
 };
 
+// The children's sources for `date`: each configured child's class for that
+// school year, with the groups and skipped subjects the sync remembers (groups
+// only while the class stays the same).
+export function configuredSources(config: SchoolConfig, state: SyncState, date: string): SyncSources {
+  const sources: SyncSources = {};
+  for (const [learner, className] of Object.entries(classNamesOn(config, date)) as Array<[Learner, string]>) {
+    sources[learner] = childSource(className, [], [], false, state.children?.[learner]);
+  }
+  return sources;
+}
+
 // For the parent's screen: whether the automatic checks are on and whether
-// the last one failed.
-export function timetableSyncStatus(file = timetableSyncStateFile()): TimetableSyncStatus {
+// the last one failed. A school config that cannot be read counts as on, with
+// its error, so the parent sees it.
+export function timetableSyncStatus(file = timetableSyncStateFile(), configFile = schoolConfigFile()): TimetableSyncStatus {
   const state = readSyncState(file);
+  let configured: boolean;
+  let configError: string | null = null;
+  try {
+    const config = readSchoolConfig(configFile);
+    configured = Boolean(config && Object.keys(config.children).length > 0);
+  } catch (error) {
+    configured = true;
+    configError = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+  }
   return {
-    configured: Boolean(state.school && state.children && Object.keys(state.children).length > 0),
+    configured,
     lastCheckAt: state.lastCheckAt ?? null,
     lastOkAt: state.lastOkAt ?? null,
-    lastError: state.lastError ?? null
+    lastError: configError ?? state.lastError ?? null
   };
 }
 
-// One scheduled tick: checks EduPage if the schedule says it is time.
+// One scheduled tick: checks EduPage if the schedule says it is time. Without
+// a school config there is nothing to check; an invalid one stops the check.
 export async function runScheduledTimetableSync(now = new Date(), log: (line: string) => void = console.log) {
   const stateFile = timetableSyncStateFile();
   const state = readSyncState(stateFile);
-  if (!state.school || !state.children || Object.keys(state.children).length === 0) return 'not-configured' as const;
+  let config: SchoolConfig | null;
+  try {
+    config = readSchoolConfig();
+  } catch (error) {
+    log(`School timetable sync stopped: ${error instanceof Error ? error.message : String(error)}`);
+    return 'failed' as const;
+  }
+  if (!config || Object.keys(config.children).length === 0) return 'not-configured' as const;
   const today = appDateOf(now);
   const decision = syncDecision(state, today, now.getTime());
   if (!decision.due) return 'not-due' as const;
   let hash: string | null = null;
   let lastError: string | undefined;
   let splits = state.splits;
+  let children = state.children;
   try {
-    const result = applyEdupageTimetable(await fetchEdupageTables(state.school), state.children, { log });
+    const sources = configuredSources(config, state, today);
+    children = sources;
+    const result = applyEdupageTimetable(await fetchEdupageTables(config.school, undefined, now), sources, { log });
     hash = result.hash;
     splits = result.splits;
     log(`School timetable sync (${decision.mode}): ${result.changed ? 'updated from EduPage' : 'no change'}.`);
@@ -219,8 +258,8 @@ export async function runScheduledTimetableSync(now = new Date(), log: (line: st
   }
   writeSyncState({
     ...afterCheck(state, today, now, hash),
-    school: state.school,
-    children: state.children,
+    school: config.school,
+    children,
     lastError,
     lastOkAt: hash === null ? state.lastOkAt : now.toISOString(),
     splits
@@ -233,6 +272,7 @@ const TICK_MS = 60 * 60 * 1000;
 // Hourly ticks for as long as the server runs. Off with SCHOOL_TIMETABLE_SYNC=off.
 export function startTimetableSyncLoop() {
   if (process.env.SCHOOL_TIMETABLE_SYNC?.trim().toLowerCase() === 'off') return null;
+  if (!fs.existsSync(schoolConfigFile())) console.log(`School timetable sync: no school config at ${schoolConfigFile()}; automatic checks are off until it exists.`);
   let running = false;
   const tick = () => {
     if (running) return;
