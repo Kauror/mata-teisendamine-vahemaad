@@ -6,14 +6,16 @@ import { E2E_DB_DIR, E2E_DB_FILE } from './config';
 // Routes that compile slowly on a cold `next dev`. A test that is the first to
 // open one of them can spend most of its 10 s expect timeout waiting for the
 // compile and fail at a step that is fine (CI 16.12–19.12: "Tee kontrolltöö",
-// the textbook preview reading page, the vocabulary test). Opening each once
+// the textbook preview reading page, the vocabulary study page and test). Opening each once
 // here, before any test, moves that cost out of the tests. The ids do not need
 // to exist: the page and its client bundle compile either way.
 export const WARM_ROUTES = [
   '/kiur',
   '/kiur/inglise-keel',
+  '/kiur/inglise-keel/warmup/opi',
   '/kiur/inglise-keel/warmup/test',
   '/kiur/inglise-keel/warmup/lisatest',
+  '/kiur/inglise-keel/korda',
   '/vanem',
   '/vanem/halda',
   '/vanem/lisatest/warmup',
