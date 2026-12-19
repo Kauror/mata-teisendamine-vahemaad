@@ -28,7 +28,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Pere isiklikud seadistused on nüüd ainult serveris, mitte avalikus koodis.',
       'Üle 2 aasta vanade lõpetatud inglise sõnade harjutuste üksikvastused kustutatakse öösel. Tähed, seeriad, sõnade statistika ja kokkuvõtted jäävad alles.',
       'Automaatsed testid on töökindlamad.',
-      'Harjutuste paneelid on nüüd kõik ühesuurused: Korrutusmängu ja Nuputamise nupud on sama kõrged ja laiad kui teised kaardid ning pikk kirjeldus mahub kahele reale.'
+      'Harjutuste paneelid on nüüd kõik ühesuurused: Korrutusmängu ja Nuputamise nupud on sama kõrged ja laiad kui teised kaardid ning pikk kirjeldus mahub kahele reale.',
+      'Vanem saab ette teada, kui lapsel hakkavad valmis tehtud ülesanded otsa saama: Korrutusmängu viimane maailm, inglise keele ja õpiku viimane õppetükk, Kiuri lugemisküsimused ja tekstülesanded. Vanema seade saab teate (näiteks „jäänud 5 taset, ~2 päeva praeguses tempos“) ja sama on Täna vaates kaardil „Sisu hakkab otsa saama“.'
     ]
   },
   {

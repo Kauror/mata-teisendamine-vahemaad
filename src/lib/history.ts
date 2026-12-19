@@ -81,6 +81,25 @@ export function questionWord(count: number) {
   return count === 1 ? 'ülesanne' : 'ülesannet';
 }
 
+// The parent's "content running out" notice (lib/contentRunway.ts): what is
+// left of a finite set — Korrutusmäng levels and worlds, textbook and English
+// units, reading questions.
+export function levelWord(count: number) {
+  return count === 1 ? 'tase' : 'taset';
+}
+
+export function worldWord(count: number) {
+  return count === 1 ? 'maailm' : 'maailma';
+}
+
+export function unitWord(count: number) {
+  return count === 1 ? 'õppetükk' : 'õppetükki';
+}
+
+export function readingQuestionWord(count: number) {
+  return count === 1 ? 'küsimus' : 'küsimust';
+}
+
 // A protocol-v2 attempt whose stars are held pending parent review (RTM3-H02).
 // The child sees a completed result with no stars; without this the row is
 // indistinguishable from an ordinary confirmed attempt that simply earned zero.

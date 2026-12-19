@@ -80,7 +80,7 @@ export function createSaveGuard(onSavingChange: (saving: boolean) => void, onFai
 // The data a panel can show. A panel subscribes to the topics it reads and
 // re-fetches when one is invalidated; a mutation invalidates exactly the
 // topics whose numbers it changes (see PARENT_INVALIDATIONS).
-export type ParentTopic = 'dashboard' | 'heldRewards' | 'taskReviews' | 'monthly' | 'freeze' | 'weekly' | 'store' | 'library' | 'learning' | 'rewards' | 'today' | 'unitTests' | 'school' | 'timetableSync' | 'teamGoal' | 'clientErrors';
+export type ParentTopic = 'dashboard' | 'heldRewards' | 'taskReviews' | 'monthly' | 'freeze' | 'weekly' | 'store' | 'library' | 'learning' | 'rewards' | 'today' | 'unitTests' | 'school' | 'timetableSync' | 'teamGoal' | 'clientErrors' | 'contentRunway';
 
 export const PARENT_RESOURCE_URLS: Record<ParentTopic, string> = {
   dashboard: '/api/parent/dashboard',
@@ -98,7 +98,8 @@ export const PARENT_RESOURCE_URLS: Record<ParentTopic, string> = {
   school: '/api/parent/school',
   timetableSync: '/api/parent/timetable-sync',
   teamGoal: '/api/parent/team-goal',
-  clientErrors: '/api/parent/client-errors'
+  clientErrors: '/api/parent/client-errors',
+  contentRunway: '/api/parent/content-runway'
 };
 
 // Which panels' numbers each mutation changes. The dashboard holds the star

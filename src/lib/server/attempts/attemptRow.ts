@@ -2,6 +2,7 @@ import { stmt } from '@/lib/db';
 import { recordDailyLeaderboard } from '@/lib/leaderboard';
 import { ensureCurrentRewardPolicy, REWARD_ENGINE_VERSION } from '@/lib/server/rewards/policy';
 import { applyRewardProjectionV2 } from '@/lib/server/rewards/projection';
+import { scheduleContentRunwayCheck } from '@/lib/server/contentRunwayHook';
 import type { Learner } from '@/lib/tasks';
 
 // The one INSERT INTO attempts for protocol-v2 rows (audit 4.12 P3). Every
@@ -68,6 +69,7 @@ export function insertAttemptRow(values: AttemptRowValues): number {
     values.rotationVersion ?? null, values.runnerSeed ?? null, values.questionIdsJson ?? null,
     values.rewardSettlementStatus, values.reviewReasonCode ?? null, values.attemptFingerprint ?? null
   );
+  scheduleContentRunwayCheck(values.learner);
   return Number(result.lastInsertRowid);
 }
 

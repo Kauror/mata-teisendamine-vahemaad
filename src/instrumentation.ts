@@ -11,6 +11,8 @@ export async function register() {
       startPracticeReminderLoop();
       const { startPracticeHistoryRetentionLoop } = await import('@/lib/server/practiceHistoryRetention');
       startPracticeHistoryRetentionLoop();
+      const { startContentRunwayLoop } = await import('@/lib/server/contentRunway');
+      startContentRunwayLoop();
     }
   }
 }

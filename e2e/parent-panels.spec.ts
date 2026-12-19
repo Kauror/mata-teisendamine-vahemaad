@@ -12,6 +12,8 @@ import { navigateStable } from './navigation';
 const ON_OPEN = [
   // Browser errors on the phones in the last 7 days (audit 19.12), shown only when any.
   '/api/parent/client-errors',
+  // Sets a child is about to finish ("Sisu hakkab otsa saama", 19.12), shown only when any.
+  '/api/parent/content-runway',
   '/api/parent/dashboard',
   // Täna asks to bind this device to a child until it is bound.
   '/api/parent/device-binding',
