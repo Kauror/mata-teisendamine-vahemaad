@@ -20,7 +20,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Uus ühine eesmärk: Kiur ja Kirsi teevad nädalas koos 20 harjutust (kumbki vähemalt 5) ja mõlemad saavad 2 tähte. Eesmärk ja edenemine on esilehel ja lapse lehel, lapsevanem muudab numbreid Auhindade all.',
       'Koolivaheaja režiim: vaheaja nädalal kannab ühine eesmärk vaheaja nime (🎄 Jõuluvaheaeg 21.12–3.1) ja auhind on topelt.',
       'Kurb „Eile jäi harjutamata“ aken ei tule enam pärast nädalavahetust, püha, koolivaheaja päeva või seeriakaitsega kaetud päeva.',
-      'Kella 17 meeldetuletus räägib koolivaheajal puhkuse häälega.'
+      'Kella 17 meeldetuletus räägib koolivaheajal puhkuse häälega.',
+      'Harjutuste paneelid on nüüd kõik ühesuurused: Korrutusmängu ja Nuputamise nupud on sama kõrged ja laiad kui teised kaardid ning pikk kirjeldus mahub kahele reale.'
     ]
   },
   {
