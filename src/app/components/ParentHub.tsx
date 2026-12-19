@@ -15,6 +15,7 @@ import { ParentAccordionSection } from '@/app/components/parent/ParentAccordionS
 import { RewardsPanel } from '@/app/components/parent/RewardsPanel';
 import { SchoolPanel, TimetableSyncNotice } from '@/app/components/parent/SchoolPanel';
 import { ClientErrorsNotice } from '@/app/components/parent/ClientErrorsNotice';
+import { ContentRunwayNotice } from '@/app/components/parent/ContentRunwayNotice';
 import { StarsPanel } from '@/app/components/parent/StarsPanel';
 import { StorePanel } from '@/app/components/parent/StorePanel';
 import { TasksPanel } from '@/app/components/parent/TasksPanel';
@@ -129,6 +130,7 @@ function ParentHubView({ view, tab }: { view: ParentView; tab?: ParentHaldaTab }
             <DeviceBindingNotice />
             <TimetableSyncNotice />
             <ClientErrorsNotice />
+            <ContentRunwayNotice />
             <ApprovalsPanel />
             <KaardimangPlayCard />
             <TodayChildren />

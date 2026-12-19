@@ -1,6 +1,7 @@
 import { CHILD_PROFILES } from '@/lib/profiles';
 import { queuePush } from '@/lib/server/push/send';
 import type { ChildLearner } from '@/lib/auth/deviceBinding';
+import { runwayNotice, type Runway } from '@/lib/contentRunway';
 
 // Notices for the parent's devices ("Vanema seade") when a child does
 // something that waits for the parent: a chore that needs a yes, a chore
@@ -34,4 +35,12 @@ export function notifyParentsChoreReview(learner: ChildLearner, title: string) {
 
 export function notifyParentsUnitTest(learner: ChildLearner, label: string) {
   queuePush('parent', noticeForUnitTest(learner, label));
+}
+
+// "Content running out" (lib/contentRunway.ts): a finite set — Korrutusmäng
+// worlds, English or textbook units, reading questions — is close to its end,
+// so the parent can have new content made in time. One per child + set +
+// status; lib/server/contentRunway.ts keeps track.
+export function notifyParentsContentRunway(runway: Runway) {
+  queuePush('parent', runwayNotice(runway));
 }
