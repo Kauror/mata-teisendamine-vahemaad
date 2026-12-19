@@ -27,7 +27,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Turvauuendused: uuem Next.js ja teised teegid; teavitusi saadetakse ainult brauserite enda teavitusteenustesse.',
       'Pere isiklikud seadistused on nüüd ainult serveris, mitte avalikus koodis.',
       'Üle 2 aasta vanade lõpetatud inglise sõnade harjutuste üksikvastused kustutatakse öösel. Tähed, seeriad, sõnade statistika ja kokkuvõtted jäävad alles.',
-      'Automaatsed testid on töökindlamad.'
+      'Automaatsed testid on töökindlamad.',
+      'Harjutuste paneelid on nüüd kõik ühesuurused: Korrutusmängu ja Nuputamise nupud on sama kõrged ja laiad kui teised kaardid ning pikk kirjeldus mahub kahele reale.'
     ]
   },
   {

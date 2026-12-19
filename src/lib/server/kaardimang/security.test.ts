@@ -60,10 +60,19 @@ describe('Kaardimäng answer secrecy (SEC-01)', () => {
 
   it('gives the same place a different option id in every round, and still grades it', async () => {
     const { answer } = await import('@/lib/server/kaardimang/rounds');
-    const first = startRound(preview, { actionId: aid(), viewId: 'europe-nordic', setId: null, level: 'geographer' });
-    const firstButtons = first.questions.flatMap((question) => question.options ?? []).map((option) => option.id);
-    const second = startRound(preview, { actionId: aid(), viewId: 'europe-nordic', setId: null, level: 'geographer' });
-    const secondButtons = second.questions.flatMap((question) => question.options ?? []).map((option) => option.id);
+    // A Geograaf round draws its question kinds at random and about one in
+    // 2,000 has no button question at all, so draw until each round has some.
+    const buttonIds = () => {
+      let ids: string[] = [];
+      for (let tries = 0; tries < 30 && ids.length === 0; tries += 1) {
+        const round = startRound(preview, { actionId: aid(), viewId: 'europe-nordic', setId: null, level: 'geographer' });
+        ids = round.questions.flatMap((question) => question.options ?? []).map((option) => option.id);
+      }
+      return ids;
+    };
+    const firstButtons = buttonIds();
+    const secondButtons = buttonIds();
+    expect(secondButtons.length).toBeGreaterThan(0);
     expect(firstButtons.length).toBeGreaterThan(0);
     expect(firstButtons.filter((id) => secondButtons.includes(id))).toEqual([]);
 
