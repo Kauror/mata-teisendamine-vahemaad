@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logServerError } from '@/lib/server/errorLog';
 import { runSyncPullV2, runSyncPushV2 } from '@/lib/offline/server/syncService';
 import { isLearner, type OfflineSyncPullRequestV2, type OfflineSyncPushRequestV2, type OfflineSyncPushResponseV2 } from '@/lib/shared/types';
 import { parseOfflineSyncRequest, PublicRequestError, readJsonBody } from '@/lib/server/http/requestValidation';
@@ -97,6 +98,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ code: error.code, message: error.message, issues: error.issues }, { status: error.status });
     }
     console.error('offline sync failed', error);
+    void logServerError('Offline sync', error);
     return NextResponse.json(
       { code: 'internal_error', message: 'Sync is temporarily unavailable.' },
       { status: 500 }

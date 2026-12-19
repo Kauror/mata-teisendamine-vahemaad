@@ -52,10 +52,14 @@ function loadWorker(fetchImpl: (input: string) => Promise<Response>, options: Wo
     async keys() { return [...stores.keys()]; },
     async delete(name: string) { return stores.delete(name); }
   };
+  const windowClient = { navigate: vi.fn(async () => {}) };
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, listener: (event: unknown) => void) => { listeners[type] = listener; },
-    clients: { claim: async () => {} },
+    clients: {
+      claim: async () => {},
+      get: async (id: string) => (id === 'new-page' ? windowClient : null)
+    },
     skipWaiting: () => {}
   };
   const manifest = { manifestVersion: 5, shellRoutes: ['/kiur', '/offline'], publicAssets: options.publicAssets ?? [] };
@@ -74,6 +78,7 @@ function loadWorker(fetchImpl: (input: string) => Promise<Response>, options: Wo
     const waits: Promise<unknown>[] = [];
     listeners.fetch({
       request: { method: 'GET', url: ORIGIN + pathname, mode: 'navigate' },
+      resultingClientId: 'new-page',
       respondWith: (promise: Promise<Response>) => { responded = promise; },
       waitUntil: (promise: Promise<unknown>) => { waits.push(promise); }
     });
@@ -86,7 +91,7 @@ function loadWorker(fetchImpl: (input: string) => Promise<Response>, options: Wo
     return done! as Promise<unknown>;
   }
 
-  return { navigate, install, shell, staticCache, fetchMock };
+  return { navigate, install, shell, staticCache, fetchMock, windowClient };
 }
 
 describe('service worker navigation caching (OFF-03, OFF-08)', () => {
@@ -112,7 +117,7 @@ describe('service worker navigation caching (OFF-03, OFF-08)', () => {
     async (_label, buildId) => {
       const worker = loadWorker(async (url) => page(new URL(url, ORIGIN).pathname, buildId));
       const cache = await worker.shell();
-      cache.entries.set('/kiur', page('/kiur', BUILD, 'own-build-shell'));
+      cache.entries.set('/kiur', page('/kiur', 'build-a', 'own-build-shell'));
 
       const { response, waits } = worker.navigate('/kiur');
 
@@ -147,18 +152,18 @@ describe('service worker navigation caching (OFF-03, OFF-08)', () => {
 
   it("passes the app's own 500 through", async () => {
     const worker = loadWorker(async () => new Response('app error', { status: 500 }));
-    (await worker.shell()).entries.set('/kiur', page('/kiur', BUILD, 'cached-shell'));
+    (await worker.shell()).entries.set('/kiur', page('/kiur', 'build-a', 'cached-shell'));
 
     expect(await (await worker.navigate('/kiur').response).text()).toBe('app error');
   });
 
-  it('gives way to the cached shell on a slow network and refreshes it when the page arrives', async () => {
+  it('gives way to an older build\'s shell on a slow network and refreshes it when the page arrives', async () => {
     vi.useFakeTimers();
     try {
       let arrive!: (response: Response) => void;
       const worker = loadWorker(() => new Promise<Response>((resolve) => { arrive = resolve; }));
       const cache = await worker.shell();
-      cache.entries.set('/kiur', page('/kiur', BUILD, 'cached-shell'));
+      cache.entries.set('/kiur', page('/kiur', 'build-a', 'cached-shell'));
 
       const { response, waits } = worker.navigate('/kiur');
       await vi.advanceTimersByTimeAsync(4000);
@@ -170,6 +175,41 @@ describe('service worker navigation caching (OFF-03, OFF-08)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shows its own build\'s shell at once and refreshes it in the background', async () => {
+    let arrive!: (response: Response) => void;
+    const worker = loadWorker(() => new Promise<Response>((resolve) => { arrive = resolve; }));
+    const cache = await worker.shell();
+    cache.entries.set('/kiur', page('/kiur', BUILD, 'cached-shell'));
+
+    const { response, waits } = worker.navigate('/kiur');
+    // No timer runs: the shell is the answer before the network has said anything.
+    expect(await (await response).text()).toBe('cached-shell');
+    expect(waits).toHaveLength(1);
+
+    arrive(page('/kiur', BUILD, 'fresh-shell'));
+    await Promise.all(waits);
+    expect(await cache.entries.get('/kiur')?.text()).toBe('fresh-shell');
+    expect(worker.windowClient.navigate).not.toHaveBeenCalled();
+  });
+
+  it('moves the page when the server would have redirected the navigation', async () => {
+    const worker = loadWorker(async () => {
+      const response = new Response('stop-page', { headers: { 'Content-Type': 'text/html', 'X-App-Build-Id': BUILD } });
+      Object.defineProperty(response, 'redirected', { value: true });
+      Object.defineProperty(response, 'url', { value: `${ORIGIN}/vale-seade?laps=kirsi` });
+      return response;
+    });
+    const cache = await worker.shell();
+    const shell = page('/kiur', BUILD, 'cached-shell');
+    cache.entries.set('/kiur', shell);
+    const { response, waits } = worker.navigate('/kiur');
+    expect(await (await response).text()).toBe('cached-shell');
+    await Promise.all(waits);
+    expect(worker.windowClient.navigate).toHaveBeenCalledWith(`${ORIGIN}/vale-seade?laps=kirsi`);
+    // The stop page is not stored as the child's shell.
+    expect(cache.entries.get('/kiur')).toBe(shell);
   });
 
   it('does not cache paths outside the shell manifest', async () => {

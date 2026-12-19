@@ -17,10 +17,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: '2026.12.19',
     changes: [
+      'Nõrga leviga avaneb lapse leht kohe telefoni salvestatud koopiast; tähed, seeria ja tänased tegevused paistavad kohe hallilt ning värskenevad, kui ühendus vastab. Hallide tegevuste nuppe ei saa enne vajutada.',
       'Uus ühine eesmärk: Kiur ja Kirsi teevad nädalas koos 20 harjutust (kumbki vähemalt 5) ja mõlemad saavad 2 tähte. Eesmärk ja edenemine on esilehel ja lapse lehel, lapsevanem muudab numbreid Auhindade all.',
       'Koolivaheaja režiim: vaheaja nädalal kannab ühine eesmärk vaheaja nime (🎄 Jõuluvaheaeg 21.12–3.1) ja auhind on topelt.',
       'Kurb „Eile jäi harjutamata“ aken ei tule enam pärast nädalavahetust, püha, koolivaheaja päeva või seeriakaitsega kaetud päeva.',
       'Kella 17 meeldetuletus räägib koolivaheajal puhkuse häälega.',
+      'Korrutusmäng: telefoni hoiule jäänud voor ei kao enam, kui server korraks vea annab või sisselogimine aegub. Voor saadetakse hiljem uuesti ja selle tähed loetakse ainult üks kord.',
+      'Kui leht peaks kokku jooksma, tuleb sõbralik vealeht nupuga „Proovi uuesti“. Lapsevanem näeb Täna vaates, kui telefonides on viimase 7 päeva jooksul vigu olnud.',
+      'Turvauuendused: uuem Next.js ja teised teegid; teavitusi saadetakse ainult brauserite enda teavitusteenustesse.',
+      'Pere isiklikud seadistused on nüüd ainult serveris, mitte avalikus koodis.',
+      'Üle 2 aasta vanade lõpetatud inglise sõnade harjutuste üksikvastused kustutatakse öösel. Tähed, seeriad, sõnade statistika ja kokkuvõtted jäävad alles.',
+      'Automaatsed testid on töökindlamad.',
       'Harjutuste paneelid on nüüd kõik ühesuurused: Korrutusmängu ja Nuputamise nupud on sama kõrged ja laiad kui teised kaardid ning pikk kirjeldus mahub kahele reale.'
     ]
   },

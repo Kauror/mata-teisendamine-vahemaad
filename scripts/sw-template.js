@@ -48,7 +48,8 @@ async function fetchRequired(cache, path, kind) {
 // and cached is reused instead of downloaded again on every deploy.
 const STATIC_CACHE_PREFIX = 'harjutaja-static-';
 const INSTALL_CONCURRENCY = 5;
-// How long a navigation waits for the network before a cached shell is shown.
+// How long a navigation waits for the network before a cached shell is shown,
+// when the shell is not this build's own (a fresh one is shown at once).
 const NAVIGATION_TIMEOUT_MS = 4000;
 // Gateway answers meaning the app server itself cannot be reached (the
 // Cloudflare tunnel's 52x/530 included). A plain 500 is the app's own answer.
@@ -235,6 +236,28 @@ self.addEventListener('fetch', (event) => {
         const copy = response.clone();
         return shellCache.put(url.pathname, copy).catch(() => {});
       };
+      // A shell from this worker's own build is shown at once and refreshed in
+      // the background (speed audit 19.12): on a weak signal the child used to
+      // wait up to 4 s for a document that is the same for every visitor and
+      // carries no child data (src/lib/childPageData.ts). The background
+      // request follows redirects, so when the server would have sent this
+      // navigation elsewhere (the family sign-in, a phone bound to the other
+      // child) the page is moved there as soon as the answer arrives.
+      if (cachedShell && shellBuildId(cachedShell) === BUILD_ID) {
+        event.waitUntil((async () => {
+          const fresh = await fetch(url.href, { credentials: 'same-origin', redirect: 'follow', cache: 'no-store' }).catch(() => null);
+          if (!fresh) return;
+          const landed = new URL(fresh.url || url.href, self.location.origin);
+          if (fresh.redirected && (landed.origin !== url.origin || landed.pathname !== url.pathname)) {
+            const client = event.resultingClientId ? await self.clients.get(event.resultingClientId) : null;
+            if (client && 'navigate' in client) await client.navigate(landed.href).catch(() => {});
+            return;
+          }
+          const stored = keepShell(fresh);
+          if (stored) await stored;
+        })().catch(() => {}));
+        return cachedShell;
+      }
       const network = fetch(request).catch(() => null);
       // On a weak signal the browser can wait half a minute before giving up.
       // With a shell to show, a slow network gives way to it after a few

@@ -13,7 +13,7 @@ import KmMeScreen from './KmMeScreen';
 import KmPlay from './KmPlay';
 import KmScene from './KmScene';
 import KmWeekScreen from './KmWeekScreen';
-import { createKorrutusmangClient, dropPendingRound, flushPendingRounds, keepPendingRound, KM_OFFLINE_MESSAGE, newActionId, type KmPendingRound } from './korrutusmangClient';
+import { createKorrutusmangClient, dropPendingRound, flushPendingRounds, isPermanentRejection, keepPendingRound, KM_OFFLINE_MESSAGE, newActionId, type KmPendingRound } from './korrutusmangClient';
 
 type Tab = 'map' | 'duel' | 'week' | 'me';
 
@@ -120,13 +120,15 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
       ? { kind: 'finish', body: { clientRoundId: roundId, levelId: round.level.id, seed, startedAt, answers, review: round.review, generatorVersion: KM_GENERATOR_VERSION } }
       : { kind: 'duel', body: { action: round.duel ? 'answer' : 'start', duelId: round.duel?.id, clientRoundId: roundId, seed, world: round.world, startedAt, answers } };
     keepPendingRound(learner, pending);
-    const failed = (message: string) => {
-      if (message === KM_OFFLINE_MESSAGE) {
+    // Only a final refusal drops the round (isPermanentRejection); a server
+    // error, an expired session or a rate limit keeps it for the next flush.
+    const failed = (response: { ok: false; message: string; status: number; code?: string }) => {
+      if (response.message === KM_OFFLINE_MESSAGE) {
         setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'queued', retry });
         return;
       }
-      dropPendingRound(learner, roundId);
-      setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'failed', message, retry });
+      if (isPermanentRejection(response)) dropPendingRound(learner, roundId);
+      setScreen({ name: 'result', round, result, gain: null, duel: null, saved: 'failed', message: response.message, retry });
     };
     if (pending.kind === 'finish') {
       void client.finish(pending.body).then((response) => {
@@ -134,7 +136,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
           dropPendingRound(learner, roundId);
           setOverview(response.data.overview);
           setScreen({ name: 'result', round, result: response.data.result, gain: response.data.gain, duel: null, saved: 'saved' });
-        } else failed(response.message);
+        } else failed(response);
       });
       return;
     }
@@ -143,7 +145,7 @@ export default function KorrutusmangApp({ learner }: { learner: KmLearner }) {
         dropPendingRound(learner, roundId);
         setOverview(response.data.overview);
         setScreen({ name: 'result', round, result, gain: response.data.gain, duel: response.data.duel, saved: 'saved' });
-      } else failed(response.message);
+      } else failed(response);
     });
   };
 

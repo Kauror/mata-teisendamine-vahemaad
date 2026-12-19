@@ -91,9 +91,12 @@ async function answerAll(page: Page, data: Content) {
   }
 }
 
-test('parent imports a unit test, Kiur answers and hands it in, parent approves', async ({ page, browserName }) => {
+test('parent imports a unit test, Kiur answers and hands it in, parent approves', async ({ page, browserName }, testInfo) => {
   test.setTimeout(150_000);
-  const unitNumber = browserName === 'webkit' ? 402 : 401;
+  // Every attempt gets its own unit number. The database is shared by the
+  // whole run, so a retry that reused the number would get 409 from the unit
+  // create below and could never pass (CI 17.12 and 19.12).
+  const unitNumber = 401 + (browserName === 'webkit' ? 1 : 0) + testInfo.retry * 2;
   const data = content(unitNumber);
 
   await authenticateFamily(page);
@@ -123,7 +126,8 @@ test('parent imports a unit test, Kiur answers and hands it in, parent approves'
   await page.context().addCookies([{ name: 'harjutaja_peek_off', value: '1', url: new URL(page.url()).origin }]);
   await page.setViewportSize({ width: 360, height: 800 });
   await navigateStable(page, '/kiur/inglise-keel');
-  await page.getByRole('link', { name: 'Tee kontrolltöö' }).first().click();
+  // Open this attempt's unit, not a unit an earlier failed attempt left behind.
+  await page.locator(`a[href$="/${unitId}/lisatest"]`).filter({ hasText: 'Tee kontrolltöö' }).click();
   await expect(page.getByRole('heading', { name: new RegExp(`Kontrolltöö: ${data.title}`) })).toBeVisible();
   await shot(page, `${browserName}-1-child-empty`);
   await answerAll(page, data);
@@ -162,7 +166,7 @@ test('parent imports a unit test, Kiur answers and hands it in, parent approves'
   await page.context().addCookies([{ name: 'harjutaja_peek_off', value: '1', url: new URL(page.url()).origin }]);
   await navigateStable(page, '/kiur/inglise-keel');
   // The grade is on the unit's status chip; the graded test opens under "⋯".
-  const graded = page.locator('.vocab-unit-card').filter({ hasText: '✓ Hinne 5' }).first();
+  const graded = page.locator('.vocab-unit-card').filter({ has: page.locator(`[id="unit-${unitId}"]`) }).filter({ hasText: '✓ Hinne 5' });
   await expect(graded).toBeVisible();
   await graded.getByRole('button', { name: /^Veel:/ }).click();
   await graded.getByRole('link', { name: 'Vaata kontrolltööd' }).click();

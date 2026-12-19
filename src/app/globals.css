@@ -541,6 +541,8 @@ a.child-status:focus-visible{outline:3px solid var(--focus-ring);outline-offset:
 /* Three equal pills on one line. Each is a tooltip button, so the 44px floor
    applies here too and is held by the ::after bleed, not by the pill height. */
 .daily-summary{display:flex;align-items:center;gap:6px}
+/* The phone's copy of the last answer, shown until the server answers (DailyTasksPanel, lib/dashboardCache.ts). */
+.daily-summary[data-stale] strong{opacity:.55}
 .daily-summary-metric{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:4px;line-height:1.15;border:0;border-radius:var(--identity-pill-radius);font-size:12px;font-weight:800}
 .daily-summary-metric::after{content:'';position:absolute;inset:var(--identity-pill-bleed) 0}
 .daily-summary-metric strong{font-size:var(--identity-pill-value);font-weight:900}

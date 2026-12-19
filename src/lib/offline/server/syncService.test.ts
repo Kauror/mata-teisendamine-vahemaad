@@ -47,7 +47,6 @@ function device(): OfflineSyncDevice {
 }
 
 beforeEach(() => {
-  process.env.OFFLINE_PROTOCOL_V2_ENABLED = '1';
   db.pragma('foreign_keys = OFF');
   db.exec(`
     DELETE FROM attempt_reward_components;
